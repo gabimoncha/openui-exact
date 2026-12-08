@@ -1,0 +1,8 @@
+// A thin rule between blocks.
+use UINode from "../../shapes.contract"
+
+component DefaultDividerView
+  props
+    n: UINode
+  view
+    hr testId=n.testId

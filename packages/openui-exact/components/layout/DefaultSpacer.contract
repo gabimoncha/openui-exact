@@ -1,0 +1,8 @@
+// The free space of a row.
+use UINode from "../../shapes.contract"
+
+component DefaultSpacerView
+  props
+    n: UINode
+  view
+    view testId=n.testId flex=1 aria-hidden=true

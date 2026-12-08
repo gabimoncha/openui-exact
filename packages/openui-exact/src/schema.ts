@@ -149,10 +149,31 @@ export type UINode = {
   size: string;
 };
 
+/** One piece of a line or a panel that mixes text and inline components. */
+export type TextRun = {
+  /** "text", "icon", "badge", "heading" or "caption". */
+  kind: string;
+  text: string;
+  /** A `symbol:<role>` image source, or "". */
+  icon: string;
+  tone: string;
+};
+
 export type TextProps = {
   node: string;
   text: string;
   format: string;
+  /** The pieces of a mixed line, or of a popover's panel; [] for plain text. */
+  runs: TextRun[];
+  /** At most this many lines, or 0 for no limit. */
+  lines: number;
+  /** A link's or an image's address. */
+  url: string;
+  italic: boolean;
+  strike: boolean;
+  tabular: boolean;
+  /** Width over height for an image, or 0 for its own. */
+  ratio: number;
 };
 
 export type FieldOption = {
@@ -321,6 +342,26 @@ export type SvgProps = {
 /** A container's layout beyond `UINode`'s direction, gap, align and justify. */
 export type LayoutProps = {
   node: string;
+  /** Inner space in points. */
+  padding: number;
+  /** A corner radius in points. */
+  radius: number;
+  border: boolean;
+  /** A colour role for the background, or "" for none. */
+  background: string;
+  /** CSS lengths, or "" for the content's size. */
+  width: string;
+  height: string;
+  flex: number;
+  /** A grid's or a carousel's tracks, as CSS `grid-template-columns`; "" for flex layout. */
+  columns: string;
+  /** A list's plain string items, drawn before its ListItem children. */
+  items: string[];
+  /** A list's marker ("bullet", "number", "none"), or a list item's own marker. */
+  marker: string;
+  timeline: boolean;
+  /** An accordion item starts open. */
+  open: boolean;
 };
 
 /** The spec's error object (language.md §8.3), with "" for an absent field. */

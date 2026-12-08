@@ -1,0 +1,18 @@
+// Gallery of the default library's layout components, drawn through the real
+// bridge: w3-layout.fixture.mts answers the stream with a finished program.
+// Open /__dev/frames/w3-layout/ on `bun run dev`'s page.
+use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, ActionKind from "openui-exact"
+
+fn kind(k: ActionKind): ActionKind = k
+
+component W3LayoutFrame
+  resource program = openuiStream("/frames/w3-layout", 1) as shape OpenUIStream
+  resource ui = openuiView("default-w3-layout", program.text, program.done, "") as shape OpenUIView
+  mutation acted as shape OpenUIAck queue refreshes ui
+  action press(id: string)
+    send acted = openuiAct("default-w3-layout", id, kind("press"), "")
+  action edit(id: string, value: string)
+    send acted = openuiAct("default-w3-layout", id, kind("edit"), value)
+  view
+    column testId="w3-layout" padding=16
+      OpenUIRenderer(ui=ui, press=press, edit=edit)

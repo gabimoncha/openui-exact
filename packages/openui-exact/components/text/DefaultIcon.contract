@@ -1,0 +1,11 @@
+// A symbol from the host's own set; an unknown name draws a circle.
+use UINode from "../../shapes.contract"
+
+component DefaultIconView
+  props
+    n: UINode
+  view
+    image n.icon alt=n.label
+      testId=n.testId
+      color=(n.tone != "" ? n.tone : "-exact-label")
+      font=(n.size == "sm" ? "-exact-subheadline" : n.size == "lg" ? "-exact-title2" : n.size == "xl" ? "-exact-large-title" : "-exact-body") // no-tells: each choice is a text style

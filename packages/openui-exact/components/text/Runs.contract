@@ -1,0 +1,31 @@
+// A line, or a popover's panel, that mixes text and inline components: each
+// run draws as its kind, so an inline Icon is a symbol and a Badge the Badge
+// part, never JSON. `size` is a Text's size word.
+use TextRun from "../../shapes.contract"
+use Badge from "exact:content"
+use badgeTint from "./Tokens.contract"
+
+component TextRuns
+  props
+    runs: TextRun[]
+    size: string
+    color: string
+  view
+    row flex-wrap="wrap" align-items="center" column-gap=4 row-gap=4
+      // exact-accept lower-key-position
+      for r, i in runs key=i
+        match r.kind
+          case "icon"
+            image r.icon alt=""
+              color=(r.tone != "" ? r.tone : color)
+              font=(size == "xs" ? "-exact-caption1" : size == "sm" ? "-exact-subheadline" : size == "lg" ? "-exact-title3" : "-exact-body") // no-tells: each choice is a text style
+          case "badge"
+            Badge(label=r.text, tint=badgeTint(r.tone))
+          case "heading"
+            text r.text role="heading" aria-level=4 font="-exact-headline" flex-basis="100%"
+          case "caption"
+            text r.text font="-exact-footnote" color="-exact-secondary-label" flex-basis="100%"
+          else
+            text r.text color=color
+              white-space="pre-wrap"
+              font=(size == "xs" ? "-exact-caption1" : size == "sm" ? "-exact-subheadline" : size == "lg" ? "-exact-title3" : "-exact-body") // no-tells: each choice is a text style

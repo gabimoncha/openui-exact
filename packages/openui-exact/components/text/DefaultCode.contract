@@ -1,0 +1,22 @@
+// A code block in the monospaced face, with its language and a copy button.
+use UINode from "../../shapes.contract"
+
+component DefaultCodeView
+  props
+    n: UINode
+  action copy
+    copyText(n.label)
+  view
+    column testId=n.testId
+      gap=4
+      padding=12
+      border-radius=8
+      background-color="-exact-secondary-background"
+      row align-items="center" gap=8
+        text (n.secondary != "" ? n.secondary : "code") flex=1
+          font="-exact-caption1"
+          color="-exact-secondary-label"
+        button press=copy aria-label="Copy code" testId=`${n.testId}/copy`
+          image "symbol:copy" alt=""
+      column overflow-x="auto"
+        text n.label font-family="ui-monospace, monospace" font="-exact-footnote" white-space="pre"

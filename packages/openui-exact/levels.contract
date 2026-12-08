@@ -2,20 +2,35 @@
 // 12 levels; each container hands its children to the next level.
 use UINode, OpenUIView from "./shapes.contract"
 use UnknownNode from "./components/core/Unknown.contract"
+use ContainerChrome, hasChrome, tabOf, isOpen, bodyStart, bodyCount, boxGap, boxAlign, boxJustify, boxPadding, boxRadius, boxBorder, boxBorderColor, boxBackground, boxColumns, boxWidth, boxHeight, boxFlex, boxRole from "./components/layout/Container.contract"
+use DefaultBadgeView from "./components/text/DefaultBadge.contract"
 use DefaultButtonView from "./components/forms/DefaultButton.contract"
+use DefaultCaptionView from "./components/text/DefaultCaption.contract"
 use DefaultChartView from "./components/data/DefaultChart.contract"
 use DefaultCheckboxView from "./components/forms/DefaultCheckbox.contract"
+use DefaultCodeView from "./components/text/DefaultCode.contract"
 use DefaultDatePickerView from "./components/forms/DefaultDatePicker.contract"
+use DefaultDividerView from "./components/layout/DefaultDivider.contract"
+use DefaultIconView from "./components/text/DefaultIcon.contract"
 use DefaultIconButtonView from "./components/forms/DefaultIconButton.contract"
+use DefaultImageView from "./components/text/DefaultImage.contract"
 use DefaultInputView from "./components/forms/DefaultInput.contract"
+use DefaultLabelView from "./components/text/DefaultLabel.contract"
+use DefaultLinkView from "./components/text/DefaultLink.contract"
+use DefaultMarkdownView from "./components/text/DefaultMarkdown.contract"
+use DefaultPopoverView from "./components/layout/DefaultPopover.contract"
+use DefaultQuoteView from "./components/text/DefaultQuote.contract"
 use DefaultRadioGroupView from "./components/forms/DefaultRadioGroup.contract"
 use DefaultSegmentedControlView from "./components/forms/DefaultSegmentedControl.contract"
 use DefaultSelectView from "./components/forms/DefaultSelect.contract"
 use DefaultSliderView from "./components/forms/DefaultSlider.contract"
+use DefaultSpacerView from "./components/layout/DefaultSpacer.contract"
 use DefaultSvgView from "./components/drawing/DefaultSvg.contract"
 use DefaultTableView from "./components/data/DefaultTable.contract"
+use DefaultTextView from "./components/text/DefaultText.contract"
 use DefaultTextAreaView from "./components/forms/DefaultTextArea.contract"
 use DefaultTimerView from "./components/forms/DefaultTimer.contract"
+use DefaultTitleView from "./components/text/DefaultTitle.contract"
 use FixturesButtonView from "./components/forms/FixturesButton.contract"
 use FixturesColView from "./components/data/FixturesCol.contract"
 use FixturesInputView from "./components/forms/FixturesInput.contract"
@@ -26,27 +41,6 @@ use FixturesTableView from "./components/data/FixturesTable.contract"
 use FixturesTagView from "./components/text/FixturesTag.contract"
 use FixturesTextView from "./components/text/FixturesText.contract"
 
-fn gap(g: string): number = match g {
-  case "none" => 0,
-  case "s" => 4,
-  case "l" => 16,
-  else => 8
-}
-
-fn align(a: string, direction: string): string = match a {
-  case "start" => "flex-start",
-  case "center" => "center",
-  case "end" => "flex-end",
-  else => direction == "row" ? "center" : "stretch"
-}
-
-fn justify(j: string): string = match j {
-  case "center" => "center",
-  case "end" => "flex-end",
-  case "between" => "space-between",
-  else => "flex-start"
-}
-
 component Level0
   props
     ui: OpenUIView
@@ -54,32 +48,64 @@ component Level0
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
-            Level1(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
+            Level1(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -87,31 +113,31 @@ component Level0
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -119,9 +145,9 @@ component Level0
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -133,7 +159,7 @@ component Level0
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -141,13 +167,13 @@ component Level0
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"
@@ -174,32 +200,64 @@ component Level1
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
-            Level2(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
+            Level2(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -207,31 +265,31 @@ component Level1
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -239,9 +297,9 @@ component Level1
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -253,7 +311,7 @@ component Level1
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -261,13 +319,13 @@ component Level1
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"
@@ -294,32 +352,64 @@ component Level2
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
-            Level3(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
+            Level3(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -327,31 +417,31 @@ component Level2
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -359,9 +449,9 @@ component Level2
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -373,7 +463,7 @@ component Level2
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -381,13 +471,13 @@ component Level2
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"
@@ -414,32 +504,64 @@ component Level3
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
-            Level4(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
+            Level4(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -447,31 +569,31 @@ component Level3
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -479,9 +601,9 @@ component Level3
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -493,7 +615,7 @@ component Level3
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -501,13 +623,13 @@ component Level3
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"
@@ -534,32 +656,64 @@ component Level4
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
-            Level5(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
+            Level5(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -567,31 +721,31 @@ component Level4
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -599,9 +753,9 @@ component Level4
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -613,7 +767,7 @@ component Level4
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -621,13 +775,13 @@ component Level4
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"
@@ -654,32 +808,64 @@ component Level5
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
-            Level6(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
+            Level6(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -687,31 +873,31 @@ component Level5
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -719,9 +905,9 @@ component Level5
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -733,7 +919,7 @@ component Level5
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -741,13 +927,13 @@ component Level5
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"
@@ -774,32 +960,64 @@ component Level6
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
-            Level7(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
+            Level7(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -807,31 +1025,31 @@ component Level6
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -839,9 +1057,9 @@ component Level6
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -853,7 +1071,7 @@ component Level6
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -861,13 +1079,13 @@ component Level6
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"
@@ -894,32 +1112,64 @@ component Level7
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
-            Level8(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
+            Level8(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -927,31 +1177,31 @@ component Level7
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -959,9 +1209,9 @@ component Level7
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -973,7 +1223,7 @@ component Level7
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -981,13 +1231,13 @@ component Level7
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"
@@ -1014,32 +1264,64 @@ component Level8
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
-            Level9(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
+            Level9(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -1047,31 +1329,31 @@ component Level8
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1079,9 +1361,9 @@ component Level8
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -1093,7 +1375,7 @@ component Level8
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -1101,13 +1383,13 @@ component Level8
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"
@@ -1134,32 +1416,64 @@ component Level9
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
-            Level10(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
+            Level10(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -1167,31 +1481,31 @@ component Level9
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1199,9 +1513,9 @@ component Level9
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -1213,7 +1527,7 @@ component Level9
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -1221,13 +1535,13 @@ component Level9
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"
@@ -1254,32 +1568,64 @@ component Level10
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
-            Level11(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
+            Level11(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -1287,31 +1633,31 @@ component Level10
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1319,9 +1665,9 @@ component Level10
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -1333,7 +1679,7 @@ component Level10
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -1341,13 +1687,13 @@ component Level10
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"
@@ -1374,32 +1720,58 @@ component Level11
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
             text "…" testId=`${n.testId}/more` color="-exact-secondary-label"
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
-          UnknownNode(n=n)
+          DefaultBadgeView(n=n)
         case "DefaultButton"
           DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
-          UnknownNode(n=n)
+          DefaultCaptionView(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
@@ -1407,31 +1779,31 @@ component Level11
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
-          UnknownNode(n=n)
+          DefaultCodeView(n=n)
         case "DefaultDatePicker"
           DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
-          UnknownNode(n=n)
+          DefaultDividerView(n=n)
         case "DefaultEllipse"
           UnknownNode(n=n)
         case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
-          UnknownNode(n=n)
+          DefaultIconView(n=n)
         case "DefaultIconButton"
           DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
-          UnknownNode(n=n)
+          DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
-          UnknownNode(n=n)
+          DefaultLabelView(n=n)
         case "DefaultLine"
           UnknownNode(n=n)
         case "DefaultLink"
-          UnknownNode(n=n)
+          DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          UnknownNode(n=n)
+          DefaultMarkdownView(n=n)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1439,9 +1811,9 @@ component Level11
         case "DefaultPolyline"
           UnknownNode(n=n)
         case "DefaultPopover"
-          UnknownNode(n=n)
+          DefaultPopoverView(n=n, ui=ui)
         case "DefaultQuote"
-          UnknownNode(n=n)
+          DefaultQuoteView(n=n)
         case "DefaultRadioGroup"
           DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
@@ -1453,7 +1825,7 @@ component Level11
         case "DefaultSlider"
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
-          UnknownNode(n=n)
+          DefaultSpacerView(n=n)
         case "DefaultSvg"
           DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
@@ -1461,13 +1833,13 @@ component Level11
         case "DefaultTable"
           DefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          UnknownNode(n=n)
+          DefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
           DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
-          UnknownNode(n=n)
+          DefaultTitleView(n=n)
         case "FixturesButton"
           FixturesButtonView(n=n, press=press)
         case "FixturesCol"

@@ -14,7 +14,7 @@ fn kind(k: ActionKind): ActionKind = k
 fn status(program: OpenUIStream, ui: OpenUIView): string = `${program.chunks} ${program.chunks == 1 ? "chunk" : "chunks"}, ${ui.perf.nodeCount} ${ui.perf.nodeCount == 1 ? "node" : "nodes"}${ui.streaming ? "" : ", done"}`
 
 // Each library's recording, and its message prefix: app.ts picks the bridge by it.
-fn recording(library: string): string = library == "default" ? "/stream?name=travel" : "/stream?name=order"
+fn recording(library: string): string = library == "default" ? "/stream?name=gallery" : "/stream?name=order"
 fn message(library: string, run: number): string = `${library == "default" ? "default" : "demo"}-${run}`
 
 component Demo
@@ -54,7 +54,7 @@ component Demo
             h1 "OpenUI Exact" flex = 1
             button press=start testId="demo-stream"
               text (run == 0 ? "Stream" : "Stream again")
-          scroll id="content" flex=1 min-height=0 padding=16
+          scroll id="content" testId="content" flex=1 min-height=0 padding=16
             column gap=12
               row role="radiogroup" aria-label="Library"
                 for l in ["fixtures", "default"] key=l

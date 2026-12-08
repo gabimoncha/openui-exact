@@ -1,0 +1,15 @@
+// A link to an http(s) address, which the host opens in the browser.
+use UINode, OpenUIView from "../../shapes.contract"
+
+fn href(ui: OpenUIView, n: UINode): string = match (n.family == "text" ? ui.text.at(n.props) : none) {
+  case some(t) => t.url,
+  case none => ""
+}
+
+component DefaultLinkView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    link href=href(ui, n) testId=n.testId
+      text n.label
