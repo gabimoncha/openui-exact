@@ -5,9 +5,7 @@
   "license": "MIT",
   "files": [
     "dist",
-    "index.contract",
-    "renderer.contract",
-    "levels.contract",
+    "*.contract",
     "components"
   ],
   "type": "module",
