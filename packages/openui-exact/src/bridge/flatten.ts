@@ -131,9 +131,9 @@ function sameProps(a: Record<string, unknown>, b: Record<string, unknown>, conta
 }
 
 /**
- * A memoized container's children are the elements of an earlier tree, whose
- * own props may have changed since. Swap each for the element with its
- * component id in `el`'s current props, in order.
+ * A memoized container's children are the elements it was made from: an
+ * earlier tree's, or an earlier repeat's on this page, whose props may differ.
+ * Swap each for the element with its component id in `el`'s own props, in order.
  */
 function currentChildren(el: ElementNode, cached: ElementNode[]): ElementNode[] {
   const current = new Map<string, { list: ElementNode[]; next: number }>();
@@ -247,11 +247,11 @@ export function flatten(input: FlattenInput): Flat {
     // A repeat on this page first, then this component in the previous flatten,
     // whose entry holds that flatten's child elements.
     let entry = kept.get(component);
-    let earlier = false;
-    if (!fits(entry, el, form, adapter, input.stateVersion)) {
+    let reused = fits(entry, el, form, adapter, input.stateVersion);
+    if (!reused) {
       entry = memo.get(component);
-      earlier = fits(entry, el, form, adapter, input.stateVersion);
-      if (!earlier) {
+      reused = fits(entry, el, form, adapter, input.stateVersion);
+      if (!reused) {
         const { props, binding } = unbind(el.props, ctx);
         // A bound field shows the store's value; an unbound one, what the person typed.
         const field = binding ? () => undefined : (name: string) => input.field(form, name);
@@ -291,7 +291,9 @@ export function flatten(input: FlattenInput): Flat {
 
     if (!adapter.container) continue;
     const own = (adapted.children ?? []).filter(isElementNode);
-    const children = earlier ? currentChildren(el, own) : own;
+    // A reused entry holds the child elements of the element it was made from:
+    // an earlier repeat on this page (each `@Each` item) or the previous tree.
+    const children = reused ? currentChildren(el, own) : own;
     if (depth + 1 >= MAX_DEPTH) {
       tooDeep ||= children.length > 0;
       continue;

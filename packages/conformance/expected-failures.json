@@ -1,19 +1,4 @@
 {
-  "iui-examples:Carousel-1": {
-    "reason": "A label inside @Each stays \" \" where a fresh parse shows \" São Jorge Castle\": at prefixes 483-485 (node 9) and still on the finished page (node 12). The evaluated tree equals the fresh one, so the stale value comes from flattening; likely the flatten memo (bridge/flatten.ts) reusing an entry whose props lang-core changed in place, not proved.",
-    "owner": "W2 runtime",
-    "match": "^bridge at (48[345] …\".*\": streamed vs fresh \\.nodes\\.9|904 \\(end\\) …\".*\": streamed vs fresh \\.nodes\\.12)\\.label: \"\\[\\{.*map-pin.*\\},\\\\\" \\\\\"\\]\" ≠ \"\\[\\{.*map-pin.*\\},\\\\\" São Jorge Castle\\\\\"\\]\"$"
-  },
-  "iui-examples:Grid-1": {
-    "reason": "The first card's Title inside @Each stays \"\" where a fresh parse shows \"World\": at prefixes 336-338 (node 7) and still on the finished page (node 11). The evaluated tree matches, so it is the same stale flatten entry as Carousel-1, not proved.",
-    "owner": "W2 runtime",
-    "match": "^bridge at (33[678] …\".*\": streamed vs fresh \\.nodes\\.7|565 \\(end\\) …\".*\": streamed vs fresh \\.nodes\\.11)\\.label: \"\" ≠ \"World\"$"
-  },
-  "iui-examples:Pressable-1": {
-    "reason": "A leaf inside @Each stays \"0 \" where a fresh parse shows \"400 g spaghetti\": at prefixes 1063-1065 (node 16) and still on the finished page (node 18). The evaluated tree matches, so it is the same stale flatten entry as Carousel-1, not proved.",
-    "owner": "W2 runtime",
-    "match": "^bridge at (106[345] …\".*\": streamed vs fresh \\.nodes\\.16|1142 \\(end\\) …\".*\": streamed vs fresh \\.nodes\\.18)\\.label: \"0 \" ≠ \"400 g spaghetti\"$"
-  },
   "level1:editing/002-delete-and-gc": {
     "reason": "The edit merge passes the root component name (Stack) to mergeStatements as the root statement id, so garbage collection never starts at `root` and keeps the orphan `c` (bridge/bridge.ts:268).",
     "owner": "W2 runtime",

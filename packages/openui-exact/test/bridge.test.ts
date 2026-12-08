@@ -35,6 +35,8 @@ function trickle(bridge: OpenUIBridge, message: string, text: string, from = 0):
 /** The id of the Text inside the card `Card("Later", …)`, whose component id is `root.0`. */
 const inCard = (v: OpenUIView) => v.nodes.find((n) => n.type === 'Text' && n.parent.endsWith('/root.0'))?.id;
 
+const textLabels = (v: OpenUIView) => v.nodes.filter((n) => n.type === 'Text').map((n) => n.label);
+
 const press = (bridge: OpenUIBridge, view: OpenUIView, component: string) =>
   bridge.act(view.message, node(view, component)!.id, 'press', '');
 
@@ -88,6 +90,19 @@ describe('streaming', () => {
     expect(inCard(a)).toBeDefined();
     expect(inCard(b)).toBe(inCard(a));
     expect(b.perf.retired).toBe(0);
+  });
+
+  test('each @Each item draws its own children', () => {
+    // Bug: a container reused from an earlier repeat on the page kept that
+    // repeat's child elements, so every card showed the first card's text.
+    const bridge = createOpenUIBridge({ library: fixturesLibrary });
+    const text = 'root = Stack(@Each(items, "it", Card("c", [Text(it.t)])))\nitems = [{t: "a"}, {t: "b"}, {t: "c"}]\n';
+    expect(textLabels(bridge.view('each', text, true))).toEqual(['a', 'b', 'c']);
+    expect(textLabels(trickle(createOpenUIBridge({ library: fixturesLibrary }), 'each', text).at(-1)!)).toEqual([
+      'a',
+      'b',
+      'c',
+    ]);
   });
 
   test('a marker cut across chunks never shrinks the program', () => {
