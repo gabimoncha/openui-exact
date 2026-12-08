@@ -49,6 +49,8 @@ export interface OpenUIRuntime {
   field(form: string, name: string): string | undefined;
   /** Records typed text; a bound field writes its `$variable` instead, as `type`. */
   setField(form: string, name: string, raw: string, write?: FieldWrite): void;
+  /** The page's bound fields, as the last flatten found them; a form's event carries those in its form. */
+  bindFields(fields: Iterable<{ form: string; name: string; binding?: string; componentType: string }>): void;
   /** A `$variable`'s declared default, or null. */
   declared(name: string): unknown;
   /** Marks a change the runtime cannot see (a refused submit), so controls adapt again. */
@@ -124,6 +126,8 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
   let store = createStore();
   /** Fields by form scope, then name; "" is the page-level scope. */
   const forms = new Map<string, Map<string, Field>>();
+  /** Bound fields by form scope, then name: their `$variable` and component type. */
+  const bound = new Map<string, Map<string, { binding: string; componentType: string }>>();
   const events: HostEvent[] = [];
   let errors: OpenUIError[] = [];
   let version = 0;
@@ -172,12 +176,19 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
 
   /**
    * The form state an event carries (language.md §6.3): a form's fields as
-   * `{ value, componentType }` under its name; outside a form, the
-   * `$variables` with their values and the page-level fields.
+   * `{ value, componentType }` under its name, bound ones with their
+   * `$variable`'s value; outside a form, the `$variables` with their values
+   * and the page-level fields.
    */
   const formState = (form: string): Record<string, unknown> => {
-    if (form) return { [form]: wrap(forms.get(form)) };
-    return { ...store.getSnapshot(), ...wrap(forms.get('')) };
+    if (!form) return { ...store.getSnapshot(), ...wrap(forms.get('')) };
+    const fields = Object.fromEntries(
+      [...(bound.get(form) ?? [])].map(([name, f]) => [
+        name,
+        { value: store.get(f.binding) ?? null, componentType: f.componentType },
+      ]),
+    );
+    return { [form]: { ...fields, ...wrap(forms.get(form)) } };
   };
 
   const emit = (source: ActionSource, type: string, message: string, params: Record<string, unknown>) => {
@@ -303,6 +314,15 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
     },
     context,
     field: (form, name) => forms.get(form)?.get(name)?.raw,
+    bindFields(fields) {
+      bound.clear();
+      for (const { form, name, binding, componentType } of fields) {
+        if (!form || !binding) continue;
+        let scope = bound.get(form);
+        if (!scope) bound.set(form, (scope = new Map()));
+        scope.set(name, { binding, componentType });
+      }
+    },
     setField(form, name, raw, { binding, type = 'string', componentType = '' } = {}) {
       const value = coerce(raw, type);
       if (binding) {

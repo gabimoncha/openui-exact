@@ -4,11 +4,14 @@
 //
 // For each page: the median `perf.flattenMs` of a first render (a new bridge
 // each run), and while one more statement streams in one character at a time,
-// the adapter calls and the median `flattenMs` per chunk.
-import { createOpenUIBridge, fixturesLibrary, type OpenUILibrary } from '../src/index.ts';
+// the adapter calls and the median `flattenMs` per chunk. Then a 10 KB
+// default-library page with `@Each` cards, streamed in 16-character chunks:
+// the p50 and p95 of parse + evaluate + flatten per chunk (budget: p95 under 2 ms).
+import { createOpenUIBridge, defaultLibrary, fixturesLibrary, type OpenUILibrary } from '../src/index.ts';
 
 const RUNS = 101;
-const median = (xs: number[]) => xs.toSorted((a, b) => a - b)[Math.floor(xs.length / 2)] ?? 0;
+const quantile = (xs: number[], q: number) => xs.toSorted((a, b) => a - b)[Math.floor((xs.length - 1) * q)] ?? 0;
+const median = (xs: number[]) => quantile(xs, 0.5);
 
 let calls = 0;
 const counted: OpenUILibrary = {
@@ -44,3 +47,22 @@ for (const [name, page] of Object.entries(pages)) {
     `${name}: first render flatten ${median(first).toFixed(3)} ms; per chunk ${(calls / chunks).toFixed(1)} adapter calls, flatten ${median(perChunk).toFixed(3)} ms`,
   );
 }
+
+// A dashboard as a model writes one: cards drawn by @Each over a data list that streams in last.
+const desks = Array.from(
+  { length: 215 },
+  (_, i) => `{name: "Desk ${i}", count: ${(i * 37) % 97}, color: "${['info', 'success', 'warning'][i % 3]}"}`,
+);
+const dashboard = `root = Col([Title("Stories by desk", "lg"), Grid(@Each(desks, "d", Card([Title(d.name, "md"), Badge(d.count + " published", d.color)], "outline", 2)), 3, 180, 3)])\ndesks = [${desks.join(', ')}]\n`;
+const CHUNK = 16;
+const totals: number[] = [];
+for (let run = 0; run < 5; run++) {
+  const bridge = createOpenUIBridge({ library: defaultLibrary, now: () => performance.now() });
+  for (let at = CHUNK; at < dashboard.length + CHUNK; at += CHUNK) {
+    const { perf } = bridge.view('d', dashboard.slice(0, at), at < dashboard.length);
+    totals.push(perf.parseMs + perf.evalMs + perf.flattenMs);
+  }
+}
+console.log(
+  `default library @Each dashboard (${(dashboard.length / 1024).toFixed(1)} KB, ${CHUNK}-char chunks): parse + eval + flatten per chunk p50 ${quantile(totals, 0.5).toFixed(3)} ms, p95 ${quantile(totals, 0.95).toFixed(3)} ms`,
+);

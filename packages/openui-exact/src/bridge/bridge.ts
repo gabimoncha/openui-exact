@@ -23,6 +23,7 @@ import { createRuntime, type OpenUIRuntime, type ToolProvider } from '../runtime
 import type { ActionKind, ErrorSource, OpenUIAck, OpenUIError, OpenUIStream, OpenUIView } from '../schema.ts';
 import { flatten, type AdapterMemo, type FieldRef, type Flat } from './flatten.ts';
 import { Framer } from './framing.ts';
+import { evaluationBudget, guardError, MAX_EVALUATIONS, NestingGuard, TooLarge } from './guard.ts';
 
 export type BridgeOptions = {
   library: OpenUILibrary;
@@ -44,6 +45,13 @@ export type BridgeOptions = {
     message: string,
     render: { result: ParseResult; root: ElementNode | null; ctx: EvaluationContext },
   ) => void;
+  /**
+   * Sees each `unknown-component` error of a message once, by component and
+   * statement: a component the library's spec lacks (the parser drops it), or
+   * one with no adapter (drawn by `UnknownNode`, a placeholder). An app can
+   * log it or tell the model.
+   */
+  onUnknownComponent?: (message: string, error: OpenUIError) => void;
 };
 
 /** What a press or an edit asks of `act`. */
@@ -94,6 +102,11 @@ export type OpenUIBridge = {
 type Session = {
   parser: StreamParser;
   framer: Framer;
+  guard: NestingGuard;
+  /** The last parse result; set with the first snapshot. */
+  result: ParseResult | null;
+  /** The guard's errors for the program the parser holds. */
+  guardErrors: OpenUIError[];
   runtime: OpenUIRuntime;
   memo: AdapterMemo;
   /** The program (markers stripped) the parser holds. */
@@ -113,6 +126,8 @@ type Session = {
   submitted: Set<string>;
   /** Each unbound Timer's starting seconds, by field key, for its reset. */
   timers: Map<string, number>;
+  /** The `unknown-component` errors `onUnknownComponent` saw, by component and statement. */
+  unknown: Set<string>;
 };
 
 const toError = (e: ValidationError | LangError, source: ErrorSource): OpenUIError => ({
@@ -175,6 +190,9 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       s = {
         parser: createStreamingParser(library.spec.schema, library.spec.root),
         framer: new Framer(),
+        guard: new NestingGuard(),
+        result: null,
+        guardErrors: [],
         runtime: createRuntime(library, { tools: options.tools }),
         memo: new Map(),
         content: '',
@@ -188,6 +206,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         rendered: -1,
         submitted: new Set(),
         timers: new Map(),
+        unknown: new Set(),
       };
       sessions.set(message, s);
     }
@@ -225,9 +244,34 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
   function render(message: string, s: Session, result: ParseResult, parseMs: number): OpenUIView {
     s.runtime.sync(result, !s.done);
     const ctx = s.runtime.context();
-    const evalErrors: LangError[] = [];
+    let evalErrors: LangError[] = [];
+    const guardErrors = [...s.guardErrors];
     const t0 = clock();
-    const root = evaluateRoot(result, { ctx, library: reactive(), store: s.runtime.store, errors: evalErrors });
+    // Only nested `@Each`s expand past the program's own size, so the counted
+    // (slower) lookup is used only when the program has two or more.
+    const nested = s.content.indexOf('@Each') !== s.content.lastIndexOf('@Each');
+    const budget = evaluationBudget(ctx.functions ?? {}, nested);
+    let root: ElementNode | null = null;
+    try {
+      root = evaluateRoot(result, {
+        ctx: { ...ctx, functions: budget.functions },
+        library: reactive(),
+        store: s.runtime.store,
+        errors: evalErrors,
+      });
+    } catch (error) {
+      if (!(error instanceof RangeError || error instanceof TooLarge)) throw error;
+      if (error instanceof RangeError) {
+        guardErrors.push(guardError('too-deep', 'evaluating the page overflowed the stack; nothing is drawn'));
+      }
+    }
+    if (budget.tripped) {
+      root = null;
+      evalErrors = [];
+      guardErrors.push(
+        guardError('too-large', `the page makes more than ${MAX_EVALUATIONS} component calls; nothing is drawn`),
+      );
+    }
     const t1 = clock();
     options.inspect?.(message, { result, root, ctx });
     const flat = flatten({
@@ -242,7 +286,9 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       memo: s.memo,
     });
     const t2 = clock();
+    s.runtime.bindFields(flat.fields.values());
     const errors = [
+      ...guardErrors,
       ...result.meta.errors.map((e) => toError(e, 'parser')),
       ...evalErrors.map((e) => toError(e, 'runtime')),
       ...s.runtime.takeErrors(),
@@ -259,11 +305,23 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     const before = new Set(s.flat?.nodes.map((n) => n.id));
     let created = 0;
     for (const node of flat.nodes) if (!before.delete(node.id)) created += 1;
+    for (const error of errors) {
+      const key = `${error.component}\u0000${error.statementId}`;
+      if (error.code !== 'unknown-component' || s.unknown.has(key)) continue;
+      s.unknown.add(key);
+      options.onUnknownComponent?.(message, error);
+    }
     const prev = s.snapshot;
     s.flat = flat;
     s.memo = flat.memo;
     s.revision += 1;
-    s.snapshot = {
+    const ticking =
+      s.done &&
+      (s.runtime.refreshing ||
+        flat.tables.form.some(
+          (r) => r.kind === 'timer' && s.runtime.field(r.form, timerRunningKey(r.name)) === 'true',
+        ));
+    const snapshot: OpenUIView = {
       message,
       revision: s.revision,
       streaming: !s.done,
@@ -283,9 +341,11 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         evalMs: t1 - t0,
         flattenMs: t2 - t1,
       },
+      ticking,
     };
+    s.snapshot = snapshot;
     s.rendered = s.runtime.version;
-    return s.snapshot;
+    return snapshot;
   }
 
   function update(message: string, content: string, done: boolean): OpenUIView {
@@ -298,16 +358,30 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       s.parser = createStreamingParser(library.spec.schema, library.spec.root);
       s.chunks = 0;
     }
-    if (content === s.content && done === s.done && s.snapshot) {
+    if (content === s.content && done === s.done && s.snapshot && s.result) {
       // A query result or a mutation that settled since changes the page.
-      return s.rendered === s.runtime.version ? s.snapshot : render(message, s, s.parser.getResult(s.done), 0);
+      return s.rendered === s.runtime.version ? s.snapshot : render(message, s, s.result, 0);
     }
     if (content !== s.content) s.chunks += 1;
     s.content = content;
     s.done = done;
     const t0 = clock();
-    const result = s.parser.set(content, done);
-    return render(message, s, result, clock() - t0);
+    s.result = parse(s, content, done);
+    return render(message, s, s.result, clock() - t0);
+  }
+
+  /** Parses the program without the statements over the nesting budget; a stack overflow parses nothing. */
+  function parse(s: Session, content: string, done: boolean): ParseResult {
+    const program = s.guard.program(content);
+    s.guardErrors = s.guard.errors();
+    try {
+      return s.parser.set(program, done);
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+      s.parser = createStreamingParser(library.spec.schema, library.spec.root);
+      s.guardErrors.push(guardError('too-deep', 'parsing the program overflowed the stack; nothing is drawn'));
+      return s.parser.set('', done);
+    }
   }
 
   const bridge: OpenUIBridge = {
@@ -328,10 +402,11 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     async act(message, node, kind, value) {
       const s = sessions.get(message);
       const seq = (s?.runtime.events.length ?? 0) + 1;
-      if (!s?.flat) return { seq, ok: false, error: `no message ${message}` };
+      const result = s?.result;
+      if (!s?.flat || !result) return { seq, ok: false, error: `no message ${message}` };
       // Controls are disabled while the message streams (language.md §4.6); edits wait with presses.
       if (!s.done) return { seq, ok: false, error: 'controls wait for the stream to end' };
-      const rerender = () => render(message, s, s.parser.getResult(s.done), 0);
+      const rerender = () => render(message, s, s.result ?? result, 0);
       if (kind === 'edit' && node === '' && value === 'tick') {
         tick(s);
       } else if (kind === 'edit') {
@@ -354,7 +429,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         // The component's own action expression, evaluated against the current
         // state before each step, so a step reads what earlier steps wrote even
         // when they hide the control itself.
-        const source = findElement(s.parser.getResult(s.done).root, pressable.component);
+        const source = findElement(result.root, pressable.component);
         const planNow = (): ActionPlan => {
           if (!source) return pressable.plan;
           const evaluated = evaluateElementProps(source, {

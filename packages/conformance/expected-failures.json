@@ -1,44 +1,4 @@
 {
-  "wenod-hostile:deep-brackets": {
-    "reason": "lang-core 1.2.1's recursive parser overflows the stack and view() lets the RangeError escape (bridge/bridge.ts:254); no too-deep guard.",
-    "owner": "W2 runtime",
-    "match": "^(threw RangeError: Maximum call stack size exceeded\\.|no too-deep guard: reported \\[\\]; 0 nodes)$"
-  },
-  "wenod-hostile:long-plus-chain": {
-    "reason": "Stack overflow in lang-core's expression parser escapes view() (bridge/bridge.ts:254); no too-deep guard.",
-    "owner": "W2 runtime",
-    "match": "^(threw RangeError: Maximum call stack size exceeded\\.|no too-deep guard: reported \\[\\]; 0 nodes)$"
-  },
-  "wenod-hostile:long-not-chain": {
-    "reason": "Stack overflow in lang-core's expression parser escapes view() (bridge/bridge.ts:254); no too-deep guard.",
-    "owner": "W2 runtime",
-    "match": "^(threw RangeError: Maximum call stack size exceeded\\.|no too-deep guard: reported \\[\\]; 0 nodes)$"
-  },
-  "wenod-hostile:long-member-chain": {
-    "reason": "Stack overflow in lang-core's expression parser escapes view() (bridge/bridge.ts:254); no too-deep guard.",
-    "owner": "W2 runtime",
-    "match": "^(threw RangeError: Maximum call stack size exceeded\\.|no too-deep guard: reported \\[\\]; 0 nodes)$"
-  },
-  "wenod-hostile:long-reference-chain": {
-    "reason": "Stack overflow in lang-core's materializer over a long statement chain escapes view() (bridge/bridge.ts:254); no too-deep guard.",
-    "owner": "W2 runtime",
-    "match": "^(threw RangeError: Maximum call stack size exceeded\\.|no too-deep guard: reported \\[\\]; 0 nodes)$"
-  },
-  "wenod-hostile:doubling-references": {
-    "reason": "No size limit: 60 doubling references expand to 2^60 uses and only the 12-level render warning stops the drawing; the bridge reports no too-large guard.",
-    "owner": "W2 runtime",
-    "match": "^no too-large guard: reported \\[\"render-error\"\\]; \\d+ nodes$"
-  },
-  "wenod-hostile:fan-out": {
-    "reason": "No size limit: three nested @Each over 1000 items build 10^9 elements and view() never returns within the budget.",
-    "owner": "W2 runtime",
-    "match": "^did not finish: killed by SIGTERM after the 5000 ms budget"
-  },
-  "wenod-hostile:streaming-a-deep-program": {
-    "reason": "Stack overflow in lang-core's parser escapes view() on the first 8 KB chunk (bridge/bridge.ts:254).",
-    "owner": "W2 runtime",
-    "match": "^threw RangeError: Maximum call stack size exceeded\\.$"
-  },
   "oracle-fixtures:evaluation/004-duplicate-later-wins": {
     "reason": "lang-core 1.2.1's streaming parser counts a redefined statement twice in meta.statementCount, its batch parser once (reproduced on lang-core alone). Recheck on the 1.3.0 move.",
     "owner": "upstream lang-core",
