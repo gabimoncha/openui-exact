@@ -48,11 +48,14 @@ function tryTake(command: string): boolean {
   }
 }
 
-function release(): void {
+/** Gives the lock back, when this process holds it. */
+export function release(): void {
   if (holder()?.pid === process.pid) rmSync(LOCK, { force: true });
 }
 
-/** Waits for the lock, runs `release` on exit, and returns once it is held. */
+let cleanup = false;
+
+/** Waits for the lock and returns once it is held; the lock goes back on exit at the latest. */
 export async function acquire(command: string, wait = true): Promise<void> {
   if (holder()?.pid === process.pid) return;
   let told = false;
@@ -66,12 +69,24 @@ export async function acquire(command: string, wait = true): Promise<void> {
     told = true;
     await Bun.sleep(RETRY_MS);
   }
+  if (cleanup) return;
+  cleanup = true;
   process.on('exit', release);
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
     process.on(signal, () => {
       release();
       process.exit(130);
     });
+}
+
+/** Runs `fn` while holding the lock, then gives it back. */
+export async function withLock<T>(command: string, fn: () => T | Promise<T>): Promise<T> {
+  await acquire(command);
+  try {
+    return await fn();
+  } finally {
+    release();
+  }
 }
 
 if (import.meta.main) {

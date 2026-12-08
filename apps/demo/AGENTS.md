@@ -33,3 +33,10 @@ command confused you, record it: `bun exact.mjs feedback note "<what happened>"`
 exact2's commit and the last exit code, never output or code. `bun exact.mjs feedback status` says
 whether notes are sent and whether to keep a diary; under `never`, skip all of this.
 <!-- exact:end -->
+
+## In this repository
+
+The repo's `AGENTS.md` wins over the block above. One heavy job runs per machine: start the
+dev loop with `bun run dev` and the tests with `bun run test` from the repo root, and run
+`verify`, a native build (`mac`, `ios`, `dev --mac`) or a simulator from the repo root as
+`bun run heavy -- bun apps/demo/exact.mjs <verb>`.

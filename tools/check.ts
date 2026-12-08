@@ -13,6 +13,7 @@
 // - no-tells: no literal colour, font size or weight in the Contract
 import { resolve } from 'node:path';
 import { DEMO, PACKAGE, PIN, ROOT } from './exact.ts';
+import { acquire, release } from './heavy-lock.ts';
 import { ensureExact } from './pin-exact.ts';
 
 const exact = ensureExact();
@@ -42,11 +43,14 @@ if (!demoLauncher.includes(`const commit = "${PIN.commit}";`)) {
 } else console.log('pin: ok');
 
 for (const [name, cmd, cwd] of steps) {
+  // The Contract build can build Exact's Rust compiler on a cold checkout.
+  if (name === 'contract') await acquire('contract build (check)');
   const proc = Bun.spawnSync(cmd, {
     cwd: cwd ?? ROOT,
-    env: { ...process.env, OPENUI_TELEMETRY_DISABLED: '1' },
+    env: { ...process.env, EXACT: exact, OPENUI_TELEMETRY_DISABLED: '1' },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
+  if (name === 'contract') release();
   const out = (proc.stdout.toString() + proc.stderr.toString()).trim();
   // `contract build --json --errors-only` prints `[]` when clean.
   const ok = proc.exitCode === 0 && (name !== 'contract' || out.endsWith('[]'));

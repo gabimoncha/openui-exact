@@ -7,6 +7,7 @@
   ],
   "type": "module",
   "scripts": {
+    "setup": "bun tools/setup.ts web",
     "setup:web": "bun tools/setup.ts web",
     "setup:macos": "bun tools/setup.ts macos",
     "setup:ios": "bun tools/setup.ts ios",
