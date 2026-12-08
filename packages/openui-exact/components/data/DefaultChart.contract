@@ -54,7 +54,7 @@ component ChartPlot
           min-width=0
           height=c.height
           overflow="visible"
-          aria-hidden=true
+          aria-label=c.summary
           for t in c.yTicks key=t.key
             line x1="0%"
               x2="100%"
@@ -152,7 +152,8 @@ component DefaultChartView
   view
     match ui.chart.at(n.props)
       case some(c)
-        column testId=n.testId gap=8 role="img" aria-label=c.summary
+        // The plot's svg carries the summary; a pie's legend reads as text.
+        column testId=n.testId gap=8
           if c.empty
             column height=(c.kind == "pie" or c.kind == "donut" ? 160 : c.height)
               align-items="center"
