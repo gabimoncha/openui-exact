@@ -247,7 +247,10 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     let evalErrors: LangError[] = [];
     const guardErrors = [...s.guardErrors];
     const t0 = clock();
-    const budget = evaluationBudget(ctx.functions ?? {});
+    // Only nested `@Each`s expand past the program's own size, so the counted
+    // (slower) lookup is used only when the program has two or more.
+    const nested = s.content.indexOf('@Each') !== s.content.lastIndexOf('@Each');
+    const budget = evaluationBudget(ctx.functions ?? {}, nested);
     let root: ElementNode | null = null;
     try {
       root = evaluateRoot(result, {
@@ -258,7 +261,9 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       });
     } catch (error) {
       if (!(error instanceof RangeError || error instanceof TooLarge)) throw error;
-      guardErrors.push(guardError('too-deep', 'evaluating the page overflowed the stack; nothing is drawn'));
+      if (error instanceof RangeError) {
+        guardErrors.push(guardError('too-deep', 'evaluating the page overflowed the stack; nothing is drawn'));
+      }
     }
     if (budget.tripped) {
       root = null;

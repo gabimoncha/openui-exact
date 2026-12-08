@@ -7,9 +7,9 @@
 // - Nesting: before parsing, a statement nested deeper than MAX_NESTING
 //   brackets, or chaining more than MAX_CHAIN operators, is cut from the
 //   program and reported as `too-deep`; the rest still renders.
-// - Expansion: evaluation stops after MAX_EVALUATIONS component calls, and a
-//   page whose element uses exceed MAX_USES draws nothing; both report
-//   `too-large`.
+// - Expansion: in a program with nested `@Each`s, evaluation stops after
+//   MAX_EVALUATIONS component calls, and a page whose element uses exceed
+//   MAX_USES draws nothing; both report `too-large`.
 import type { OpenUIError } from '../schema.ts';
 
 /** Bracket levels one statement may nest. Real pages stay under 30. */
@@ -132,9 +132,13 @@ export class TooLarge extends Error {
 /**
  * Wraps the evaluation context's `functions`, which lang-core's evaluator
  * looks up once per component call, to count the calls and stop past the
- * budget. `tripped` tells whether it stopped.
+ * budget. `tripped` tells whether it stopped. Unarmed, it counts nothing.
  */
-export function evaluationBudget<T extends object>(functions: T): { functions: T; readonly tripped: boolean } {
+export function evaluationBudget<T extends object>(
+  functions: T,
+  armed: boolean,
+): { functions: T; readonly tripped: boolean } {
+  if (!armed) return { functions, tripped: false };
   let calls = 0;
   let tripped = false;
   const counted = new Proxy(functions, {
