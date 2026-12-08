@@ -36,10 +36,10 @@ export const layoutRow = (row: Partial<Omit<LayoutProps, 'node'>>): Adapted['fam
     height: '',
     flex: 0,
     columns: '',
-    items: [],
     marker: '',
     timeline: false,
     open: false,
+    space: -1,
     ...row,
   },
 });

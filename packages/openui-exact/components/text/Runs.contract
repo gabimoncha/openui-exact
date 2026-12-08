@@ -10,6 +10,8 @@ component TextRuns
     runs: TextRun[]
     size: string
     color: string
+    // The node's testId: a link run is `<testId>/link-<i>`.
+    testId: string
   view
     row flex-wrap="wrap" align-items="center" column-gap=4 row-gap=4
       // exact-accept lower-key-position
@@ -25,6 +27,9 @@ component TextRuns
             text r.text role="heading" aria-level=4 font="-exact-headline" flex-basis="100%"
           case "caption"
             text r.text font="-exact-footnote" color="-exact-secondary-label" flex-basis="100%"
+          case "link"
+            link href=r.url testId=`${testId}/link-${i}`
+              text r.text
           else
             text r.text color=color
               white-space="pre-wrap"

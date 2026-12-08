@@ -43,4 +43,4 @@ component OpenUIReply
     edit: action
   view
     column testId=`${ui.message}:renderer` display="flex" flex-direction="column" gap=8
-      Level0(ui=ui, start=0, count=min(1, ui.nodes.length), press=press, edit=edit)
+      Level0(ui=ui, start=0, count=min(1, ui.nodes.length), parent=-1, press=press, edit=edit)

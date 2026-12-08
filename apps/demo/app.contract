@@ -58,18 +58,19 @@ component Demo
           flex-direction="column"
           header display="flex" align-items="center"
             h1 "OpenUI Exact" flex = 1
+            // The library to stream, in the bar, so content scrolled under it
+            // never hides the pick.
+            row role="tablist" aria-label="Library"
+              for l in ["fixtures", "default"] key=l
+                button role="tab"
+                  aria-selected=(library == l)
+                  press=pick(l)
+                  testId=`demo-library-${l}`
+                  text l
             button press=start testId="demo-stream"
               text (run == 0 ? "Stream" : "Stream again")
           scroll id="content" testId="content" flex=1 min-height=0 padding=16
             column gap=12
-              row role="radiogroup" aria-label="Library"
-                for l in ["fixtures", "default"] key=l
-                  button role="radio"
-                    aria-checked=(library == l)
-                    press=pick(l)
-                    testId=`demo-library-${l}`
-                    flex=1
-                    text l
               // The previous reply, then the current one, through one renderer use:
               // Exact compiles a component once per use, and the renderer is most of
               // the plan. Keyed by message, a reply keeps its views when it moves up.

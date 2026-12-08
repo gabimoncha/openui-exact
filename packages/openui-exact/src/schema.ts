@@ -151,12 +151,15 @@ export type UINode = {
 
 /** One piece of a line or a panel that mixes text and inline components. */
 export type TextRun = {
-  /** "text", "icon", "badge", "heading" or "caption". */
+  /** "text", "icon", "badge", "heading", "caption" or "link"; in a Markdown
+   * block, "markdown" or "table" (rows by "\n", cells by "\t", the first the header). */
   kind: string;
   text: string;
   /** A `symbol:<role>` image source, or "". */
   icon: string;
   tone: string;
+  /** A link's address, or "". */
+  url: string;
 };
 
 export type TextProps = {
@@ -355,13 +358,13 @@ export type LayoutProps = {
   flex: number;
   /** A grid's or a carousel's tracks, as CSS `grid-template-columns`; "" for flex layout. */
   columns: string;
-  /** A list's plain string items, drawn before its ListItem children. */
-  items: string[];
   /** A list's marker ("bullet", "number", "none"), or a list item's own marker. */
   marker: string;
   timeline: boolean;
   /** An accordion item starts open. */
   open: boolean;
+  /** The space between children in points, or -1 for the node's `gap`. */
+  space: number;
 };
 
 /** The spec's error object (language.md §8.3), with "" for an absent field. */

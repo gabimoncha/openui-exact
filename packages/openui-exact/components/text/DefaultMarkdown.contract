@@ -1,9 +1,34 @@
-// Prose in Markdown (headings, lists, quotes, code, tables), drawn by the
-// platform's Markdown text.
-use UINode from "../../shapes.contract"
+// Prose in Markdown (headings, lists, quotes, code), drawn by the platform's
+// Markdown text, which draws no tables: the adapter splits each pipe table out
+// as a table run, drawn here as a native table, its first row the header.
+use UINode, OpenUIView from "../../shapes.contract"
 
 component DefaultMarkdownView
   props
     n: UINode
+    ui: OpenUIView
   view
-    text n.label testId=n.testId markup="markdown"
+    match (n.family == "text" ? ui.text.at(n.props) : none)
+      case some(t)
+        column testId=n.testId gap=12
+          // exact-accept lower-key-position
+          for r, i in t.runs key=i
+            if r.kind == "table"
+              table testId=`${n.testId}/table-${i}`
+                thead
+                  tr
+                    for c, j in r.text.split("\n").slice(0, 1).map(h => h.split("\t")).flat() key=j
+                      th scope="col"
+                        text c
+                tbody
+                  // exact-accept lower-key-position
+                  for row, j in r.text.split("\n").slice(1) key=j
+                    tr
+                      // exact-accept lower-key-position
+                      for c, m in row.split("\t") key=m
+                        td
+                          text c markup="markdown"
+            else
+              text r.text markup="markdown"
+      case none
+        text n.label testId=n.testId markup="markdown"

@@ -24,7 +24,50 @@ export type TextComponent =
   | 'Image'
   | 'Icon';
 
-const run = (kind: string, value: string, icon = '', tone = ''): TextRun => ({ kind, text: value, icon, tone });
+const run = (kind: string, value: string, icon = '', tone = '', url = ''): TextRun => ({
+  kind,
+  text: value,
+  icon,
+  tone,
+  url,
+});
+
+/** A pipe table's rule row: `| --- | :---: |`. */
+const RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+const cells = (line: string) =>
+  line
+    .trim()
+    .replace(/^\||\|$/g, '')
+    .split('|')
+    .map((c) => c.trim());
+
+/**
+ * Markdown split into its prose and its pipe tables, which the platform's
+ * Markdown text does not draw: a table run holds its rows by "\n" and its
+ * cells by "\t", the header first.
+ */
+export function markdownRuns(source: string): TextRun[] {
+  const lines = source.split('\n');
+  const runs: TextRun[] = [];
+  let prose: string[] = [];
+  const flush = () => {
+    const md = prose.join('\n').trim();
+    if (md) runs.push(run('markdown', md));
+    prose = [];
+  };
+  for (let i = 0; i < lines.length; i++) {
+    const header = lines[i]!;
+    if (header.includes('|') && RULE.test(lines[i + 1] ?? '')) {
+      flush();
+      const rows = [cells(header)];
+      for (i += 2; i < lines.length && lines[i]!.includes('|'); i++) rows.push(cells(lines[i]!));
+      i -= 1;
+      runs.push(run('table', rows.map((r) => r.join('\t')).join('\n')));
+    } else prose.push(header);
+  }
+  flush();
+  return runs;
+}
 
 /**
  * The pieces of a value that mixes strings and inline components, as
@@ -55,7 +98,7 @@ function inline(el: ElementNode, p: Record<string, unknown>): TextRun {
     case 'Label':
       return run('caption', text(p.text));
     case 'Link':
-      return run('text', text(p.text));
+      return run('link', text(p.text), '', '', text(p.url));
     default:
       return run('text', typeof p.text === 'string' ? p.text : '');
   }
@@ -111,18 +154,26 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
   },
   List: {
     container: true,
-    adapt: ({ props }) => {
-      const items = list(props.items);
-      return {
-        node: { direction: 'column', gap: 's', surface: 'list' },
-        family: layoutRow({
-          items: items.filter((i) => typeof i === 'string' || typeof i === 'number').map(String),
-          marker: oneOf(props.marker, ['bullet', 'number', 'none'], 'bullet'),
-          timeline: props.timeline === true,
-        }),
-        children: items.filter(isElementNode),
-      };
-    },
+    // A plain string item becomes a ListItem of its own, so every item is a
+    // child in its written order; each draws its marker from the list's.
+    adapt: ({ el, props }) => ({
+      node: { direction: 'column', gap: 's', surface: 'list' },
+      family: layoutRow({
+        marker: oneOf(props.marker, ['bullet', 'number', 'none'], 'bullet'),
+        timeline: props.timeline === true,
+      }),
+      children: list(props.items).map((item, i): unknown =>
+        typeof item === 'string' || typeof item === 'number'
+          ? ({
+              type: 'element',
+              typeName: 'ListItem',
+              componentId: `${el.componentId ?? 'list'}.item${i}`,
+              props: { title: String(item) },
+              partial: el.partial,
+            } satisfies ElementNode)
+          : item,
+      ),
+    }),
   },
   ListItem: {
     container: true,
@@ -138,7 +189,12 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
       children: list(props.children),
     }),
   },
-  Markdown: { adapt: ({ props }) => ({ node: { label: text(props.text) } }) },
+  Markdown: {
+    adapt: ({ props }) => ({
+      node: { label: text(props.text) },
+      family: textRow({ runs: markdownRuns(text(props.text)) }),
+    }),
+  },
   Quote: { adapt: ({ props }) => ({ node: { label: text(props.text), secondary: text(props.cite) } }) },
   Code: { adapt: ({ props }) => ({ node: { label: text(props.code), secondary: text(props.language) } }) },
   Image: {

@@ -35,6 +35,10 @@ export function gapOf(value: unknown, fallback: Gap = 'm'): Gap {
   return 'l';
 }
 
+/** A gap in points (4 a step: 3 is 12), or -1 for none given, which draws the node's `gap`. */
+export const spaceOf = (value: unknown): number =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) * 4 : -1;
+
 const step = (value: unknown, fallback = 0): number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value * 4 : fallback;
 
@@ -54,6 +58,7 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
     container: true,
     adapt: ({ props }) => ({
       node: { direction: 'column', gap: gapOf(props.gap), align: oneOf(props.align, ALIGN, 'stretch') },
+      family: layoutRow({ space: spaceOf(props.gap) }),
       children: list(props.children),
     }),
   },
@@ -67,6 +72,7 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
         justify: oneOf(props.justify, JUSTIFY, 'start'),
         wrap: props.wrap === true,
       },
+      family: layoutRow({ space: spaceOf(props.gap) }),
       children: list(props.children),
     }),
   },
@@ -90,6 +96,7 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
         width: length(props.width),
         height: length(props.height),
         flex: typeof props.flex === 'number' && props.flex > 0 ? props.flex : 0,
+        space: spaceOf(props.gap),
       }),
       children: list(props.children),
     }),
@@ -99,13 +106,17 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
     adapt: ({ props }) => {
       const columns = typeof props.columns === 'number' && props.columns >= 1 ? Math.floor(props.columns) : 0;
       const min = typeof props.minChildWidth === 'number' && props.minChildWidth > 0 ? props.minChildWidth : 0;
-      // A minimum child width drops columns on a narrow window; a column count alone keeps them.
+      const space = spaceOf(props.gap);
+      const gap = space < 0 ? 8 : space;
+      // A minimum child width drops columns on a narrow window; a column count
+      // caps them, as a track never narrower than its share of the row.
+      const share = columns ? `calc((100% - ${(columns - 1) * gap}px) / ${columns})` : '';
       const tracks = min
-        ? `repeat(auto-fill, minmax(min(100%, ${min / 16}rem), 1fr))`
+        ? `repeat(auto-fill, minmax(${share ? `max(min(100%, ${min / 16}rem), ${share})` : `min(100%, ${min / 16}rem)`}, 1fr))`
         : `repeat(${columns || 2}, minmax(0, 1fr))`;
       return {
         node: { direction: 'row', gap: gapOf(props.gap), surface: 'grid' },
-        family: layoutRow({ columns: tracks }),
+        family: layoutRow({ columns: tracks, space }),
         children: list(props.children),
       };
     },
@@ -118,7 +129,13 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
         gap: gapOf(props.gap),
         surface: props.variant === 'soft' ? 'soft' : 'card',
       },
-      family: layoutRow({ padding: step(props.padding, 12), radius: 12, border: props.variant !== 'soft' }),
+      family: layoutRow({
+        padding: step(props.padding, 12),
+        radius: 12,
+        border: props.variant !== 'soft',
+        background: props.variant === 'soft' ? '-exact-secondary-background' : '',
+        space: spaceOf(props.gap),
+      }),
       children: list(props.children),
     }),
   },
@@ -130,7 +147,10 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
       // One fixed-width track per item; the row scrolls sideways and snaps.
       return {
         node: { direction: 'row', gap: gapOf(props.gap), surface: 'carousel' },
-        family: layoutRow({ columns: `repeat(${Math.max(1, children.length)}, ${width / 16}rem)` }),
+        family: layoutRow({
+          columns: `repeat(${Math.max(1, children.length)}, ${width / 16}rem)`,
+          space: spaceOf(props.gap),
+        }),
         children,
       };
     },
