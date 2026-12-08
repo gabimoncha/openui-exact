@@ -29,11 +29,13 @@ component SvgDrawing
           for g in s.groups.slice(l.start, l.start + l.count) key=g.id
             g opacity=g.opacity transform=g.transform
               for sh in s.shapes.slice(g.start, g.start + g.count) key=sh.id
-                DrawnShape(sh=sh)
+                DrawnShape(sh=sh, owner=n.testId)
 
+// One shape; its testId is the drawing's plus its index path (`<drawing>/3.1`).
 component DrawnShape
   props
     sh: SvgShape
+    owner: string
   view
     match sh.kind
       case "circle"
@@ -45,6 +47,7 @@ component DrawnShape
           stroke-width=sh.strokeWidth
           opacity=sh.opacity
           transform=sh.transform
+          testId=`${owner}/${sh.id}`
       case "ellipse"
         ellipse cx=sh.x
           cy=sh.y
@@ -55,6 +58,7 @@ component DrawnShape
           stroke-width=sh.strokeWidth
           opacity=sh.opacity
           transform=sh.transform
+          testId=`${owner}/${sh.id}`
       case "rect"
         rect x=sh.x
           y=sh.y
@@ -66,6 +70,7 @@ component DrawnShape
           stroke-width=sh.strokeWidth
           opacity=sh.opacity
           transform=sh.transform
+          testId=`${owner}/${sh.id}`
       case "line"
         line x1=sh.x
           y1=sh.y
@@ -76,6 +81,7 @@ component DrawnShape
           stroke-linecap="round"
           opacity=sh.opacity
           transform=sh.transform
+          testId=`${owner}/${sh.id}`
       case "path"
         path d=sh.d
           fill=sh.fill
@@ -85,6 +91,7 @@ component DrawnShape
           stroke-linecap="round"
           opacity=sh.opacity
           transform=sh.transform
+          testId=`${owner}/${sh.id}`
       case "polyline"
         polyline points=sh.points
           fill=sh.fill
@@ -94,6 +101,7 @@ component DrawnShape
           stroke-linecap="round"
           opacity=sh.opacity
           transform=sh.transform
+          testId=`${owner}/${sh.id}`
       case "polygon"
         polygon points=sh.points
           fill=sh.fill
@@ -102,6 +110,7 @@ component DrawnShape
           stroke-linejoin="round"
           opacity=sh.opacity
           transform=sh.transform
+          testId=`${owner}/${sh.id}`
       case "text"
         text sh.text x=sh.x
           y=sh.y
@@ -110,6 +119,7 @@ component DrawnShape
           font-weight=weight(sh.weight) // no-tells: the program's SvgText weight word
           opacity=sh.opacity
           transform=sh.transform
+          testId=`${owner}/${sh.id}`
           text-anchor=(sh.anchor == "middle" ? "middle" : sh.anchor == "end" ? "end" : "start")
       else
         g

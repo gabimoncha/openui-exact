@@ -1,6 +1,6 @@
 // The default library's data adapters: Table, Chart.
 // Views: components/data/Default<Type>.contract.
-import { isElementNode, type ElementNode } from '@openuidev/lang-core';
+import { isElementNode } from '@openuidev/lang-core';
 import type { ChartPoint, ChartProps, ChartSeries, ChartTick, TableColumn } from '../../schema.ts';
 import type { DefaultProps } from '../generated/default.ts';
 import { list, text } from '../props.ts';
@@ -42,44 +42,15 @@ export function cellOf(value: unknown): Cell {
   return { text: label, kind: muted ? 'muted' : '', tone: muted ? '' : color, numeric: false };
 }
 
-const sameCell = (a: unknown, b: unknown): boolean =>
-  a === b ||
-  (isElementNode(a) &&
-    isElementNode(b) &&
-    a.typeName === b.typeName &&
-    JSON.stringify(a.props) === JSON.stringify(b.props));
-
-const sameRow = (a: unknown[], b: unknown[]): boolean => a.length === b.length && a.every((v, i) => sameCell(v, b[i]));
-
-/**
- * Each table's last rows and their cells, by component id. lang-core hands
- * every snapshot new row objects, so a streamed append compares rows by value
- * and converts only the rows that changed.
- */
-const lastTables = new Map<string, { rows: unknown[][]; cells: Cell[][] }>();
-const KEPT_TABLES = 64;
-
-export function rowCells(el: ElementNode, rows: unknown[][], width: number): Cell[][] {
-  const key = `${el.componentId ?? ''}#${width}`;
-  const last = lastTables.get(key);
-  const cells = rows.map((row, r) => {
-    const prev = last?.rows[r];
-    if (prev && last && sameRow(prev, row)) return last.cells[r]!;
-    return Array.from({ length: width }, (_, i) => cellOf(row[i]));
-  });
-  lastTables.delete(key);
-  lastTables.set(key, { rows, cells });
-  if (lastTables.size > KEPT_TABLES) lastTables.delete(lastTables.keys().next().value!);
-  return cells;
-}
-
+// Every snapshot converts every row: lang-core hands each snapshot new row
+// objects, and comparing rows to reuse earlier cells measured slower than
+// converting them (bench/data.ts; 5,000 rows: about 0.2 ms per snapshot).
 const table: Adapter<DefaultProps['Table']> = {
-  adapt: ({ el, props }) => {
+  adapt: ({ props }) => {
     const rows = list(props.rows).map(list);
     const labels = list(props.columns).map(text);
-    const cells = rowCells(el, rows, labels.length);
     const columns: TableColumn[] = labels.map((label, i) => {
-      const column = cells.map((row) => row[i]!);
+      const column = rows.map((row) => cellOf(row[i]));
       return {
         key: `col-${i}`,
         label,

@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { chartProps, formatValue, niceTicks, rowCells } from '../src/library/adapters/data.ts';
+import { chartProps, formatValue, niceTicks } from '../src/library/adapters/data.ts';
 import { transformList } from '../src/library/adapters/drawing.ts';
 import {
   createOpenUIBridge,
@@ -280,43 +280,6 @@ describe('Table', () => {
     expect(status.cells).toEqual(['In stock', 'Low', 'Sold out', 'Ask at the counter']);
     expect(status.kinds).toEqual(['badge', 'badge', 'badge', 'muted']);
     expect(status.tones[2]).toBe('-exact-system-red');
-  });
-
-  // Bug: each appended row converted every earlier row's cells again.
-  test('an append converts only the new row', () => {
-    const el = { type: 'element', typeName: 'Table', componentId: 'reuse-test', props: {} } as never;
-    const first = rowCells(
-      el,
-      [
-        ['a', 1],
-        ['b', 2],
-      ],
-      2,
-    );
-    const next = rowCells(
-      el,
-      [
-        ['a', 1],
-        ['b', 2],
-        ['c', 3],
-      ],
-      2,
-    );
-    expect(next[0]).toBe(first[0]!);
-    expect(next[1]).toBe(first[1]!);
-    expect(next[2]!.map((c) => c.text)).toEqual(['c', '3']);
-    // A changed row converts again.
-    expect(
-      rowCells(
-        el,
-        [
-          ['a', 9],
-          ['b', 2],
-          ['c', 3],
-        ],
-        2,
-      )[0]![1]!.text,
-    ).toBe('9');
   });
 
   const ITEMS =

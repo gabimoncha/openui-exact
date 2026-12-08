@@ -18,14 +18,25 @@ test "the table and every chart type draw as their rows stream in, and no node i
   expect text "demo-status" == "1 chunk, 2 nodes"
   expect layout "default-1:fruit" width >= 100
   expect tree missing "default-1:sales"
-  clock +100
+  // Host views, not only OpenUI nodes, are kept. Three rows join the table:
+  // the host builds those rows' 3 tr, 12 td and their contents (33 views),
+  // keeping the first row's; rebuilding all four rows would build 44.
+  perf
+    clock +100
+  expect perf built "DefaultTableView" == 33
   // Grouped bars: two series, the first two months so far.
   expect layout "default-1:sales/s-0/1" height >= 10
   expect layout "default-1:sales/s-1/1" height >= 10
   expect tree missing "default-1:sales/s-0/2"
   expect state ui.perf.retired == 0
-  clock +100
-  // The rest of the months join the same bar series; stacked bars begin.
+  // The rest of the months join the same bar series, and the stacked bars
+  // begin. The table does not change and builds nothing. Every chart's views
+  // count together: 12 bars are built, Mar to May for sales (6) and Mon to Tue
+  // for readers (6); Jan and Feb's 4 bars are kept, so rebuilding sales would build 16.
+  perf
+    clock +100
+  expect perf built "DefaultTableView" == 0
+  expect perf built "ChartBody" == 54
   expect layout "default-1:sales/s-0/4" height >= 10
   expect layout "default-1:readers/s-2/1" height >= 4
   expect state ui.perf.retired == 0
@@ -51,10 +62,26 @@ test "the table and every chart type draw as their rows stream in, and no node i
   expect state ui.errors == []
   expect state ui.perf.retired == 0
 
-test "pressing a bar shows its value above the plot"
+test "a point is picked by pointer or by the Previous and Next buttons, and the Data button shows every value"
   tap "demo-library-default"
   clock +700
   expect text "default-1:sales/readout" == " "
-  tap "default-1:sales/s-0/2"
+  // Pressing anywhere in March's column picks it.
+  tap "default-1:sales/p-2"
   clock data
-  expect text "default-1:sales/readout" == "Mar, sales: 38"
+  expect text "default-1:sales/readout" == "Mar: sales 38, cost 28"
+  tap "default-1:sales/next"
+  clock data
+  expect text "default-1:sales/readout" == "Apr: sales 52, cost 35"
+  // From none, Previous starts at the last point.
+  tap "default-1:temps/prev"
+  clock data
+  expect text "default-1:temps/readout" == "Sat: high 24, low 14"
+  tap "default-1:sources/next"
+  clock data
+  expect text "default-1:sources/readout" == "Search: 45, 45%"
+  expect tree missing "default-1:sales/data"
+  tap "default-1:sales/data-toggle"
+  clock data
+  expect tree has "default-1:sales/data"
+  expect text "default-1:sales/data" == "monthsalescostJan3022Feb4530Mar3828Apr5235May6140"
