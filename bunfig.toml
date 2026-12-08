@@ -2,30 +2,9 @@
 # so packages live in one hoisted tree at the root.
 [install]
 linker = "hoisted"
-# New packages wait four days. The check tools and their platform binaries
-# skip the wait; the exclusions take exact names, so each platform is listed.
+# New packages wait four days; @types/bun skips the wait.
 minimumReleaseAge = 345600
-minimumReleaseAgeExcludes = [
-  "@types/bun",
-  "oxlint",
-  "@oxlint/binding-darwin-arm64",
-  "@oxlint/binding-darwin-x64",
-  "@oxlint/binding-linux-x64-gnu",
-  "@oxlint/binding-linux-arm64-gnu",
-  "@oxlint/binding-win32-x64-msvc",
-  "oxfmt",
-  "@oxfmt/binding-darwin-arm64",
-  "@oxfmt/binding-darwin-x64",
-  "@oxfmt/binding-linux-x64-gnu",
-  "@oxfmt/binding-linux-arm64-gnu",
-  "@oxfmt/binding-win32-x64-msvc",
-  "tsrs",
-  "@tsrs/darwin-arm64",
-  "@tsrs/darwin-x64",
-  "@tsrs/linux-x64-gnu",
-  "@tsrs/linux-arm64-gnu",
-  "@tsrs/win32-x64",
-]
+minimumReleaseAgeExcludes = ["@types/bun"]
 
 # `bun test` looks only in packages/, never in vendor/exact's own suites.
 [test]
