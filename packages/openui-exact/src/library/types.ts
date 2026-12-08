@@ -74,6 +74,13 @@ export type Adapter<P = Record<string, unknown>> = {
   container?: boolean;
   /** A control: disabled while its message streams, pressable when it has an action. */
   control?: boolean;
+  /**
+   * Values for required props that arrive late in a statement (an Svg's
+   * viewBox, after all its shapes), used only while the message streams, so
+   * the component draws before they come. The finished message still
+   * requires them.
+   */
+  streaming?: { [K in keyof P]?: P[K] };
   adapt(ctx: AdapterContext<P>): Adapted;
 };
 

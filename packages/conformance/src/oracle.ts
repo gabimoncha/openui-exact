@@ -1,6 +1,7 @@
 // The differential oracle: streaming must equal parsing (language.md §4) at
 // every chunk boundary, for the bridge and for the parse it evaluates.
 import { createParser, createStreamingParser, type ParseResult } from '@openuidev/lang-core';
+import { streamingSchema } from '../../openui-exact/src/bridge/bridge.ts';
 import type { OpenUILibrary } from '../../openui-exact/src/library/types.ts';
 import type { OpenUIView } from '../../openui-exact/src/schema.ts';
 import { inspectedBridge, same, str, whereDiffers } from './drive.ts';
@@ -58,12 +59,15 @@ const MAX_DIFFS = 3;
  * - the flattened snapshot equals a fresh bridge's snapshot of the same prefix;
  * - the evaluated component tree (every evaluated prop) equals the fresh bridge's;
  * - the parse the bridge evaluated equals lang-core's fresh streaming parse of
- *   that prefix, whole tree included (its batch parse once the stream ends).
+ *   that prefix with the bridge's streaming schema, whole tree included (its
+ *   batch parse with the library's own schema once the stream ends).
  * Returns the view at the end.
  */
 export function oracle(library: OpenUILibrary, chunks: string[]): { diffs: string[]; view: OpenUIView | null } {
   const { bridge, last } = inspectedBridge(library);
   const reference = createParser(library.spec.schema, library.spec.root);
+  // Mid-stream, lang-core parses with the schema the bridge streams with (adapters' `streaming` props).
+  const streaming = streamingSchema(library);
   const diffs: string[] = [];
   let text = '';
   let view: OpenUIView | null = null;
@@ -82,7 +86,7 @@ export function oracle(library: OpenUILibrary, chunks: string[]): { diffs: strin
     }
     const got = project(last('m')!.result);
     const want = project(
-      done ? reference.parse(text) : createStreamingParser(library.spec.schema, library.spec.root).set(text, false),
+      done ? reference.parse(text) : createStreamingParser(streaming, library.spec.root).set(text, false),
     );
     if (!same(got, want)) diffs.push(`lang-core ${where}: bridge vs lang-core ${whereDiffers(got, want)}`);
   };
