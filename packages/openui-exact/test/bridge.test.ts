@@ -106,18 +106,19 @@ describe('streaming', () => {
   });
 
   test('a marker cut across chunks never shrinks the program', () => {
-    // Bug: parseMessage on the whole text could drop the last program line while
-    // `]]>openui:end` arrived in pieces.
+    // Bug: the last program line could drop while `]]>openui:end` arrived in
+    // pieces. Only the line end before the marker leaves (prompt.md §7.1).
     const bridge = createOpenUIBridge({ library: fixturesLibrary });
     const marked = ']]>openui:content?library=fixtures%401.0.0\nroot = Stack([Text("hi")])\n]]>openui:end\n';
     let longest = 0;
     for (let i = 1; i <= marked.length; i++) {
-      bridge.view('f', marked.slice(0, i), false);
-      const length = bridge.program('f').length;
+      const view = bridge.view('f', marked.slice(0, i), false);
+      const length = bridge.program('f').trimEnd().length;
       expect(length).toBeGreaterThanOrEqual(longest);
       longest = length;
+      if (length > 0) expect(view.perf.chunks).toBeGreaterThan(0);
     }
-    expect(bridge.program('f')).toBe('root = Stack([Text("hi")])\n');
+    expect(bridge.program('f')).toBe('root = Stack([Text("hi")])');
     expect(bridge.view('f', marked, true).nodes.map((n) => n.type)).toEqual(['Stack', 'Text']);
   });
 });

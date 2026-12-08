@@ -244,7 +244,10 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
 
   function update(message: string, content: string, done: boolean): OpenUIView {
     const s = session(message);
-    if (!content.startsWith(s.content) || (s.done && content !== s.content)) {
+    // A held-back marker line takes the line end before it out of the program
+    // (prompt.md §7.1): the same stream, which the parser reads again.
+    const trimmed = s.content.startsWith(content) && s.content.slice(content.length).trim() === '';
+    if ((!content.startsWith(s.content) && !trimmed) || (s.done && content !== s.content)) {
       // A new stream for this message: a fresh parser; typed values and state stay.
       s.parser = createStreamingParser(library.spec.schema, library.spec.root);
       s.chunks = 0;
