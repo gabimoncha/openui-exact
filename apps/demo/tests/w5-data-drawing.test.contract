@@ -20,30 +20,31 @@ test "the table and every chart type draw as their rows stream in, and no node i
   expect tree missing "default-1:sales"
   clock +100
   // Grouped bars: two series, the first two months so far.
-  expect layout "default-1:sales/s-0/1" height >= 10
-  expect layout "default-1:sales/s-1/1" height >= 10
+  expect layout "default-1:sales/plot" height >= 100
+  expect tree has "default-1:sales/s-0/1"
+  expect tree has "default-1:sales/s-1/1"
   expect tree missing "default-1:sales/s-0/2"
   expect state ui.perf.retired == 0
   clock +100
   // The rest of the months join the same bar series; stacked bars begin.
-  expect layout "default-1:sales/s-0/4" height >= 10
-  expect layout "default-1:readers/s-2/1" height >= 4
+  expect tree has "default-1:sales/s-0/4"
+  expect tree has "default-1:readers/s-2/1"
   expect state ui.perf.retired == 0
   clock +100
-  expect layout "default-1:temps/s-0" width >= 100
+  expect tree has "default-1:temps/s-0"
   expect tree has "default-1:temps/s-1/2"
   expect state ui.perf.retired == 0
   clock +100
-  expect layout "default-1:energy/s-2" height >= 10
+  expect tree has "default-1:energy/s-2"
   expect tree has "default-1:temps/s-1/5"
   expect tree missing "default-1:sizes"
   expect state ui.perf.retired == 0
   clock +100
   expect tree has "default-1:sizes/s-0/7"
-  expect layout "default-1:sources/s-2" width >= 20
+  expect tree has "default-1:sources/s-2"
   expect state ui.perf.retired == 0
   clock +100
-  expect layout "default-1:tickets/s-3" width >= 5
+  expect tree has "default-1:tickets/s-3"
   expect text "default-1:waiting" == "No data yet"
   expect state ui.perf.retired == 0
   clock +100
@@ -51,10 +52,34 @@ test "the table and every chart type draw as their rows stream in, and no node i
   expect state ui.errors == []
   expect state ui.perf.retired == 0
 
-test "pressing a bar shows its value above the plot"
+// Catches: a mark that streams in with no height or width. The iOS host draws
+// an svg's shapes inside the svg's own view, so a shape has no box there.
+test "each mark of the streamed charts has real geometry" on web, macos, android
+  tap "demo-library-default"
+  clock +700
+  expect layout "default-1:sales/s-0/1" height >= 10
+  expect layout "default-1:sales/s-1/1" height >= 10
+  expect layout "default-1:sales/s-0/4" height >= 10
+  expect layout "default-1:readers/s-2/1" height >= 4
+  expect layout "default-1:temps/s-0" width >= 100
+  expect layout "default-1:energy/s-2" height >= 10
+  expect layout "default-1:sources/s-2" width >= 20
+  expect layout "default-1:tickets/s-3" width >= 5
+
+test "pressing a bar shows its value above the plot" on web, macos, android
   tap "demo-library-default"
   clock +700
   expect text "default-1:sales/readout" == " "
   tap "default-1:sales/s-0/2"
   clock data
   expect text "default-1:sales/readout" == "Mar, sales: 38"
+
+// iOS has no box for a shape, so the press lands on the plot at the Feb bar:
+// the drive taps where a finger does.
+test "pressing a bar at its point shows its value above the plot" on ios
+  tap "demo-library-default"
+  clock +700
+  expect text "default-1:sales/readout" == " "
+  tap "default-1:sales/plot" at 84 130
+  clock data
+  expect text "default-1:sales/readout" == "Feb, sales: 45"

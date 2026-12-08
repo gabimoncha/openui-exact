@@ -314,7 +314,9 @@ test "a number Input keeps the typed draft and the caret, key by key"
   clock data
   expect text "default-1:qty" == "-12.5"
   expect state ui.state.8.value == "-12.5"
-  type "default-1:qty" key "End"
+  // Arrows, not End: the iOS host's text field ignores End.
+  type "default-1:qty" key "ArrowRight"
+  type "default-1:qty" key "ArrowRight"
   type "default-1:qty" key "Backspace"
   type "default-1:qty" key "Backspace"
   type "default-1:qty" key "Backspace"
