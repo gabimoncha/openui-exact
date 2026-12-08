@@ -1,7 +1,7 @@
 // A trigger, text or a symbol, that opens a small native panel: a popover on
 // the web and the desktop, the system's on iOS. Escape or a tap outside closes it.
+// The panel draws its runs as plain text: a Badge or an Icon in it shows its words.
 use UINode, OpenUIView from "../../shapes.contract"
-use TextRuns from "../text/Runs.contract"
 
 component DefaultPopoverView
   props
@@ -25,7 +25,12 @@ component DefaultPopoverView
         match (n.family == "text" ? ui.text.at(n.props) : none)
           case some(t)
             if t.runs.length > 0
-              TextRuns(runs=t.runs, size="md", color="-exact-label")
+              // exact-accept lower-key-position
+              for r, i in t.runs key=i
+                if r.kind == "heading"
+                  text r.text role="heading" aria-level=4 font="-exact-headline"
+                else
+                  text r.text font=(r.kind == "caption" ? "-exact-footnote" : "-exact-body") // no-tells: each choice is a text style
             else
               text t.text
           case none

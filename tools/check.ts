@@ -14,6 +14,8 @@
 //   lang-core's runtime telemetry sends nothing (tools/check-telemetry.ts)
 // - contract: the demo compiles (with the package's Contract) and Exact
 //   type-checks app.ts against the built package; this writes app.contract.d.ts
+// - size: the demo's web build stays within its byte budgets (`BUDGET`), and
+//   the heaviest components are named
 // - tsc: TypeScript 7 type-checks the repo's TypeScript, including
 //   apps/demo/tools/seam-types.ts, which compares Exact's generated types
 //   with the package's, both ways
@@ -69,6 +71,26 @@ function contractBuild(cwd: string): Promise<Result> {
       cwd,
     );
     return { ok: result.ok && result.out.endsWith('[]'), out: result.out };
+  });
+}
+
+/**
+ * Budgets for the demo's web build, in bytes. Exact expands a component at
+ * every use, so a leaf view is compiled once per level (12 times): its plan
+ * bytes grow with the depth. Raise a budget only with the numbers in the commit.
+ */
+const BUDGET = { plan: 200_000, bundle: 600_000 };
+
+/** `web-build` prints the plan's bytes (`app.js N B`), the heaviest components and the bundle's bytes. */
+function size(): Promise<Result> {
+  return withLock('web-build (check)', () => {
+    const result = spawn([bun, resolve(DEMO, 'exact.mjs'), 'web-build'], DEMO);
+    const plan = Number(/app\.js (\d+) B/.exec(result.out)?.[1] ?? NaN);
+    const bundle = Number(/app-\w+\.js (\d+) B/.exec(result.out)?.[1] ?? NaN);
+    const heaviest = /own plan code by component[^\n]*/.exec(result.out)?.[0] ?? '';
+    const ok = result.ok && plan <= BUDGET.plan && bundle <= BUDGET.bundle;
+    const line = `plan ${plan} B of ${BUDGET.plan}, bundle ${bundle} B of ${BUDGET.bundle}`;
+    return { ok, out: !result.ok ? result.out : ok ? line : `${line}\n${heaviest.trim()}` };
   });
 }
 
@@ -176,6 +198,7 @@ const steps: Step[] = [
   ['build', () => spawn([bun, 'run', 'build'])],
   ['telemetry', () => spawn([bun, 'tools/check-telemetry.ts'])],
   ['contract', () => contractBuild(DEMO)],
+  ['size', size],
   ['tsc', () => spawn([bin('tsc'), '-p', 'tsconfig.json'])],
   ['no-tells', () => spawn([bun, resolve(exact, 'scripts/no-tells.mjs'), PACKAGE, DEMO])],
   ['oui-lint', ouiLint],

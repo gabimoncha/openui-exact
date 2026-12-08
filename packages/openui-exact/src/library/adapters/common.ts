@@ -1,10 +1,11 @@
 // What the default library's adapters share: their companion rows, and their
 // words for icons and colours as Exact's roles. A lucide icon name becomes a
 // `symbol:<role>` image, which each host draws from its own symbol set, and a
-// colour token a `-exact-` colour role. A literal CSS colour has no role and
+// colour token a `-exact-` colour role (paint.ts). A literal CSS colour has no role and
 // draws in the default colour.
 import type { LayoutProps, TextProps } from '../../schema.ts';
 import type { Adapted } from '../types.ts';
+import { paint } from './paint.ts';
 
 /** A `text` companion row, every field but the given ones at its empty value. */
 export const textRow = (row: Partial<Omit<TextProps, 'node'>>): Adapted['family'] => ({
@@ -113,28 +114,15 @@ const ICONS: Record<string, string> = {
 /** The `symbol:<role>` image for a lucide name; an unknown name draws a circle, as upstream draws circle-dot. */
 export const symbol = (name: string): string => (name ? `symbol:${ICONS[name] ?? 'circle'}` : '');
 
-const COLORS: Record<string, string> = {
-  ink: '-exact-label',
-  muted: '-exact-secondary-label',
-  faint: '-exact-tertiary-label',
-  surface: '-exact-secondary-background',
-  info: '-exact-system-blue',
-  success: '-exact-system-green',
-  warning: '-exact-system-orange',
-  danger: '-exact-system-red',
-  purple: '-exact-system-purple',
-  pink: '-exact-system-pink',
-  neutral: '-exact-system-gray',
-  chart1: '-exact-system-blue',
-  chart2: '-exact-system-green',
-  chart3: '-exact-system-orange',
-  chart4: '-exact-system-purple',
-  chart5: '-exact-system-pink',
-  chart6: '-exact-system-teal',
+/**
+ * The colour role of a token, through the same table as charts (paint.ts), or
+ * "" for none or a literal CSS colour: text and symbols keep the platform's
+ * colour rather than a value that misses dark mode.
+ */
+export const role = (token: unknown): string => {
+  const painted = paint(token, '');
+  return painted.startsWith('-exact-') ? painted : '';
 };
-
-/** The colour role of a token, or "" for none or a literal colour. */
-export const role = (token: unknown): string => (typeof token === 'string' ? (COLORS[token] ?? '') : '');
 
 /** A background role: a status colour is a soft fill, since Exact names no tint of a hue. */
 export const backgroundRole = (token: unknown): string => {
