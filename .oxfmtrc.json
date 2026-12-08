@@ -5,6 +5,7 @@
   "ignorePatterns": [
     "fixtures/spec/**",
     "fixtures/streams/**",
+    "fixtures/upstream/**",
     "apps/demo/exact.mjs",
     "apps/demo/.vscode/**",
     "apps/demo/AGENTS.md",

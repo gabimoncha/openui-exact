@@ -37,8 +37,19 @@ const bin = (name: string) => resolve(ROOT, 'node_modules/.bin', name);
 const bun = process.execPath;
 const env = { ...process.env, EXACT: exact, OPENUI_TELEMETRY_DISABLED: '1' };
 
-/** Intelligent UI examples that hold errors on purpose (upstream ExamplesTests.swift). */
-const DELIBERATE_ERRORS = new Set(['Chart-8.oui', 'Chart-9.oui', 'Popover-1.oui']);
+/**
+ * Intelligent UI examples the default library refuses: those with errors on
+ * purpose (upstream ExamplesTests.swift), and those that use a cut component.
+ */
+const DELIBERATE_ERRORS = new Set([
+  'Chart-8.oui',
+  'Chart-9.oui',
+  'Popover-1.oui',
+  'Math-1.oui',
+  'Flashcard-1.oui',
+  'Flashcard-2.oui',
+  'Celebration-1.oui',
+]);
 
 type Result = { ok: boolean; out: string };
 type Step = [name: string, run: () => Result | Promise<Result>];

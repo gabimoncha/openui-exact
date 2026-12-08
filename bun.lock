@@ -20,6 +20,14 @@
     "apps/server": {
       "name": "openui-exact-server",
     },
+    "packages/conformance": {
+      "name": "@openui-exact/conformance",
+      "version": "0.0.0",
+      "dependencies": {
+        "@openuidev/lang-core": "1.2.1",
+        "zod": "4.6.7",
+      },
+    },
     "packages/openui-exact": {
       "name": "openui-exact",
       "version": "0.1.0",
@@ -30,6 +38,8 @@
     },
   },
   "packages": {
+    "@openui-exact/conformance": ["@openui-exact/conformance@workspace:packages/conformance"],
+
     "@openuidev/lang-core": ["@openuidev/lang-core@1.2.1", "", { "dependencies": { "ci-info": "^4.4.0" }, "peerDependencies": { "@modelcontextprotocol/sdk": ">=1.0.0", "zod": "^3.25.0 || ^4.0.0" }, "optionalPeers": ["@modelcontextprotocol/sdk"], "hasInstallScript": true }, "sha512-9rLIVYMBoGBUuF0NbehpFDwm5K6OLlERyhN5d2lH0HK+FZ/hIfEIlMhMlEoBkYtGDgY8TVVzOlB27amfgx7YlA=="],
 
     "@oxfmt/binding-darwin-arm64": ["@oxfmt/binding-darwin-arm64@0.82.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-UeXcNN7uCfLpdapfMmggkdQvu92IqMBKMe83YTbWBy1mNmdlOz6gxbbpP2mHFmpufHWj9xafDJn4OyQLmyEYbw=="],

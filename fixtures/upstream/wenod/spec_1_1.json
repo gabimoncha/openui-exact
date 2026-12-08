@@ -1,0 +1,122 @@
+{
+  "source": "wenod/openui-lang tests/spec_1_1.rs",
+  "note": "OpenUI Lang 1.1 features the 1.0 fixtures do not cover, one program per case, against fixtures/spec/1.0/library.json unless a case carries its own library. expect.root: a root renders; expect.codes: the exact error codes; expect.hasCode / lacksCode: one code is or is not reported; expect.state: state values at stream end; toolCalls: the calls in order, each answered by tools[tool] in turn; steps: interactions as in interactions.json.",
+  "cases": [
+    {
+      "id": "fence-extraction/script-block-is-not-the-program",
+      "test": "fence_extraction",
+      "program": "Here:\n```openui-js\nlet x = 1\n```\n```openui\nroot = Stack([])\n```",
+      "expect": { "root": true, "codes": [] }
+    },
+    {
+      "id": "fence-extraction/inline-code-and-code-after-tag",
+      "test": "fence_extraction",
+      "program": "Use ```x``` inline\n```openui root = Stack([])\n```",
+      "expect": { "root": true }
+    },
+    {
+      "id": "fence-extraction/stray-fence-then-js-block",
+      "test": "fence_extraction",
+      "program": "root = Stack([])\n```\n```js\nfoo()\n```",
+      "expect": { "root": true }
+    },
+    {
+      "id": "maths-over-lists",
+      "test": "maths_over_lists",
+      "program": "$r = @Round([1.26, [2.55, null]], 1)\n$f = @Floor([1.9, -1.1])\n$c = @Ceil([1.1])\n$a = @Abs([-2, [-3]])\nroot = Stack([])",
+      "expect": { "state": { "$r": [1.3, [2.6, 0]], "$f": [1, -2], "$c": [2], "$a": [2, [3]] } }
+    },
+    {
+      "id": "expression-defaults",
+      "test": "expression_defaults",
+      "program": "$a = 2\n$total = 1 + 2\n$tax = $a * 0.5\n$late = $b\n$b = 5\n$list = [$a, {x: $a + 1}]\nroot = Stack([])",
+      "expect": { "state": { "$total": 3, "$tax": 1, "$late": null, "$list": [2, { "x": 3 }] } }
+    },
+    {
+      "id": "query-cycle/two-queries",
+      "test": "query_cycle",
+      "program": "q1 = Query(\"t\", {x: q2.rows}, {rows: []})\nq2 = Query(\"t\", {x: q1.rows}, {rows: []})\nroot = Stack([])",
+      "expect": { "hasCode": "query-cycle" }
+    },
+    {
+      "id": "query-cycle/reads-itself",
+      "test": "query_cycle",
+      "program": "q1 = Query(\"t\", {x: q1.rows}, {rows: []})\nroot = Stack([])",
+      "expect": { "hasCode": "query-cycle" }
+    },
+    {
+      "id": "query-cycle/one-waits-on-another",
+      "test": "query_cycle",
+      "program": "q1 = Query(\"t\", {}, {rows: []})\nq2 = Query(\"t\", {x: q1.rows}, {rows: []})\nroot = Stack([])",
+      "expect": { "lacksCode": "query-cycle" }
+    },
+    {
+      "id": "query-waits-for-the-query-it-reads",
+      "test": "a_query_waits_for_the_query_it_reads",
+      "note": "The refresh half of the Rust test (a answers again, b runs again) needs a refresh trigger; only the first two runs are checked.",
+      "program": "root = Stack([Metric(\"n\", @Count(details.rows))])\nfirst = Query(\"a\", {}, {id: null})\ndetails = Query(\"b\", {id: first.id}, {rows: []})",
+      "tools": { "a": [{ "id": 7 }], "b": [{ "rows": [1, 2] }] },
+      "expect": {
+        "toolCalls": [
+          { "tool": "a", "args": {} },
+          { "tool": "b", "args": { "id": 7 } }
+        ]
+      }
+    },
+    {
+      "id": "state-through-a-statement-refetches",
+      "test": "state_through_a_statement_refetches",
+      "note": "The Rust test writes $q from the runtime; here an Input bound to $q types it, as a person would.",
+      "program": "root = Stack([qi])\nqi = Input(\"q\", null, $q)\n$q = \"all\"\nfilter = $q\nruns = Query(\"runs\", {filter: filter}, {rows: []})",
+      "tools": { "runs": [{ "rows": [] }, { "rows": [] }] },
+      "steps": [{ "type": ["qi", "mine"] }],
+      "expect": {
+        "toolCalls": [
+          { "tool": "runs", "args": { "filter": "all" } },
+          { "tool": "runs", "args": { "filter": "mine" } }
+        ]
+      }
+    },
+    {
+      "id": "named-prop-types/good",
+      "test": "named_prop_types",
+      "library": "named",
+      "program": "root = Stack([Badge(\"ok\", \"calm\")])",
+      "expect": { "codes": [] }
+    },
+    {
+      "id": "named-prop-types/bad",
+      "test": "named_prop_types",
+      "library": "named",
+      "program": "root = Stack([Badge(\"ok\", \"shouty\")])",
+      "expect": { "hasCode": "type-mismatch" }
+    }
+  ],
+  "libraries": {
+    "named": {
+      "id": "named",
+      "version": "1.0.0",
+      "root": "Stack",
+      "schema": {
+        "properties": { "Stack": { "$ref": "#/$defs/Stack" }, "Badge": { "$ref": "#/$defs/Badge" } },
+        "$defs": {
+          "Tone": { "type": "string", "enum": ["calm", "loud"] },
+          "Stack": {
+            "type": "object",
+            "properties": { "children": { "type": "array", "items": {} } },
+            "required": ["children"]
+          },
+          "Badge": {
+            "type": "object",
+            "properties": { "text": { "type": "string" }, "tone": { "$ref": "#/$defs/Tone" } },
+            "required": ["text"]
+          }
+        }
+      },
+      "components": {
+        "Stack": { "signature": "Stack(children: any[])", "description": "A column" },
+        "Badge": { "signature": "Badge(text: string, tone?: Tone)", "description": "A label" }
+      }
+    }
+  }
+}

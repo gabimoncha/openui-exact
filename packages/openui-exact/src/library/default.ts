@@ -87,7 +87,9 @@ function placeholder(name: string, schema: Json, components: Set<string>): Adapt
       container: true,
       adapt: ({ props: p }) => ({
         node: {
-          label: labelKey ? text(p[labelKey]) : '',
+          // A container's memo compares its child elements by id only, so it reads plain text alone.
+          label:
+            labelKey && (typeof p[labelKey] === 'string' || typeof p[labelKey] === 'number') ? text(p[labelKey]) : '',
           direction: name === 'Row' ? 'row' : 'column',
           gap: 'm',
           surface: name === 'Card' ? 'card' : name === 'Form' ? 'form' : '',

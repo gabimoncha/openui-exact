@@ -7,6 +7,8 @@ import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtin
 local untouched = List(
   "fixtures/spec/**",
   "fixtures/streams/**",
+  "fixtures/upstream/**",
+  "packages/conformance/fixtures/prompts/**",
   "apps/demo/exact.mjs",
   "apps/demo/.vscode/**",
   "packages/openui-exact/vendor/**",

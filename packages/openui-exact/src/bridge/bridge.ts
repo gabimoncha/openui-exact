@@ -11,6 +11,7 @@ import {
   mergeStatements,
   type ActionPlan,
   type ElementNode,
+  type EvaluationContext,
   type OpenUIError as LangError,
   type ParseResult,
   type StreamParser,
@@ -33,6 +34,15 @@ export type BridgeOptions = {
    * left out of launch bake.
    */
   now?: () => number;
+  /**
+   * Sees each render's parse result, evaluated root and evaluation context.
+   * The conformance suite reads the evaluated tree through it; the snapshot
+   * holds only the flattened node table.
+   */
+  inspect?: (
+    message: string,
+    render: { result: ParseResult; root: ElementNode | null; ctx: EvaluationContext },
+  ) => void;
 };
 
 /** What a press or an edit asks of `act`. */
@@ -173,6 +183,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     const t0 = clock();
     const root = evaluateRoot(result, { ctx, library: reactive, store: s.runtime.store, errors: evalErrors });
     const t1 = clock();
+    options.inspect?.(message, { result, root, ctx });
     const flat = flatten({
       root,
       library,
