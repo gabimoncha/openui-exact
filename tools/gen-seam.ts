@@ -77,9 +77,13 @@ export async function enumsOf(file: string, wanted?: string[]): Promise<Contract
   return wanted ? found.filter((e) => wanted.includes(e.name)) : found;
 }
 
-function tsType(type: string, enums: Set<string>, shapes: Set<string>): string {
+/** The TypeScript type of a Contract field type. */
+export function tsType(type: string, enums: Set<string>, shapes: Set<string>): string {
   const list = /^(.+)\[\]$/.exec(type);
-  if (list) return `${tsType(list[1]!, enums, shapes)}[]`;
+  if (list) {
+    const item = tsType(list[1]!, enums, shapes);
+    return item.includes('|') ? `(${item})[]` : `${item}[]`;
+  }
   const option = /^option<(.+)>$/.exec(type);
   if (option) return `${tsType(option[1]!, enums, shapes)} | null`;
   const inline = /^enum<(.+)>$/.exec(type);

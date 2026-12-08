@@ -21,7 +21,10 @@ import type {
 } from 'openui-exact';
 import type * as App from '../app.contract.d.ts';
 
-type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+// Exact equality: TypeScript relates the two only when they are identical, so
+// an extra optional key or an `any` on either side fails, as mutual
+// assignability would let them pass.
+type Same<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 const ok = <T extends true>(): T => true as T;
 
 export const seam = [
