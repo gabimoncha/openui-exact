@@ -1,9 +1,4 @@
 {
-  "level1:state/005-validation-rules": {
-    "reason": "The runtime has no validate(value, rules), and no rule ever sets a field's error: the fixtures Input adapter always writes FormProps.error \"\" (library/fixtures.ts:56).",
-    "owner": "W4 forms",
-    "match": "^(rules: the runtime has no validate\\(value, rules\\)|field: case \\d+ .*: expected invalid, field error \"\"$)"
-  },
   "wenod-hostile:deep-brackets": {
     "reason": "lang-core 1.2.1's recursive parser overflows the stack and view() lets the RangeError escape (bridge/bridge.ts:254); no too-deep guard.",
     "owner": "W2 runtime",

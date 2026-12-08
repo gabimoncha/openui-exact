@@ -73,7 +73,52 @@ test "every control writes its binding with the binding's JSON type"
   tap "default-1:more"
   clock data
   expect state ui.state.8.value == "3"
+  tap "default-1:agree"
+  clock data
+  expect state ui.state.0.value == "true"
+  type "default-1:level" "70"
+  clock data
+  expect state ui.state.4.value == "70"
+  expect text "default-1:level/value" == "70%"
   expect state ui.errors == []
+
+// Catches: a send that goes out while a field of its Form fails its rules
+// (language.md §5.4), or errors that stay hidden after the refused press.
+test "a Form's send waits until every field passes its rules, and the refused press shows the errors"
+  tap "demo-library-default"
+  clock +400
+  expect tree missing "default-1:name/error"
+  tap "default-1:send"
+  clock data
+  expect tree missing "demo-event-1"
+  expect text "default-1:name/error" == "This field is required"
+  expect text "default-1:drink/error" == "This field is required"
+  expect text "default-1:agree/error" == "This field is required"
+  type "default-1:name" "Ada"
+  type "default-1:drink" "Tea"
+  tap "default-1:agree"
+  clock data
+  expect tree missing "default-1:name/error"
+  tap "default-1:send"
+  clock data
+  expect text "demo-event-1" == "Sent: Order sent"
+  expect state ui.events.0.formName == "order"
+
+// Catches: a Timer whose buttons do not reach its seconds and running flag.
+test "a Timer starts, pauses and resets"
+  tap "demo-library-default"
+  clock +400
+  expect text "default-1:timer/time" == "1:30"
+  expect text "default-1:timer/toggle" == "Start"
+  tap "default-1:timer/toggle"
+  clock data
+  expect text "default-1:timer/toggle" == "Pause"
+  tap "default-1:timer/toggle"
+  clock data
+  expect text "default-1:timer/toggle" == "Start"
+  tap "default-1:timer/reset"
+  clock data
+  expect text "default-1:timer/time" == "1:30"
 
 // Catches: a rule error that never shows, that shows before the person typed,
 // or that stays after the value passes.
@@ -150,3 +195,74 @@ test "fixtures actions/001: a press runs its steps in order"
   expect state ui.state.0.value == "7"
   expect state ui.state.1.value == "5"
   expect text "demo-event-1" == "Sent: done"
+
+// spec/fixtures/1.0 state/005-validation-rules on the fixtures views. Catches:
+// a rule error that does not show on the field, or a send that its rules should block.
+test "fixtures state/005: an Input's rules show their error and block its Form's send"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "root = Stack([Form(\"f\", [email, send])])\n" }
+    event { "t": "email = Input(\"email\", \"Email\", null, {required: true, email: true})\n" } after 100
+    event { "t": "send = Button(\"Send\", Action([@ToAssistant(\"Send\")]))\n" } after 200
+    event "" name "end" after 300
+  tap "demo-stream"
+  clock +300
+  type "demo-1:email" "a b@c.d"
+  clock data
+  expect text "demo-1:email/error" == "Please enter a valid email"
+  tap "demo-1:send"
+  clock data
+  expect tree missing "demo-event-1"
+  type "demo-1:email" "a@b.co"
+  clock data
+  expect tree missing "demo-1:email/error"
+  tap "demo-1:send"
+  clock data
+  expect text "demo-event-1" == "Sent: Send"
+
+// spec/fixtures/1.0 state/003-form-scope. Catches: a field's value sent outside
+// its form's scope, or without its componentType (language.md §6.3).
+test "fixtures state/003: a send carries its form's name and fields"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "root = Stack([Form(\"contact\", [email, send])])\n" }
+    event { "t": "email = Input(\"email\", \"Email\")\n" } after 100
+    event { "t": "send = Button(\"Send\", Action([@ToAssistant(\"Send\")]))\n" } after 200
+    event "" name "end" after 300
+  tap "demo-stream"
+  clock +300
+  type "demo-1:email" "a@b.co"
+  tap "demo-1:send"
+  clock data
+  expect text "demo-event-1" == "Sent: Send"
+  expect state ui.events.0.formName == "contact"
+  expect state ui.events.0.formState == "{\"contact\":{\"email\":{\"value\":\"a@b.co\",\"componentType\":\"input\"}}}"
+
+// spec/fixtures/1.0 state/004-form-page-level. Catches: a page-level field
+// sent under a form name, or left out of the event.
+test "fixtures state/004: a send outside a form carries the page-level fields"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "root = Stack([note, send])\n" }
+    event { "t": "note = Input(\"note\", \"Note\")\n" } after 100
+    event { "t": "send = Button(\"Send\", Action([@ToAssistant(\"Send\")]))\n" } after 200
+    event "" name "end" after 300
+  tap "demo-stream"
+  clock +300
+  type "demo-1:note" "rush"
+  tap "demo-1:send"
+  clock data
+  expect state ui.events.0.formName == ""
+  expect state ui.events.0.formState == "{\"note\":{\"value\":\"rush\",\"componentType\":\"input\"}}"
+
+// spec/fixtures/1.0 actions/004-event-form-state-per-action. Catches: an
+// event that carries the state from before the press's earlier steps.
+test "fixtures actions/004: an event carries the state its earlier steps wrote"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "$note = \"old\"\n" }
+    event { "t": "root = Stack([send])\n" } after 100
+    event { "t": "send = Button(\"Send\", Action([@Set($note, \"new\"), @ToAssistant(\"Send\")]))\n" } after 200
+    event "" name "end" after 300
+  tap "demo-stream"
+  clock +300
+  tap "demo-1:send"
+  clock data
+  expect state ui.events.0.formState == "{\"$note\":\"new\"}"
+  expect state ui.state.0.value == "\"new\""
