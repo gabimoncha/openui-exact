@@ -7,7 +7,6 @@ import {
   evaluateRoot,
   markReactive,
   mergeStatements,
-  parseMessage,
   type OpenUIError as LangError,
   type ParseResult,
   type StreamParser,
@@ -16,7 +15,8 @@ import {
 import type { OpenUILibrary } from '../library/types.ts';
 import { createRuntime, type OpenUIRuntime, type ToolProvider } from '../runtime/runtime.ts';
 import type { OpenUIAck, OpenUIError, OpenUIStream, OpenUIView } from '../schema.ts';
-import { flatten, type Flat } from './flatten.ts';
+import { flatten, type AdapterMemo, type Flat } from './flatten.ts';
+import { Framer } from './framing.ts';
 
 export type BridgeOptions = {
   library: OpenUILibrary;
@@ -42,9 +42,9 @@ export type OpenUIBridge = {
    * shows while the patch streams, and the merged program after it ends.
    */
   view(message: string, text: string, done: boolean, base?: string): OpenUIView;
-  /** Runs a press, or records an edit's value, on a node of `message`. */
+  /** Runs a press, or records an edit's value, on a node of `message`; both wait for its stream to end. */
   act(message: string, node: string, kind: ActKind, value: string): Promise<OpenUIAck>;
-  /** The program text of a message after its stream ended, markers stripped. */
+  /** The program text of a message, markers stripped. */
   program(message: string): string;
   /** Drops a message's parser, runtime and snapshot. */
   forget(message: string): void;
@@ -61,8 +61,10 @@ export type OpenUIBridge = {
 
 type Session = {
   parser: StreamParser;
+  framer: Framer;
   runtime: OpenUIRuntime;
-  /** The content (markers stripped) the parser holds. */
+  memo: AdapterMemo;
+  /** The program (markers stripped) the parser holds. */
   content: string;
   done: boolean;
   chunks: number;
@@ -113,7 +115,9 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     if (!s) {
       s = {
         parser: createStreamingParser(schema, library.spec.root),
+        framer: new Framer(),
         runtime: createRuntime(library, { tools: options.tools }),
+        memo: new Map(),
         content: '',
         done: false,
         chunks: 0,
@@ -128,6 +132,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     return s;
   };
 
+  /** Evaluates and flattens the parse result against the current state, as a new revision. */
   function render(message: string, s: Session, result: ParseResult, parseMs: number): OpenUIView {
     s.runtime.sync(result);
     const ctx = s.runtime.context();
@@ -142,6 +147,8 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       streaming: !s.done,
       ctx,
       field: (form, name) => s.runtime.field(form, name),
+      stateVersion: s.runtime.version,
+      memo: s.memo,
     });
     const t2 = clock();
     const errors = [
@@ -156,10 +163,14 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         toError({ code: 'no-root', component: '', path: '', message: 'the program has no root component' }, 'parser'),
       );
     }
+    // Created and retired count the ids Contract keys its views by.
     const before = new Set(s.flat?.nodes.map((n) => n.id));
-    const after = new Set(flat.nodes.map((n) => n.id));
+    let created = 0;
+    for (const node of flat.nodes) if (!before.delete(node.id)) created += 1;
     const prev = s.snapshot;
-    const next: OpenUIView = {
+    s.flat = flat;
+    s.revision += 1;
+    s.snapshot = {
       message,
       revision: s.revision,
       streaming: !s.done,
@@ -173,23 +184,14 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       perf: {
         chunks: s.chunks,
         nodeCount: flat.nodes.length,
-        created: [...after].filter((id) => !before.has(id)).length,
-        retired: [...before].filter((id) => !after.has(id)).length,
+        created,
+        retired: before.size,
         parseMs,
         evalMs: t1 - t0,
         flattenMs: t2 - t1,
       },
     };
-    s.flat = flat;
-    const { revision: _r, perf: _p, ...same } = next;
-    if (prev) {
-      const { revision: _pr, perf: _pp, ...was } = prev;
-      if (JSON.stringify(was) === JSON.stringify(same)) return prev;
-    }
-    s.revision += 1;
-    next.revision = s.revision;
-    s.snapshot = next;
-    return next;
+    return s.snapshot;
   }
 
   function update(message: string, content: string, done: boolean): OpenUIView {
@@ -199,8 +201,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       s.parser = createStreamingParser(schema, library.spec.root);
       s.chunks = 0;
     }
-    const changed = content !== s.content || done !== s.done;
-    if (!changed && s.snapshot) return s.snapshot;
+    if (content === s.content && done === s.done && s.snapshot) return s.snapshot;
     if (content !== s.content) s.chunks += 1;
     s.content = content;
     s.done = done;
@@ -211,9 +212,9 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
 
   const bridge: OpenUIBridge = {
     view(message, text, done, base = '') {
-      const content = parseMessage(text, { streaming: !done }).content;
-      if (!base) return update(message, content, done);
       const s = session(message);
+      const content = s.framer.push(text, !done);
+      if (!base) return update(message, content, done);
       if (!done) {
         // The previous page stays while the patch streams (language.md §7).
         const previous = sessions.get(base)?.snapshot;
@@ -226,6 +227,9 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       const s = sessions.get(message);
       const seq = (s?.runtime.events.length ?? 0) + 1;
       if (!s?.flat) return { seq, ok: false, error: `no message ${message}` };
+      // Controls are disabled while the message streams (language.md §4.6); edits wait with presses.
+      if (!s.done) return { seq, ok: false, error: 'controls wait for the stream to end' };
+      const rerender = () => render(message, s, s.parser.getResult(s.done), 0);
       if (kind === 'edit') {
         const field = s.flat.fields.get(node);
         if (!field) return { seq, ok: false, error: `${node} is not a field` };
@@ -233,13 +237,20 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       } else {
         const pressable = s.flat.pressables.get(node);
         if (!pressable) return { seq, ok: false, error: `${node} has no action` };
-        if (!s.done) return { seq, ok: false, error: 'controls wait for the stream to end' };
         s.actionErrors = [];
-        await s.runtime.run(pressable.plan, { node, label: pressable.label, form: pressable.form });
+        const count = pressable.plan.steps.length;
+        for (let i = 0; i < count; i++) {
+          // The plan as the current state evaluates it, so this step reads what earlier steps wrote.
+          const step = (i === 0 ? pressable : s.flat.pressables.get(node))?.plan.steps[i];
+          if (!step) break;
+          const before = s.runtime.version;
+          const go = await s.runtime.step(step, { node, label: pressable.label, form: pressable.form });
+          if (!go) break;
+          if (s.runtime.version !== before && i + 1 < count) rerender();
+        }
         s.actionErrors = s.runtime.takeErrors();
       }
-      // Re-render now, so the next `view` with the same text answers the new state.
-      s.snapshot = render(message, s, s.parser.getResult(s.done), 0);
+      rerender();
       return { seq: s.runtime.events.length, ok: true, error: '' };
     },
     program: (message) => sessions.get(message)?.content ?? '',

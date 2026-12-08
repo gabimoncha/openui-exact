@@ -7,11 +7,12 @@ use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck from "openui-exact"
 routes nav
   home "/"
 
-fn status(ui: OpenUIView): string = `${ui.perf.chunks} ${ui.perf.chunks == 1 ? "chunk" : "chunks"}, ${ui.perf.nodeCount} ${ui.perf.nodeCount == 1 ? "node" : "nodes"}${ui.streaming ? "" : ", done"}`
+// The chunk count is the stream's own: each server-sent event is one.
+fn status(program: OpenUIStream, ui: OpenUIView): string = `${program.chunks} ${program.chunks == 1 ? "chunk" : "chunks"}, ${ui.perf.nodeCount} ${ui.perf.nodeCount == 1 ? "node" : "nodes"}${ui.streaming ? "" : ", done"}`
 
 component Demo
   state run = 0
-  resource program = openuiStream("http://127.0.0.1:4350/stream", run) as shape OpenUIStream
+  resource program = openuiStream("/stream", run) as shape OpenUIStream
   resource ui = openuiView(`demo-${run}`, program.text, program.done, "") as shape OpenUIView
   mutation acted as shape OpenUIAck queue refreshes ui
   action start
@@ -30,7 +31,7 @@ component Demo
               text (run == 0 ? "Stream" : "Stream again")
           scroll id="content" flex=1 min-height=0 padding=16
             column gap=12
-              text (run == 0 ? "Press Stream to play a recorded reply." : status(ui)) testId="demo-status"
+              text (run == 0 ? "Press Stream to play a recorded reply." : status(program, ui)) testId="demo-status"
                 font="-exact-footnote" color="-exact-secondary-label"
               OpenUIRenderer(ui=ui, press=press, edit=edit)
               for ev in ui.events key=ev.seq

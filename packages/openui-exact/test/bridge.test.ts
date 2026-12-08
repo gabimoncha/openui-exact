@@ -1,11 +1,12 @@
 // The bridge, driven as the demo drives it: the recorded order stream fed one
-// chunk at a time, then a press and an edit.
+// chunk at a time, then presses and edits.
 import { describe, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
 import { readRecording } from '../../../apps/server/server.ts';
-import { createOpenUIBridge, fixturesLibrary, type OpenUIView } from '../src/index.ts';
+import { createOpenUIBridge, fixturesLibrary, type OpenUIBridge, type OpenUIView } from '../src/index.ts';
 
 const recording = await readRecording(resolve(import.meta.dir, '../../../fixtures/streams/order.jsonl'));
+const program = recording.chunks.map((c) => c.text).join('');
 
 function stream(message = 'm') {
   const bridge = createOpenUIBridge({ library: fixturesLibrary });
@@ -19,7 +20,23 @@ function stream(message = 'm') {
   return { bridge, views, final: views.at(-1)! };
 }
 
-const byId = (view: OpenUIView, id: string) => view.nodes.find((n) => n.id === id);
+/** A node by the testId an agent uses, `<message>:<component id>`. */
+const node = (view: OpenUIView, component: string) =>
+  view.nodes.find((n) => n.testId === `${view.message}:${component}`);
+
+/** Streams `text` one character at a time from `from`, then ends it. */
+function trickle(bridge: OpenUIBridge, message: string, text: string, from = 0): OpenUIView[] {
+  const views: OpenUIView[] = [];
+  for (let i = from + 1; i <= text.length; i++) views.push(bridge.view(message, text.slice(0, i), false));
+  views.push(bridge.view(message, text, true));
+  return views;
+}
+
+/** The id of the Text inside the card `Card("Later", …)`, whose component id is `root.0`. */
+const inCard = (v: OpenUIView) => v.nodes.find((n) => n.type === 'Text' && n.parent.endsWith('/root.0'))?.id;
+
+const press = (bridge: OpenUIBridge, view: OpenUIView, component: string) =>
+  bridge.act(view.message, node(view, component)!.id, 'press', '');
 
 describe('streaming', () => {
   test('the tree grows chunk by chunk and no node id is ever retired', () => {
@@ -34,23 +51,23 @@ describe('streaming', () => {
 
   test('children of each node are contiguous rows in breadth-first order', () => {
     const { final } = stream();
-    for (const node of final.nodes) {
-      const children = final.nodes.slice(node.childStart, node.childStart + node.childCount);
-      expect(children.every((c) => c.parent === node.id)).toBe(true);
+    for (const n of final.nodes) {
+      const children = final.nodes.slice(n.childStart, n.childStart + n.childCount);
+      expect(children.every((c) => c.parent === n.id)).toBe(true);
     }
     expect(final.nodes.filter((n) => n.parent === '').map((n) => n.id)).toEqual(['root']);
   });
 
   test('controls are disabled while the message streams', () => {
     const { views, final } = stream();
-    const mid = views.find((v) => byId(v, 'pick'))!;
-    expect(byId(mid, 'pick')?.disabled).toBe(true);
-    expect(byId(final, 'pick')?.disabled).toBe(false);
+    const mid = views.find((v) => node(v, 'pick'))!;
+    expect(node(mid, 'pick')?.disabled).toBe(true);
+    expect(node(final, 'pick')?.disabled).toBe(false);
   });
 
   test('companion tables carry the table and the metrics', () => {
     const { final } = stream();
-    const items = byId(final, 'items')!;
+    const items = node(final, 'items')!;
     expect(items.family).toBe('table');
     expect(final.table[items.props]?.columns.map((c) => c.cells)).toEqual([
       ['Tea', 'Cups', 'Tray'],
@@ -58,42 +75,116 @@ describe('streaming', () => {
     ]);
   });
 
-  test('message-protocol markers are stripped, and a partial marker line is held back', () => {
+  test('a reference that arrives later elsewhere keeps the ids already drawn', () => {
+    // Bug: ids were numbered page-wide, so `first` resolving later took `shared`'s
+    // plain id and the card's child became `shared#2`, remounting it.
     const bridge = createOpenUIBridge({ library: fixturesLibrary });
-    const marked = ']]>openui:content?library=fixtures%401.0.0\nroot = Stack([Text("hi")])\n]]>openui:';
-    expect(bridge.view('p', marked, false).errors).toEqual([]);
-    expect(bridge.view('p', `${marked}end\n`, true).nodes.map((n) => n.type)).toEqual(['Stack', 'Text']);
+    const a = bridge.view('k', 'root = Stack([first, Card("Later", [shared])])\nshared = Text("hi")\n', false);
+    const b = bridge.view(
+      'k',
+      'root = Stack([first, Card("Later", [shared])])\nshared = Text("hi")\nfirst = Stack([shared])\n',
+      true,
+    );
+    expect(inCard(a)).toBeDefined();
+    expect(inCard(b)).toBe(inCard(a));
+    expect(b.perf.retired).toBe(0);
+  });
+
+  test('a marker cut across chunks never shrinks the program', () => {
+    // Bug: parseMessage on the whole text could drop the last program line while
+    // `]]>openui:end` arrived in pieces.
+    const bridge = createOpenUIBridge({ library: fixturesLibrary });
+    const marked = ']]>openui:content?library=fixtures%401.0.0\nroot = Stack([Text("hi")])\n]]>openui:end\n';
+    let longest = 0;
+    for (let i = 1; i <= marked.length; i++) {
+      bridge.view('f', marked.slice(0, i), false);
+      const length = bridge.program('f').length;
+      expect(length).toBeGreaterThanOrEqual(longest);
+      longest = length;
+    }
+    expect(bridge.program('f')).toBe('root = Stack([Text("hi")])\n');
+    expect(bridge.view('f', marked, true).nodes.map((n) => n.type)).toEqual(['Stack', 'Text']);
   });
 });
 
 describe('actions', () => {
   test('a press runs @Set at tap time and the next view shows the new state', async () => {
     const { bridge, final } = stream();
-    expect(byId(final, 'order.0')?.label).toBe('a');
-    expect(await bridge.act('m', 'pick', 'press', '')).toEqual({ seq: 0, ok: true, error: '' });
-    const after = bridge.view('m', bridge.program('m'), true);
-    expect(byId(after, 'order.0')?.label).toBe('b');
+    expect(node(final, 'order.0')?.label).toBe('a');
+    expect((await press(bridge, final, 'pick')).ok).toBe(true);
+    const after = bridge.view('m', program, true);
+    expect(node(after, 'order.0')?.label).toBe('b');
     expect(after.state).toEqual([{ name: '$sel', value: '"b"' }]);
   });
 
   test('@ToAssistant becomes a host event; presses wait for the stream to end', async () => {
     const bridge = createOpenUIBridge({ library: fixturesLibrary });
-    const text = recording.chunks.map((c) => c.text).join('');
-    bridge.view('m', text, false);
-    expect((await bridge.act('m', 'save', 'press', '')).ok).toBe(false);
-    bridge.view('m', text, true);
-    expect((await bridge.act('m', 'save', 'press', '')).ok).toBe(true);
-    const event = bridge.view('m', text, true).events[0];
-    expect(event).toMatchObject({ seq: 1, node: 'save', type: 'continue_conversation', message: 'Save order' });
+    const mid = bridge.view('m', program, false);
+    expect((await press(bridge, mid, 'save')).ok).toBe(false);
+    const end = bridge.view('m', program, true);
+    expect((await press(bridge, end, 'save')).ok).toBe(true);
+    expect(bridge.view('m', program, true).events[0]).toMatchObject({
+      seq: 1,
+      type: 'continue_conversation',
+      message: 'Save order',
+    });
+  });
+
+  test('a later step reads the state an earlier step of the same action wrote', async () => {
+    // Bug: the plan was evaluated before the tap, so @ToAssistant sent the old $v.
+    const bridge = createOpenUIBridge({ library: fixturesLibrary });
+    const text = '$v = "old"\nroot = Stack([go])\ngo = Button("Go", Action([@Set($v, "latest"), @ToAssistant($v)]))\n';
+    const view = bridge.view('s', text, true);
+    await press(bridge, view, 'go');
+    expect(bridge.view('s', text, true).events.map((e) => e.message)).toEqual(['latest']);
   });
 
   test('an edit writes the field and its bound $variable', async () => {
     const bridge = createOpenUIBridge({ library: fixturesLibrary });
     const text = '$q = ""\nroot = Stack([Form("f", [q]), Text($q)])\nq = Input("query", "Search", $q)\n';
-    bridge.view('e', text, true);
-    expect((await bridge.act('e', 'q', 'edit', 'tea')).ok).toBe(true);
     const view = bridge.view('e', text, true);
-    expect(view.form[0]).toMatchObject({ form: 'f', name: 'query', value: 'tea' });
-    expect(view.nodes.find((n) => n.type === 'Text')?.label).toBe('tea');
+    expect((await bridge.act('e', node(view, 'q')!.id, 'edit', 'tea')).ok).toBe(true);
+    const after = bridge.view('e', text, true);
+    expect(after.form[0]).toMatchObject({ form: 'f', name: 'query', value: 'tea' });
+    expect(after.nodes.find((n) => n.type === 'Text')?.label).toBe('tea');
+  });
+
+  test('edits wait for the stream to end, and a bound field shows what an action set', async () => {
+    // Bugs: an edit went through mid-stream; a bound field kept the typed value
+    // after @Set changed its variable.
+    const bridge = createOpenUIBridge({ library: fixturesLibrary });
+    const text =
+      '$q = ""\nroot = Stack([q, clear])\nq = Input("query", "Search", $q)\nclear = Button("Clear", @Set($q, "none"))\n';
+    const mid = bridge.view('b', text, false);
+    expect((await bridge.act('b', node(mid, 'q')!.id, 'edit', 'early')).ok).toBe(false);
+    const view = bridge.view('b', text, true);
+    await bridge.act('b', node(view, 'q')!.id, 'edit', 'tea');
+    await press(bridge, view, 'clear');
+    expect(bridge.view('b', text, true).form[0]?.value).toBe('none');
+  });
+});
+
+describe('cost per chunk', () => {
+  test('adapter calls follow the change, not the page', () => {
+    // Bug: every chunk adapted every node, so a 500-node page cost 500 calls per chunk.
+    let calls = 0;
+    const counted = {
+      ...fixturesLibrary,
+      adapters: Object.fromEntries(
+        Object.entries(fixturesLibrary.adapters).map(([name, adapter]) => [
+          name,
+          { ...adapter, adapt: (ctx: Parameters<typeof adapter.adapt>[0]) => (calls++, adapter.adapt(ctx)) },
+        ]),
+      ),
+    };
+    const bridge = createOpenUIBridge({ library: counted });
+    const rows = Array.from({ length: 499 }, (_, i) => `t${i} = Text("row ${i}")`).join('\n');
+    const settled = `root = Stack([${Array.from({ length: 499 }, (_, i) => `t${i}`).join(', ')}, tail])\n${rows}\n`;
+    bridge.view('c', settled, false);
+    calls = 0;
+    const views = trickle(bridge, 'c', `${settled}tail = Text("${'x'.repeat(80)}")\n`, settled.length);
+    expect(views.at(-1)?.nodes.length).toBe(501);
+    // Each chunk re-adapts the growing tail and the root whose child list it is in.
+    expect(calls / views.length).toBeLessThanOrEqual(3);
   });
 });

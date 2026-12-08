@@ -4,7 +4,6 @@
 import {
   createStore,
   evaluate,
-  type ActionPlan,
   type ActionStep,
   type EvaluationContext,
   type ParseResult,
@@ -29,8 +28,14 @@ export interface OpenUIRuntime {
   field(form: string, name: string): string | undefined;
   /** Records a typed value; `binding` is the `$variable` the field is bound to. */
   setField(form: string, name: string, value: string, binding?: string): void;
-  /** Runs an action plan's steps in order. Returns false when a step stopped the plan. */
-  run(plan: ActionPlan, source: ActionSource): Promise<boolean>;
+  /**
+   * Runs one step of an action plan. Returns false when the step stops the
+   * plan. The caller evaluates the plan again before each step, so a step
+   * reads the state that the steps before it left.
+   */
+  step(step: ActionStep, source: ActionSource): Promise<boolean>;
+  /** Grows by one each time the store or a typed value changes. */
+  readonly version: number;
   /** Every host event so far, oldest first. */
   readonly events: readonly HostEvent[];
   /** Runtime errors since the last `takeErrors`. */
@@ -132,6 +137,11 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
     }
   }
 
+  let version = 0;
+  store.subscribe(() => {
+    version += 1;
+  });
+
   return {
     store,
     sync(result) {
@@ -143,11 +153,12 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
     field: (form, name) => fields.get(fieldKey(form, name)),
     setField(form, name, value, binding) {
       fields.set(fieldKey(form, name), value);
+      version += 1;
       if (binding) store.set(binding, value);
     },
-    async run(plan, source) {
-      for (const s of plan.steps) if (!(await step(s, source))) return false;
-      return true;
+    step,
+    get version() {
+      return version;
     },
     events,
     takeErrors() {

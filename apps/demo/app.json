@@ -16,5 +16,6 @@
     "store": {
       "web": "0"
     }
-  }
+  },
+  "env": ["OPENUI_STREAM_ORIGIN"]
 }

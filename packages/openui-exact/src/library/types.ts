@@ -4,7 +4,7 @@
 // A library is a LibrarySpec (prompt.md §2: JSON, the model's contract) plus,
 // for each component, an adapter that maps its evaluated props onto the node
 // table the Contract views read, and the implementations of its functions.
-import type { ElementNode, LibrarySpec } from '@openuidev/lang-core';
+import type { ActionPlan, ElementNode, LibrarySpec } from '@openuidev/lang-core';
 import type { Families, Family, UINode } from '../schema.ts';
 
 /** LibrarySpec with the fields every library here sets. */
@@ -42,6 +42,8 @@ export type Adapted<F extends Family = Family> = {
   family?: { [K in F]: { name: K; row: Omit<Families[K], 'node'> } }[F];
   /** The form name that scopes the fields below this node. */
   form?: string;
+  /** Set by the bridge: a control's evaluated action plan. */
+  plan?: ActionPlan;
 };
 
 export type AdapterContext = {
