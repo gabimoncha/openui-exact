@@ -23,12 +23,18 @@ component OpenUIRenderer
     press: action
     edit: action
   // One second of the clock for the whole message, while a Timer runs or a
-  // query refreshes on an interval (`ui.ticking`). A task is refused under a
-  // data-sized `for`: an app drawing OpenUIRenderer there runs this tick itself.
+  // query refreshes on an interval (`ui.ticking`), and a look at the bridge
+  // while a query fetches (`ui.loading`), so its result shows when it settles.
+  // A task is refused under a data-sized `for`: an app drawing OpenUIRenderer
+  // there runs these tasks itself.
   action tick
     edit("", "tick")
+  action refresh
+    edit("", "refresh")
   task clock when ui.ticking
     every(1000, tick)
+  task fetching when ui.loading
+    every(100, refresh)
   view
     column testId=`${ui.message}:renderer` display="flex" flex-direction="column" gap=8
       Level0(ui=ui, start=0, count=min(1, ui.nodes.length), press=press, edit=edit)

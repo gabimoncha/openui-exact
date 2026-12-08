@@ -4,12 +4,15 @@
 // or an edit and the consumer's mutation then refreshes the view.
 import {
   createStreamingParser,
+  evaluate,
   evaluateElementProps,
   evaluateRoot,
   isElementNode,
   markReactive,
   mergeStatements,
   type ActionPlan,
+  type ActionStep,
+  type ASTNode,
   type ElementNode,
   type EvaluationContext,
   type OpenUIError as LangError,
@@ -18,10 +21,10 @@ import {
   type ValidationError,
 } from '@openuidev/lang-core';
 import type { Families, OpenUILibrary } from '../library/types.ts';
-import { finite, isTimerCommand, timerEdit, timerRunningKey, type TimerCommand } from '../runtime/forms.ts';
+import { finite, isTimerCommand, timerEdit, type TimerCommand } from '../runtime/forms.ts';
 import { createRuntime, type OpenUIRuntime, type ToolProvider } from '../runtime/runtime.ts';
 import type { ActionKind, ErrorSource, OpenUIAck, OpenUIError, OpenUIStream, OpenUIView } from '../schema.ts';
-import { flatten, type AdapterMemo, type FieldRef, type Flat } from './flatten.ts';
+import { flatten, type AdapterMemo, type FieldRef, type Flat, type Pressable } from './flatten.ts';
 import { Framer } from './framing.ts';
 import { evaluationBudget, guardError, MAX_EVALUATIONS, NestingGuard, TooLarge } from './guard.ts';
 
@@ -80,7 +83,10 @@ export type OpenUIBridge = {
    * Runs a press, or records an edit's value, on a node of `message`; both
    * wait for its stream to end. A Timer's node takes the edits "start",
    * "pause", "reset" and "tick"; node "" with "tick" is one second of the
-   * host's clock for the whole message (running Timers, refreshing queries).
+   * host's clock for the whole message (running Timers, refreshing queries),
+   * and with "refresh" renders what queries settled. A press in a form whose
+   * fields fail their rules acks `ok: false` once it reaches a step that
+   * sends the form on.
    */
   act(message: string, node: string, kind: ActKind, value: string): Promise<OpenUIAck>;
   /** The program text of a message, markers stripped. */
@@ -93,8 +99,11 @@ export type OpenUIBridge = {
    */
   sources: {
     openuiStream(args: OpenUISourceArgs['openuiStream']): Promise<OpenUIStream> | OpenUIStream;
-    /** The view, or once the queries the stream's end started settle, a promise of it. */
-    openuiView(args: OpenUISourceArgs['openuiView']): Promise<OpenUIView> | OpenUIView;
+    /**
+     * The view, at once: queries fetch behind it (`loading`), and the
+     * renderer's refresh shows their results when they settle.
+     */
+    openuiView(args: OpenUISourceArgs['openuiView']): OpenUIView;
     openuiAct(args: OpenUISourceArgs['openuiAct']): Promise<OpenUIAck>;
   };
 };
@@ -124,11 +133,19 @@ type Session = {
   rendered: number;
   /** Forms whose submit was refused for a field that failed its rules. */
   submitted: Set<string>;
-  /** Each unbound Timer's starting seconds, by field key, for its reset. */
-  timers: Map<string, number>;
+  /** Each Timer by its node id: whether it runs, and whether the next tick is its first, early one. */
+  timers: Map<string, TimerState>;
   /** The `unknown-component` errors `onUnknownComponent` saw, by component and statement. */
   unknown: Set<string>;
 };
+
+/**
+ * A Timer's run. `early` is set when it starts while the renderer's clock
+ * already ticks for something else: that clock's next tick comes less than a
+ * second later, so the Timer skips it and its first second is a full one.
+ * `initial` is an unbound Timer's seconds when it first started, for reset.
+ */
+type TimerState = { running: boolean; early: boolean; initial?: number };
 
 const toError = (e: ValidationError | LangError, source: ErrorSource): OpenUIError => ({
   source: 'source' in e ? e.source : source,
@@ -144,20 +161,71 @@ const toError = (e: ValidationError | LangError, source: ErrorSource): OpenUIErr
 const isPlan = (value: unknown): value is ActionPlan =>
   !!value && typeof value === 'object' && Array.isArray((value as ActionPlan).steps);
 
-/** The element with `componentId` in a parsed (not yet evaluated) tree. */
-function findElement(root: ElementNode | null, componentId: string): ElementNode | null {
+type CompNode = Extract<ASTNode, { k: 'Comp' }>;
+/** An `@Each` around a component call: its list, its item's name, and the id of its template's top call. */
+type EachScope = { items: ASTNode; name: string; top: string };
+
+const isComp = (value: unknown): value is CompNode =>
+  !!value && typeof value === 'object' && (value as { k?: unknown }).k === 'Comp';
+
+/**
+ * The parsed (not yet evaluated) source of the component with `componentId`:
+ * an element, or a component call inside `@Each` templates, with those
+ * `@Each`s, outermost first.
+ */
+function sourceOf(
+  root: ElementNode | null,
+  componentId: string,
+): { node: ElementNode | CompNode; eaches: EachScope[] } | null {
   if (!root || !componentId) return null;
-  const queue: unknown[] = [root];
-  for (let at = 0; at < queue.length; at++) {
-    const value = queue[at];
-    if (isElementNode(value)) {
-      if (value.componentId === componentId) return value;
-      queue.push(...Object.values(value.props));
-    } else if (Array.isArray(value)) queue.push(...value);
-    else if (value && typeof value === 'object') queue.push(...Object.values(value));
-  }
-  return null;
+  const visit = (value: unknown, eaches: EachScope[]): { node: ElementNode | CompNode; eaches: EachScope[] } | null => {
+    if (!value || typeof value !== 'object') return null;
+    if (isElementNode(value) && value.componentId === componentId) return { node: value, eaches };
+    if (isComp(value)) {
+      if (value.componentId === componentId) return { node: value, eaches };
+      if (value.name === 'Each' && value.args.length >= 3) {
+        const [items, name, template] = value.args as [ASTNode, ASTNode, ASTNode];
+        const scope = {
+          items,
+          name: name.k === 'Ref' ? name.n : name.k === 'Str' ? name.v : '',
+          top: isComp(template) ? (template.componentId ?? '') : '',
+        };
+        return visit(items, eaches) ?? visit(template, [...eaches, scope]);
+      }
+    }
+    for (const item of Array.isArray(value) ? value : Object.values(value)) {
+      const hit = visit(item, eaches);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return visit(root, []);
 }
+
+/** A JSON value as the literal that writes it. */
+function literal(value: unknown): ASTNode {
+  if (value === null || value === undefined) return { k: 'Null' };
+  if (typeof value === 'string') return { k: 'Str', v: value };
+  if (typeof value === 'number') return { k: 'Num', v: value };
+  if (typeof value === 'boolean') return { k: 'Bool', v: value };
+  if (Array.isArray(value)) return { k: 'Arr', els: value.map(literal) };
+  return { k: 'Obj', entries: Object.entries(value as object).map(([key, item]) => [key, literal(item)]) };
+}
+
+/** `ast` with each reference to an `@Each` item in `scope` replaced by the item, as lang-core's `@Each` does. */
+function substitute(ast: unknown, scope: Map<string, unknown>): unknown {
+  if (!scope.size || !ast || typeof ast !== 'object') return ast;
+  if (Array.isArray(ast)) return ast.map((item) => substitute(item, scope));
+  const node = ast as { k?: unknown; n?: unknown };
+  if (node.k === 'Ref' && typeof node.n === 'string' && scope.has(node.n)) return literal(scope.get(node.n));
+  return Object.fromEntries(Object.entries(ast).map(([key, item]) => [key, substitute(item, scope)]));
+}
+
+/** Whether a step sends the form on: to the assistant, to a tool, or as a custom action. */
+const sendsForm = (step: ActionStep) =>
+  step.type === 'continue_conversation' ||
+  step.type === 'custom_action' ||
+  (step.type === 'run' && step.refType === 'mutation');
 
 /** The schema context lang-core's evaluator reads: which props are `$binding<T>`. */
 function bindingContext(library: OpenUILibrary) {
@@ -220,22 +288,87 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
    */
   function timer(s: Session, row: Families['form'], field: FieldRef, command: TimerCommand): void {
     const { form, name, binding } = field;
-    const running = s.runtime.field(form, timerRunningKey(name)) === 'true';
-    const key = `${form}\u0000${name}`;
+    let state = s.timers.get(row.node);
+    if (!state) s.timers.set(row.node, (state = { running: false, early: false }));
+    if (command === 'tick') {
+      if (!state.running) return;
+      if (state.early) {
+        state.early = false;
+        return;
+      }
+    }
     const seconds = finite(binding ? s.runtime.store.get(binding) : Number(row.value));
-    if (!binding && !s.timers.has(key)) s.timers.set(key, seconds);
-    const initial = binding ? finite(s.runtime.declared(binding)) : (s.timers.get(key) ?? seconds);
-    const next = timerEdit(command, { seconds, running, initial });
+    if (!binding) state.initial ??= seconds;
+    const initial = binding ? finite(s.runtime.declared(binding)) : (state.initial ?? seconds);
+    const next = timerEdit(command, { seconds, running: state.running, initial });
+    if (next.running && !state.running) state.early = !!s.snapshot?.ticking;
+    state.running = next.running;
     s.runtime.setField(form, name, String(next.seconds), { ...field, type: binding ? 'number' : field.type });
-    s.runtime.setField(form, timerRunningKey(name), next.running ? 'true' : '');
+    s.runtime.touch();
+  }
+
+  const timerRunning = (s: Session, node: string) => s.timers.get(node)?.running ?? false;
+
+  /**
+   * Whether every field of `form` passes its rules, on the page as the steps
+   * so far left it. A failure marks the form submitted, so its fields show
+   * their errors.
+   */
+  function formPasses(s: Session, form: string, rerender: () => OpenUIView): boolean {
+    rerender();
+    if (!s.flat?.tables.form.some((r) => r.form === form && r.error !== '')) return true;
+    s.submitted.add(form);
+    s.runtime.touch();
+    return false;
+  }
+
+  /**
+   * The pressed control's action, evaluated against the current state. A
+   * control drawn by `@Each` evaluates its row's action expression with the
+   * row's item, which is read once, when the press starts, so a later step
+   * reads what earlier steps wrote even after they hid the row.
+   */
+  function livePlan(s: Session, result: ParseResult, pressable: Pressable, node: string): () => ActionPlan {
+    const found = sourceOf(result.root, pressable.component);
+    if (!found) return () => pressable.plan;
+    const scope = new Map<string, unknown>();
+    const segments = node.split('/');
+    let at = 0;
+    for (const each of found.eaches) {
+      const items = evaluate(substitute(each.items, scope) as ASTNode, s.runtime.context());
+      // The row's node id names its place among the repeats: `top`, `top#2`, …
+      let index = -1;
+      for (; at < segments.length && index < 0; at++) {
+        const [base, n] = segments[at]!.split('#');
+        if (base === each.top) index = (n ? Number(n) : 1) - 1;
+      }
+      if (!Array.isArray(items) || index < 0 || index >= items.length) return () => pressable.plan;
+      scope.set(each.name, items[index]);
+    }
+    const element: ElementNode = isElementNode(found.node)
+      ? found.node
+      : {
+          type: 'element',
+          typeName: found.node.name,
+          props: { action: substitute(found.node.mappedProps?.action ?? null, scope) },
+          partial: false,
+          hasDynamicProps: true,
+        };
+    return () => {
+      const evaluated = evaluateElementProps(element, {
+        ctx: s.runtime.context(),
+        library: reactive(),
+        store: s.runtime.store,
+      }).props.action;
+      return isPlan(evaluated) ? evaluated : pressable.plan;
+    };
   }
 
   /** One second of the host's clock: every running Timer counts down, due queries refresh. */
   function tick(s: Session): void {
     for (const row of s.flat?.tables.form ?? []) {
       const field = s.flat?.fields.get(row.node);
-      if (row.kind !== 'timer' || !field) continue;
-      if (s.runtime.field(field.form, timerRunningKey(field.name)) === 'true') timer(s, row, field, 'tick');
+      if (row.kind === 'timer' && field && timerRunning(s, row.node)) timer(s, row, field, 'tick');
     }
     s.runtime.tick();
   }
@@ -280,13 +413,19 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       message,
       streaming: !s.done,
       ctx,
-      field: (form, name) => s.runtime.field(form, name),
+      field: (form, name, binding) => s.runtime.field(form, name, binding),
+      timerRunning: (id) => timerRunning(s, id),
       submitted: (form) => s.submitted.has(form),
       stateVersion: s.runtime.version,
       memo: s.memo,
     });
     const t2 = clock();
-    s.runtime.bindFields(flat.fields.values());
+    s.runtime.indexFields(
+      flat.tables.form.flatMap((row) => {
+        const field = flat.fields.get(row.node);
+        return field ? [{ ...field, value: row.value }] : [];
+      }),
+    );
     const errors = [
       ...guardErrors,
       ...result.meta.errors.map((e) => toError(e, 'parser')),
@@ -316,11 +455,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     s.memo = flat.memo;
     s.revision += 1;
     const ticking =
-      s.done &&
-      (s.runtime.refreshing ||
-        flat.tables.form.some(
-          (r) => r.kind === 'timer' && s.runtime.field(r.form, timerRunningKey(r.name)) === 'true',
-        ));
+      s.done && (s.runtime.refreshing || flat.tables.form.some((r) => r.kind === 'timer' && timerRunning(s, r.node)));
     const snapshot: OpenUIView = {
       message,
       revision: s.revision,
@@ -342,6 +477,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         flattenMs: t2 - t1,
       },
       ticking,
+      loading: s.runtime.loading,
     };
     s.snapshot = snapshot;
     s.rendered = s.runtime.version;
@@ -394,9 +530,15 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         const previous = sessions.get(base)?.snapshot;
         return previous ?? update(message, '', false);
       }
-      // Garbage collection starts at the `root` statement; a program without one
-      // keeps every statement (language.md §7).
-      s.merged ??= mergeStatements(bridge.program(base), content, 'root');
+      if (s.merged === null) {
+        // Garbage collection starts at the `root` statement; a program without one
+        // keeps every statement (language.md §7).
+        s.merged = mergeStatements(bridge.program(base), content, 'root');
+        // The merged page goes on from the state the person left on the base
+        // page (§5.1: parsing again never overwrites what the user produced).
+        const from = sessions.get(base)?.runtime;
+        if (from) s.runtime.adopt(from.exportState());
+      }
       return update(message, s.merged, true);
     },
     async act(message, node, kind, value) {
@@ -407,8 +549,11 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       // Controls are disabled while the message streams (language.md §4.6); edits wait with presses.
       if (!s.done) return { seq, ok: false, error: 'controls wait for the stream to end' };
       const rerender = () => render(message, s, s.result ?? result, 0);
-      if (kind === 'edit' && node === '' && value === 'tick') {
-        tick(s);
+      let error = '';
+      if (kind === 'edit' && node === '') {
+        // The renderer's clock: "tick" is one second; anything else (its
+        // "refresh" while queries load) only renders what settled since.
+        if (value === 'tick') tick(s);
       } else if (kind === 'edit') {
         const field = s.flat.fields.get(node);
         if (!field) return { seq, ok: false, error: `${node} is not a field` };
@@ -418,30 +563,18 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       } else {
         const pressable = s.flat.pressables.get(node);
         if (!pressable) return { seq, ok: false, error: `${node} has no action` };
-        // A form submits only when every field passes its rules (language.md §5.4).
-        if (pressable.form && s.flat.tables.form.some((r) => r.form === pressable.form && r.error !== '')) {
-          s.submitted.add(pressable.form);
-          s.runtime.touch();
-          rerender();
-          return { seq, ok: false, error: `the form ${pressable.form} has fields that fail their rules` };
-        }
         s.actionErrors = [];
-        // The component's own action expression, evaluated against the current
-        // state before each step, so a step reads what earlier steps wrote even
-        // when they hide the control itself.
-        const source = findElement(result.root, pressable.component);
-        const planNow = (): ActionPlan => {
-          if (!source) return pressable.plan;
-          const evaluated = evaluateElementProps(source, {
-            ctx: s.runtime.context(),
-            library: reactive(),
-            store: s.runtime.store,
-          }).props.action;
-          return isPlan(evaluated) ? evaluated : pressable.plan;
-        };
+        const planNow = livePlan(s, result, pressable, node);
         let plan = pressable.plan;
         for (let i = 0; i < plan.steps.length; i++) {
           const step = plan.steps[i]!;
+          // A form submits only when every field passes its rules (language.md
+          // §5.4), checked when a step sends the form on, after the steps before
+          // it ran; local steps and links never wait on the form.
+          if (pressable.form && sendsForm(step) && !formPasses(s, pressable.form, rerender)) {
+            error = `the form ${pressable.form} has fields that fail their rules`;
+            break;
+          }
           const before = s.runtime.version;
           const go = await s.runtime.step(step, { node, label: pressable.label, form: pressable.form });
           if (!go) break;
@@ -449,22 +582,14 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         }
         s.actionErrors = s.runtime.takeErrors();
       }
-      // The ack refreshes the view, so it waits for the fetches this act started.
-      await s.runtime.settled();
       rerender();
-      return { seq: s.runtime.events.length, ok: true, error: '' };
+      return { seq: s.runtime.events.length, ok: !error, error };
     },
     program: (message) => sessions.get(message)?.content ?? '',
     forget: (message) => void sessions.delete(message),
     sources: {
       openuiStream: ([url, run]) => streamProgram(url, run),
-      openuiView([message, text, done, base]) {
-        const view = bridge.view(message, text, done, base);
-        // Queries start when the stream ends; the view answers once they settled.
-        const runtime = sessions.get(message)?.runtime;
-        if (!runtime?.busy) return view;
-        return runtime.settled().then(() => bridge.view(message, text, done, base));
-      },
+      openuiView: ([message, text, done, base]) => bridge.view(message, text, done, base),
       openuiAct: ([message, node, kind, value]) => bridge.act(message, node, kind === 'edit' ? 'edit' : 'press', value),
     },
   };

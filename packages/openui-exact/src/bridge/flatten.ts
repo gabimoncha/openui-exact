@@ -64,7 +64,10 @@ export type FlattenInput = {
   message: string;
   streaming: boolean;
   ctx: EvaluationContext;
-  field(form: string, name: string): string | undefined;
+  /** The text a field shows instead of its value (`OpenUIRuntime.field`). */
+  field(form: string, name: string, binding?: string): string | undefined;
+  /** Whether the Timer drawn as node `id` runs. */
+  timerRunning(id: string): boolean;
   /** Whether a press in `form` was refused for a field that failed its rules. */
   submitted(form: string): boolean;
   /** Changes whenever a typed value or the store changes, so controls adapt again. */
@@ -312,10 +315,11 @@ export function flatten(input: FlattenInput): Flat {
       reused = fits(entry, el, form, adapter, input.stateVersion);
       if (!reused) {
         const { props, binding, boundProp } = unbind(el.props, ctx);
-        // A bound field shows the store's value; an unbound one, what the person
-        // typed. A Timer's running flag is a typed value either way.
+        // A bound field shows the store's value, or a draft while it still means
+        // that value; an unbound one, what the person typed. A Timer's running
+        // flag belongs to its node, so two Timers with one label run apart.
         const field = (name: string) =>
-          binding && !name.endsWith(TIMER_RUNNING) ? undefined : input.field(form, name);
+          name.endsWith(TIMER_RUNNING) ? (input.timerRunning(id) ? 'true' : '') : input.field(form, name, binding);
         const adapted = adapter.adapt({ el, props, form, field, submitted: input.submitted(form) });
         if (adapter.control && isPlan(props.action)) adapted.plan = props.action;
         const type = (boundProp && bindingTypes(library).get(`${el.typeName}.${boundProp}`)) || 'string';
