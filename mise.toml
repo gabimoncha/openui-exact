@@ -55,8 +55,12 @@ description = "Print a library's system prompt (`mise run prompt -- fixtures --e
 run = "bun packages/openui-exact/src/cli/prompt.ts"
 
 [tasks.gen]
-description = "Regenerate packages/openui-exact/levels.contract from the component registry"
-run = "bun tools/gen-levels.ts"
+description = "Regenerate every generated file: library enums, types, specs, prompts and docs, then src/schema.ts, then levels.contract"
+run = ["bun tools/gen-library.ts", "bun tools/gen-seam.ts", "bun tools/gen-levels.ts"]
+
+[tasks."oui:lint"]
+description = "Lint OpenUI Lang files and recordings offline (`mise run oui:lint -- --library default file.oui`)"
+run = "bun tools/oui-lint.ts"
 
 [tasks.heavy]
 description = "Run a command under the machine-wide heavy-job lock (`mise run heavy -- <cmd>`)"

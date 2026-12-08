@@ -9,7 +9,11 @@ component InputView
   view
     match ui.form.at(n.props)
       case some(f)
-        input value=f.value placeholder=f.placeholder aria-label=(f.placeholder == "" ? f.name : f.placeholder)
-          input=edit(n.id) disabled=n.disabled testId=n.testId
+        input value=f.value
+          placeholder=f.placeholder
+          aria-label=(f.placeholder == "" ? f.name : f.placeholder)
+          input=edit(n.id)
+          disabled=n.disabled
+          testId=n.testId
       case none
         text n.label testId=n.testId

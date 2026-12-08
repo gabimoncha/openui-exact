@@ -27,15 +27,21 @@ component Demo
   view
     main testId="demo" navigationKey=`${top(nav).id}` width="100%" height="100%"
       for e in stack(nav) key=e.id
-        column navigationKey=`${e.id}` navigationScroll="content" position="absolute" inset=0 display="flex" flex-direction="column"
+        column navigationKey=`${e.id}`
+          navigationScroll="content"
+          position="absolute"
+          inset=0
+          display="flex"
+          flex-direction="column"
           header display="flex" align-items="center"
-            h1 "OpenUI Exact" flex=1
+            h1 "OpenUI Exact" flex = 1
             button press=start testId="demo-stream"
               text (run == 0 ? "Stream" : "Stream again")
           scroll id="content" flex=1 min-height=0 padding=16
             column gap=12
               text (run == 0 ? "Press Stream to play a recorded reply." : status(program, ui)) testId="demo-status"
-                font="-exact-footnote" color="-exact-secondary-label"
+                font="-exact-footnote"
+                color="-exact-secondary-label"
               OpenUIRenderer(ui=ui, press=press, edit=edit)
               for ev in ui.events key=ev.seq
                 text `Sent: ${ev.message}` testId=`demo-event-${ev.seq}` font="-exact-footnote"

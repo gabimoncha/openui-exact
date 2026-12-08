@@ -2,35 +2,184 @@
 //
 //   bun run check
 //
-// - levels: packages/openui-exact/levels.contract matches tools/gen-levels.ts
 // - pin: apps/demo/exact.mjs records the commit the root package.json pins
+// - gen-library, gen-seam, gen-levels: every generated file matches its
+//   generator (`bun run gen` rewrites them)
 // - oxlint, oxfmt: lint and format
+// - contract-fmt: every .contract file of the package and the demo is as
+//   `contract fmt` writes it
 // - build: openui-exact's dist/ (JS and declarations)
+// - telemetry: the web bundle imports no React, DOM or Node module, and
+//   lang-core's runtime telemetry sends nothing (tools/check-telemetry.ts)
 // - contract: the demo compiles (with the package's Contract) and Exact
 //   type-checks app.ts against the built package; this writes app.contract.d.ts
 // - tsrs: the repo's TypeScript, including apps/demo/tools/seam-types.ts, which
-//   compares the generated shapes with the package's types field for field
+//   compares Exact's generated types with the package's, both ways
 // - no-tells: no literal colour, font size or weight in the Contract
-import { resolve } from 'node:path';
+// - oui-lint: the recorded streams and the spec's error-free programs parse
+//   with no error; so do the Intelligent UI examples under fixtures/upstream,
+//   when present, but for the ones that hold errors on purpose
+// - wire: each LibrarySpec file and recording matches its zod schema
+// - pack: an app with openui-exact installed from `bun pm pack` compiles
+import { Glob } from 'bun';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, relative, resolve } from 'node:path';
+import { LibrarySpecSchema } from '../packages/openui-exact/src/wire/library-spec.ts';
+import { parseRecording } from '../packages/openui-exact/src/wire/recording.ts';
 import { DEMO, PACKAGE, PIN, ROOT } from './exact.ts';
-import { acquire, release } from './heavy-lock.ts';
+import { withLock } from './heavy-lock.ts';
+import { lintFile, type Problem } from './oui-lint.ts';
 import { ensureExact } from './pin-exact.ts';
 
 const exact = ensureExact();
 const bin = (name: string) => resolve(ROOT, 'node_modules/.bin', name);
 const bun = process.execPath;
+const env = { ...process.env, EXACT: exact, OPENUI_TELEMETRY_DISABLED: '1' };
 
-const steps: [string, string[], string?][] = [
-  ['levels', [bun, 'tools/gen-levels.ts', '--check']],
+/** Intelligent UI examples that hold errors on purpose (upstream ExamplesTests.swift). */
+const DELIBERATE_ERRORS = new Set(['Chart-8.oui', 'Chart-9.oui', 'Popover-1.oui']);
+
+type Result = { ok: boolean; out: string };
+type Step = [name: string, run: () => Result | Promise<Result>];
+
+function spawn(cmd: string[], cwd = ROOT): Result {
+  const proc = Bun.spawnSync(cmd, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+  return { ok: proc.exitCode === 0, out: (proc.stdout.toString() + proc.stderr.toString()).trim() };
+}
+
+/** `contract build --json --errors-only` prints `[]` when clean. It can build Exact's compiler on a cold checkout. */
+function contractBuild(cwd: string): Promise<Result> {
+  return withLock('contract build (check)', () => {
+    const result = spawn(
+      [bun, resolve(cwd, 'exact.mjs'), 'contract', 'build', 'app.contract', '--json', '--errors-only'],
+      cwd,
+    );
+    return { ok: result.ok && result.out.endsWith('[]'), out: result.out };
+  });
+}
+
+async function files(pattern: string, cwd = ROOT): Promise<string[]> {
+  const found: string[] = [];
+  for await (const file of new Glob(pattern).scan({ cwd, onlyFiles: true })) found.push(resolve(cwd, file));
+  return found.sort();
+}
+
+async function contractFmt(): Promise<Result> {
+  const all = [...(await files('**/*.contract', PACKAGE)), ...(await files('*.contract', DEMO))].filter(
+    (f) => !f.includes('/node_modules/') && !f.includes('/dist/'),
+  );
+  const bad = all.filter((f) => !spawn([bun, resolve(DEMO, 'exact.mjs'), 'contract', 'fmt', '--check', f], DEMO).ok);
+  return {
+    ok: bad.length === 0,
+    out: bad.length
+      ? `not as contract fmt writes them (run bun apps/demo/exact.mjs contract fmt <file>): ${bad.map((f) => relative(ROOT, f)).join(', ')}`
+      : `${all.length} files`,
+  };
+}
+
+async function ouiLint(): Promise<Result> {
+  const problems: Problem[] = [];
+  let count = 0;
+  for (const file of await files('fixtures/streams/*.jsonl')) {
+    count++;
+    problems.push(...(await lintFile(file)));
+  }
+  // The spec's programs whose expected result lists no error.
+  for (const file of await files('fixtures/spec/1.0/*/*/input.oui')) {
+    const expected = (await Bun.file(resolve(dirname(file), 'expected.json')).json()) as { errors?: unknown[] };
+    if (expected.errors?.length) continue;
+    count++;
+    problems.push(...(await lintFile(file, 'fixtures')));
+  }
+  for (const file of await files('fixtures/upstream/**/Examples/*.oui')) {
+    if (DELIBERATE_ERRORS.has(basename(file))) continue;
+    count++;
+    problems.push(...(await lintFile(file, 'default')));
+  }
+  const errors = problems.filter((p) => p.severity === 'error');
+  return {
+    ok: errors.length === 0,
+    out: errors.length
+      ? errors.map((p) => `${p.file}:${p.line}:${p.col} [${p.id}] ${p.message}`).join('\n')
+      : `${count} programs`,
+  };
+}
+
+async function wire(): Promise<Result> {
+  const lines: string[] = [];
+  const specs = [
+    resolve(ROOT, 'fixtures/spec/1.0/library.json'),
+    ...(await files('src/library/generated/*.spec.json', PACKAGE)),
+  ];
+  for (const file of specs) {
+    const parsed = LibrarySpecSchema.safeParse(await Bun.file(file).json());
+    if (!parsed.success)
+      for (const issue of parsed.error.issues)
+        lines.push(`${relative(ROOT, file)}: ${issue.path.join('.')}: ${issue.message}`);
+  }
+  const recordings = await files('fixtures/streams/*.jsonl');
+  for (const file of recordings) {
+    const { issues } = parseRecording(await Bun.file(file).text(), basename(file, '.jsonl'));
+    for (const issue of issues) lines.push(`${relative(ROOT, file)}:${issue.line}: ${issue.message}`);
+  }
+  return {
+    ok: lines.length === 0,
+    out: lines.length ? lines.join('\n') : `${specs.length} specs, ${recordings.length} recordings`,
+  };
+}
+
+/** Installs the packed package into a copy of the demo, outside the workspace, and compiles it. */
+async function pack(): Promise<Result> {
+  const dir = mkdtempSync(resolve(tmpdir(), 'openui-exact-pack-'));
+  try {
+    const packed = spawn([bun, 'pm', 'pack', '--destination', dir, '--quiet'], PACKAGE);
+    if (!packed.ok) return packed;
+    const tarball = readdirSync(dir).find((f) => f.endsWith('.tgz'));
+    if (!tarball) return { ok: false, out: 'bun pm pack wrote no tarball' };
+    const app = resolve(dir, 'app');
+    const modules = resolve(app, 'node_modules');
+    mkdirSync(modules, { recursive: true });
+    const untar = spawn(['tar', '-xzf', resolve(dir, tarball), '-C', dir]);
+    if (!untar.ok) return untar;
+    cpSync(resolve(dir, 'package'), resolve(modules, 'openui-exact'), { recursive: true });
+    // The package's own dependencies, as an install would place them.
+    for (const dep of ['@openuidev', 'zod']) symlinkSync(resolve(ROOT, 'node_modules', dep), resolve(modules, dep));
+    for (const file of ['app.contract', 'app.ts', 'app.json', 'exact.mjs'])
+      cpSync(resolve(DEMO, file), resolve(app, file));
+    return await contractBuild(app);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+const steps: Step[] = [
+  ['gen-library', () => spawn([bun, 'tools/gen-library.ts', '--check'])],
+  ['gen-seam', () => spawn([bun, 'tools/gen-seam.ts', '--check'])],
+  ['gen-levels', () => spawn([bun, 'tools/gen-levels.ts', '--check'])],
   [
     'oxlint',
-    [bin('oxlint'), '--deny-warnings', 'packages', 'tools', 'apps/server', 'apps/demo/app.ts', 'apps/demo/tools'],
+    () =>
+      spawn([
+        bin('oxlint'),
+        '--deny-warnings',
+        'packages',
+        'tools',
+        'apps/server',
+        'apps/demo/app.ts',
+        'apps/demo/tools',
+      ]),
   ],
-  ['oxfmt', [bin('oxfmt'), '--check', '.']],
-  ['build', [bun, 'run', 'build']],
-  ['contract', [bun, resolve(DEMO, 'exact.mjs'), 'contract', 'build', 'app.contract', '--json', '--errors-only'], DEMO],
-  ['tsrs', [bin('tsrs'), '-p', 'tsconfig.json']],
-  ['no-tells', [bun, resolve(exact, 'scripts/no-tells.mjs'), PACKAGE, DEMO]],
+  ['oxfmt', () => spawn([bin('oxfmt'), '--check', '.'])],
+  ['contract-fmt', contractFmt],
+  ['build', () => spawn([bun, 'run', 'build'])],
+  ['telemetry', () => spawn([bun, 'tools/check-telemetry.ts'])],
+  ['contract', () => contractBuild(DEMO)],
+  ['tsrs', () => spawn([bin('tsrs'), '-p', 'tsconfig.json'])],
+  ['no-tells', () => spawn([bun, resolve(exact, 'scripts/no-tells.mjs'), PACKAGE, DEMO])],
+  ['oui-lint', ouiLint],
+  ['wire', wire],
+  ['pack', pack],
 ];
 
 const failed: string[] = [];
@@ -42,19 +191,10 @@ if (!demoLauncher.includes(`const commit = "${PIN.commit}";`)) {
   failed.push('pin');
 } else console.log('pin: ok');
 
-for (const [name, cmd, cwd] of steps) {
-  // The Contract build can build Exact's Rust compiler on a cold checkout.
-  if (name === 'contract') await acquire('contract build (check)');
-  const proc = Bun.spawnSync(cmd, {
-    cwd: cwd ?? ROOT,
-    env: { ...process.env, EXACT: exact, OPENUI_TELEMETRY_DISABLED: '1' },
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  if (name === 'contract') release();
-  const out = (proc.stdout.toString() + proc.stderr.toString()).trim();
-  // `contract build --json --errors-only` prints `[]` when clean.
-  const ok = proc.exitCode === 0 && (name !== 'contract' || out.endsWith('[]'));
-  console.log(`${name}: ${ok ? 'ok' : 'FAILED'}`);
+for (const [name, run] of steps) {
+  const { ok, out } = await run();
+  const summary = ok && out && !out.includes('\n') && out.length < 120 ? ` (${out})` : '';
+  console.log(`${name}: ${ok ? 'ok' : 'FAILED'}${summary}`);
   if (!ok) {
     console.log(out.split('\n').slice(-40).join('\n'));
     failed.push(name);

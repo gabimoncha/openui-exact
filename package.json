@@ -15,8 +15,9 @@
     "test": "bun tools/test.ts",
     "check": "bun tools/check.ts",
     "build": "bun packages/openui-exact/build.ts",
-    "gen": "bun tools/gen-levels.ts",
+    "gen": "bun tools/gen-library.ts && bun tools/gen-seam.ts && bun tools/gen-levels.ts",
     "prompt": "bun packages/openui-exact/src/cli/prompt.ts",
+    "oui:lint": "bun tools/oui-lint.ts",
     "heavy": "bun tools/heavy-lock.ts",
     "bench": "bun packages/openui-exact/bench/flatten.ts"
   },

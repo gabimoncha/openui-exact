@@ -6,6 +6,8 @@ component ButtonView
     n: UINode
     press: action
   view
-    button press=press(n.id) disabled=(n.disabled or not n.action) testId=n.testId
+    button press=press(n.id)
+      disabled=(n.disabled or not n.action)
+      testId=n.testId
       buttonStyle=(n.variant == "primary" ? "filled" : "bordered")
       text n.label

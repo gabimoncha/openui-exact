@@ -85,9 +85,14 @@ component Level${k}
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId display="flex" flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap") gap=gap(n.gap) align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify) padding=(n.surface == "card" ? 12 : 0)
+          column testId=n.testId
+            display="flex"
+            flex-direction=(n.direction == "row" ? "row" : "column")
+            flex-wrap=(n.wrap ? "wrap" : "nowrap")
+            gap=gap(n.gap)
+            align-items=align(n.align, n.direction)
+            justify-content=justify(n.justify)
+            padding=(n.surface == "card" ? 12 : 0)
             border-radius=(n.surface == "card" ? 12 : 0)
             background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
             aria-label=n.label

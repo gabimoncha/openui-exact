@@ -34,6 +34,12 @@ steps {
     check = "node_modules/.bin/oxfmt --check --no-error-on-unmatched-pattern {{files}}"
     fix = "node_modules/.bin/oxfmt --no-error-on-unmatched-pattern {{files}}"
   }
+  // `contract fmt` takes one file per call.
+  ["contract-fmt"] {
+    glob = List("packages/openui-exact/**/*.contract", "apps/demo/*.contract")
+    check = "for f in {{files}}; do bun apps/demo/exact.mjs contract fmt --check \"$f\" || exit 1; done"
+    fix = "for f in {{files}}; do bun apps/demo/exact.mjs contract fmt \"$f\" || exit 1; done"
+  }
   ["hygiene"] = new Group {
     steps {
       ["trailing-whitespace"] = (Builtins.trailing_whitespace) { exclude = untouched }
