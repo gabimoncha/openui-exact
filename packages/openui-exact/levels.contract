@@ -50,17 +50,12 @@ component Level0
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -120,7 +115,11 @@ component Level0
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )
         case "Unknown"
           UnknownNode(n=n)
@@ -226,17 +225,12 @@ component Level1
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -296,7 +290,11 @@ component Level1
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )
         case "Unknown"
           UnknownNode(n=n)
@@ -402,17 +400,12 @@ component Level2
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -472,7 +465,11 @@ component Level2
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )
         case "Unknown"
           UnknownNode(n=n)
@@ -578,17 +575,12 @@ component Level3
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -648,7 +640,11 @@ component Level3
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )
         case "Unknown"
           UnknownNode(n=n)
@@ -754,17 +750,12 @@ component Level4
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -824,7 +815,11 @@ component Level4
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )
         case "Unknown"
           UnknownNode(n=n)
@@ -930,17 +925,12 @@ component Level5
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1000,7 +990,11 @@ component Level5
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )
         case "Unknown"
           UnknownNode(n=n)
@@ -1106,17 +1100,12 @@ component Level6
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1176,7 +1165,11 @@ component Level6
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )
         case "Unknown"
           UnknownNode(n=n)
@@ -1282,17 +1275,12 @@ component Level7
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1352,7 +1340,11 @@ component Level7
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )
         case "Unknown"
           UnknownNode(n=n)
@@ -1458,17 +1450,12 @@ component Level8
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1528,7 +1515,11 @@ component Level8
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )
         case "Unknown"
           UnknownNode(n=n)
@@ -1634,17 +1625,12 @@ component Level9
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1704,7 +1690,11 @@ component Level9
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )
         case "Unknown"
           UnknownNode(n=n)
@@ -1810,17 +1800,12 @@ component Level10
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1880,7 +1865,11 @@ component Level10
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )
         case "Unknown"
           UnknownNode(n=n)
@@ -1986,17 +1975,12 @@ component Level11
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = `${ui.message}|${id}=`
-    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
-  action toggle(id: string)
-    let key = `${ui.message}|${id}`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view

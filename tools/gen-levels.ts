@@ -86,7 +86,11 @@ function level(k: number, views: View[], members: string[]): string {
                   count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
                   parent=start + i,
                   press=press,
-                  edit=edit
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
                 )`;
   const byType = new Map(views.map((view) => [view.type, view]));
   // Every member has a case, so the match needs no `else`: a member added to
@@ -108,17 +112,12 @@ component Level${k}
     parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<reply>|<id>=<tab id>"), and the
-  // accordion items whose open state a person flipped ("<reply>|<id>"). Both
-  // outlive the stream's chunks, and neither carries over to another reply.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, tab: string)
-    let key = \`\${ui.message}|\${id}=\`
-    picked = picked.filter(p => not p.startsWith(key)).concat([\`\${key}\${tab}\`])
-  action toggle(id: string)
-    let key = \`\${ui.message}|\${id}\`
-    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view

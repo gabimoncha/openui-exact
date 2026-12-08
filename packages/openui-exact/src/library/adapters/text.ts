@@ -169,7 +169,9 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
               typeName: 'ListItem',
               componentId: `${el.componentId ?? 'list'}.item${i}`,
               props: { title: String(item) },
-              partial: el.partial,
+              // A string is whole once it is in the list; a reused list keeps
+              // this element, so it cannot follow the list's own flag.
+              partial: false,
             } satisfies ElementNode)
           : item,
       ),
