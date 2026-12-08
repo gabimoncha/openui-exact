@@ -74,6 +74,32 @@ const ref = (name: string) => ({ $ref: `#/$defs/${name}` });
 const isRef = (value: unknown, name: string) => (value as Json | null)?.$ref === `#/$defs/${name}`;
 const isZod = (c: JsonComponentDefinition | ZodComponentDefinition): c is ZodComponentDefinition => 'component' in c;
 
+/**
+ * A library made by `make` the first time any of its fields is read. lang-core
+ * turns zod into a spec only through `createLibrary`, which mints a library id
+ * with `crypto.randomUUID()`; Exact refuses that while a data module loads (its
+ * `crypto` is frozen), but allows it inside an answer, where a bridge first
+ * reads its library.
+ */
+function lazyLibrary(make: () => OpenUILibrary): OpenUILibrary {
+  let made: OpenUILibrary | undefined;
+  const get = () => (made ??= make());
+  return Object.freeze({
+    get spec() {
+      return get().spec;
+    },
+    get adapters() {
+      return get().adapters;
+    },
+    get functions() {
+      return get().functions;
+    },
+    get source() {
+      return get().source;
+    },
+  });
+}
+
 /** A zod component as JSON: its signature, its schema, and the shared `$defs` it refers to. */
 function toJson(definition: ZodComponentDefinition): { json: JsonComponentDefinition; defs: Record<string, Json> } {
   const { component } = definition;
@@ -120,15 +146,69 @@ function dropRefs(defs: Record<string, Json>, name: string): void {
   }
 }
 
-/** Adds `name` to the union of each slot ("Parent.prop", or "Parent" with one slot). */
-function joinSlots(defs: Record<string, Json>, name: string, slots: string[]): void {
+/** Splits a signature's parameter list at its top-level commas. */
+function params(list: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote = '';
+  let start = 0;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i]!;
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '(' || c === '[' || c === '{' || c === '<') depth++;
+    else if (c === ')' || c === ']' || c === '}' || c === '>') depth--;
+    else if (c === ',' && depth === 0) {
+      out.push(list.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  if (list.trim()) out.push(list.slice(start).trim());
+  return out;
+}
+
+/**
+ * The parent's signature with `name` in the type of its prop `prop`, as
+ * lang-core prints a union it joined: `(A | B)[]` and `A[]` become
+ * `(A | B | Name)[]` and `(A | Name)[]`, and `A | B` becomes `A | B | Name`.
+ */
+function joinSignature(signature: string, prop: string, name: string): string {
+  const open = signature.indexOf('(');
+  if (open < 0 || !signature.endsWith(')')) return signature;
+  const joined = params(signature.slice(open + 1, -1)).map((param) => {
+    const m = /^(\w+\??): (.+)$/.exec(param);
+    if (!m || m[1]!.replace('?', '') !== prop) return param;
+    const type = m[2]!;
+    const list = /^\((.+)\)\[\]$/.exec(type) ?? /^([^|]+)\[\]$/.exec(type);
+    return `${m[1]}: ${list ? `(${list[1]} | ${name})[]` : `${type} | ${name}`}`;
+  });
+  return `${signature.slice(0, open)}(${joined.join(', ')})`;
+}
+
+/**
+ * Adds `name` to the union of each slot ("Parent.prop", or "Parent" with one
+ * slot), in the schema the parser validates with and in the parent's signature
+ * the prompt shows.
+ */
+function joinSlots(
+  defs: Record<string, Json>,
+  components: OpenUISpec['components'],
+  name: string,
+  slots: string[],
+): void {
   for (const slot of slots) {
-    const [parent, wanted] = slot.split('.');
-    const props = (defs[parent ?? '']?.properties ?? {}) as Record<string, Json>;
+    const [parent = '', wanted] = slot.split('.');
+    const props = (defs[parent]?.properties ?? {}) as Record<string, Json>;
     const unions = Object.entries(props).filter(([key, prop]) => (!wanted || key === wanted) && slotUnion(prop));
     if (unions.length !== 1) throw new Error(`slot ${slot}: expected one slot prop, found ${unions.length}`);
-    const union = slotUnion(unions[0]![1])!;
-    if (!union.some((item) => isRef(item, name))) union.push(ref(name));
+    const [key, prop] = unions[0]!;
+    const union = slotUnion(prop)!;
+    if (union.some((item) => isRef(item, name))) continue;
+    union.push(ref(name));
+    const spec = components[parent];
+    if (spec) components[parent] = { ...spec, signature: joinSignature(spec.signature, key, name) };
   }
 }
 
@@ -160,8 +240,17 @@ function extendSource(base: OpenUILibrary, extension: LibraryExtension): Library
  * zod components only goes through lang-core's own `extend`, so its spec and
  * prompt stay the ones lang-core writes; any other extension edits the JSON
  * spec, which works the same for every library.
+ *
+ * With zod components the result is made on its first read, so an app may
+ * extend a library while its data module loads; a mistake in the extension
+ * then throws at that read, not here.
  */
 export function extendLibrary(base: OpenUILibrary, extension: LibraryExtension): OpenUILibrary {
+  const components = [...(extension.components?.add ?? []), ...(extension.components?.override ?? [])];
+  return components.some(isZod) ? lazyLibrary(() => extendNow(base, extension)) : extendNow(base, extension);
+}
+
+function extendNow(base: OpenUILibrary, extension: LibraryExtension): OpenUILibrary {
   const adapters: Record<string, Adapter> = { ...base.adapters };
   for (const name of extension.components?.remove ?? []) delete adapters[name];
   for (const c of [...(extension.components?.override ?? []), ...(extension.components?.add ?? [])])
@@ -178,6 +267,7 @@ export function extendLibrary(base: OpenUILibrary, extension: LibraryExtension):
   const spec = structuredClone(base.spec) as OpenUISpec;
   const defs = (spec.schema.$defs ??= {}) as Record<string, Json>;
   const properties = (spec.schema.properties ??= {}) as Record<string, unknown>;
+  const top = spec.schema as { required?: string[] };
   const functions: Record<string, LibraryFunction> = { ...base.functions };
 
   for (const name of extension.components?.remove ?? []) {
@@ -185,6 +275,7 @@ export function extendLibrary(base: OpenUILibrary, extension: LibraryExtension):
     delete spec.components[name];
     delete defs[name];
     delete properties[name];
+    if (Array.isArray(top.required)) top.required = top.required.filter((n) => n !== name);
     dropRefs(defs, name);
     spec.componentGroups = spec.componentGroups
       ?.map((group) => ({ ...group, components: group.components.filter((c) => c !== name) }))
@@ -207,7 +298,9 @@ export function extendLibrary(base: OpenUILibrary, extension: LibraryExtension):
       spec.components[component.name] = { signature: component.signature, description: component.description };
       defs[component.name] = component.schema;
       properties[component.name] = ref(component.name);
-      if (component.slots) joinSlots(defs, component.name, component.slots);
+      // A schema lang-core wrote lists every component as required; keep a new one in that list.
+      if (Array.isArray(top.required) && !top.required.includes(component.name)) top.required.push(component.name);
+      if (component.slots) joinSlots(defs, spec.components, component.name, component.slots);
     }
   }
   for (const fn of extension.functions?.add ?? []) {

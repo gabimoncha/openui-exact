@@ -148,8 +148,11 @@ function bindingContext(library: OpenUILibrary) {
 
 export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
   const { library } = options;
-  const schema = library.spec.schema;
-  const reactive = bindingContext(library);
+  // The library's spec is read at the first view, never here: an app makes its
+  // bridge while its data module loads, and a library extended with zod
+  // components makes its spec on first read (library.ts `extendLibrary`).
+  let bindings: ReturnType<typeof bindingContext> | undefined;
+  const reactive = () => (bindings ??= bindingContext(library));
   const sessions = new Map<string, Session>();
   const clock = options.now ?? (() => 0);
 
@@ -157,7 +160,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     let s = sessions.get(message);
     if (!s) {
       s = {
-        parser: createStreamingParser(schema, library.spec.root),
+        parser: createStreamingParser(library.spec.schema, library.spec.root),
         framer: new Framer(),
         runtime: createRuntime(library, { tools: options.tools }),
         memo: new Map(),
@@ -181,7 +184,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     const ctx = s.runtime.context();
     const evalErrors: LangError[] = [];
     const t0 = clock();
-    const root = evaluateRoot(result, { ctx, library: reactive, store: s.runtime.store, errors: evalErrors });
+    const root = evaluateRoot(result, { ctx, library: reactive(), store: s.runtime.store, errors: evalErrors });
     const t1 = clock();
     options.inspect?.(message, { result, root, ctx });
     const flat = flatten({
@@ -243,7 +246,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     const s = session(message);
     if (!content.startsWith(s.content) || (s.done && content !== s.content)) {
       // A new stream for this message: a fresh parser; typed values and state stay.
-      s.parser = createStreamingParser(schema, library.spec.root);
+      s.parser = createStreamingParser(library.spec.schema, library.spec.root);
       s.chunks = 0;
     }
     if (content === s.content && done === s.done && s.snapshot) return s.snapshot;
@@ -291,7 +294,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
           if (!source) return pressable.plan;
           const evaluated = evaluateElementProps(source, {
             ctx: s.runtime.context(),
-            library: reactive,
+            library: reactive(),
             store: s.runtime.store,
           }).props.action;
           return isPlan(evaluated) ? evaluated : pressable.plan;
