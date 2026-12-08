@@ -44,10 +44,7 @@ component ChartData
             for h, j in c.headers key=h
               th scope="col"
                 text-align=(j == 0 ? "start" : "end")
-                padding-top=4
-                padding-bottom=4
-                padding-left=8
-                padding-right=8
+                padding-inline=8
                 border-bottom-style="solid"
                 border-bottom-width=1
                 border-color="-exact-separator"
@@ -57,13 +54,7 @@ component ChartData
           for p in c.points key=p.key
             tr
               for h, j in c.headers key=h
-                td text-align=(j == 0 ? "start" : "end")
-                  font-variant-numeric="tabular-nums"
-                  padding-top=4
-                  padding-bottom=4
-                  padding-left=8
-                  padding-right=8
-                  font="-exact-footnote"
+                td text-align=(j == 0 ? "start" : "end") padding-inline=8 font="-exact-footnote"
                   text match p.cells.at(j) { case some(v) => v, case none => "" }
 
 component ChartBody
@@ -98,9 +89,6 @@ component ChartBody
           font="-exact-footnote"
           color="-exact-secondary-label"
           font-variant-numeric="tabular-nums"
-          white-space="nowrap"
-          overflow="hidden"
-          text-overflow="ellipsis"
         button press=step(1)
           aria-label="Next point"
           testId=`${n.testId}/next`

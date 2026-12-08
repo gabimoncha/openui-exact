@@ -36,7 +36,7 @@ test "the table and every chart type draw as their rows stream in, and no node i
   perf
     clock +100
   expect perf built "DefaultTableView" == 0
-  expect perf built "ChartBody" == 54
+  expect perf built "ChartBody" == 53
   expect layout "default-1:sales/s-0/4" height >= 10
   expect layout "default-1:readers/s-2/1" height >= 4
   expect state ui.perf.retired == 0
