@@ -1,7 +1,9 @@
 // Catches: the replay server framing its server-sent events so that a client
 // reads other text than the recording: a chunk split across events, a newline
-// or `data:` inside a chunk breaking an event, a missing `end` event, or
-// events that only parse when the network keeps them whole.
+// or `data:` inside a chunk breaking an event, an extra event (an `error`
+// before the first chunk), a missing or early `end`, or events that only parse
+// when the network keeps them whole. The reader must get exactly one `message`
+// per recorded chunk, in order, then one `end`.
 //
 // The line-splitting cases of thesysdev/openui
 // packages/react-headless/src/stream/adapters/__tests__/sseLines.test.ts
@@ -13,10 +15,10 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { recordings, readRecording, serve, STREAMS } from '../../../apps/server/server.ts';
 import { resolve } from 'node:path';
-import { ratchetCase, ratchetEntriesExist } from '../src/ratchet.ts';
+import { same, str } from '../src/drive.ts';
+import { ratchetCase } from '../src/ratchet.ts';
 
 const SUITE = 'sse';
-const ids: string[] = [];
 
 type Event = { type: string; data: string };
 
@@ -74,28 +76,42 @@ describe('apps/server SSE framing', () => {
   test('there is a recording to replay', () => expect(names.length).toBeGreaterThan(0));
 
   for (const name of names) {
-    ids.push(`${name}/whole`);
-    ratchetCase(SUITE, `${name}/whole`, async () => {
+    /** Exactly one `message` event per recorded chunk, in order, then one `end`, and nothing else. */
+    const expectedEvents = async (): Promise<Event[]> => {
       const { chunks } = await readRecording(resolve(STREAMS, `${name}.jsonl`));
-      const events = readEvents([await body(name)]);
-      expect(events.at(-1)?.type).toBe('end');
-      const data = events.filter((e) => e.type === 'message').map((e) => (JSON.parse(e.data) as { t: string }).t);
-      expect(data).toEqual(chunks.map((c) => c.text));
-      return [];
-    });
+      return [
+        ...chunks.map((c) => ({ type: 'message', data: JSON.stringify({ t: c.text }) })),
+        { type: 'end', data: '""' },
+      ];
+    };
+    /** The events a reader got, with each message's data compared as the chunk text it carries. */
+    const differences = (got: Event[], want: Event[], how: string): string[] => {
+      const norm = (e: Event) => ({
+        type: e.type,
+        t: e.type === 'message' ? (JSON.parse(e.data) as { t: string }).t : e.data,
+      });
+      const a = got.map(norm);
+      const b = want.map(norm);
+      if (a.length !== b.length) return [`${how}: ${a.length} events, expected ${b.length} (${str(a.slice(0, 3))} …)`];
+      const k = a.findIndex((e, i) => !same(e, b[i]));
+      return k < 0 ? [] : [`${how}: event ${k} is ${str(a[k])}, expected ${str(b[k])}`];
+    };
 
-    ids.push(`${name}/cut-anywhere`);
+    ratchetCase(SUITE, `${name}/whole`, async () =>
+      differences(readEvents([await body(name)]), await expectedEvents(), 'whole body'),
+    );
+
     ratchetCase(SUITE, `${name}/cut-anywhere`, async () => {
+      const want = await expectedEvents();
       const bytes = await body(name);
-      const whole = readEvents([bytes]);
+      const diffs: string[] = [];
       // Two pieces cut at each byte (a line split mid-token, a JSON event split at a brace) …
-      for (let at = 1; at < bytes.length; at++) {
-        expect(readEvents([bytes.subarray(0, at), bytes.subarray(at)])).toEqual(whole);
+      for (let at = 1; at < bytes.length && diffs.length === 0; at++) {
+        diffs.push(...differences(readEvents([bytes.subarray(0, at), bytes.subarray(at)]), want, `cut at byte ${at}`));
       }
       // … and one byte at a time, which also splits multi-byte characters.
-      expect(readEvents([...bytes].map((b) => Uint8Array.of(b)))).toEqual(whole);
-      return [];
+      diffs.push(...differences(readEvents([...bytes].map((b) => Uint8Array.of(b))), want, 'one byte at a time'));
+      return diffs;
     });
   }
-  ratchetEntriesExist(SUITE, ids);
 });

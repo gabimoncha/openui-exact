@@ -1,6 +1,6 @@
 {
   "source": "wenod/openui-lang tests/hostile.rs",
-  "note": "Hostile programs at the 256 KB cap (cap = 262144 bytes), as generators. Each must finish within budgetMs without a throw or a stack overflow. wenodCodes is what wenod reports (its own codes); a port only has to report some error for them. a_marker_cut_after_a_wide_character is in packages/conformance/test/message.test.ts.",
+  "note": "Hostile programs at the 256 KB cap (cap = 262144 bytes), as generators. Each must finish within budgetMs without a throw or a stack overflow. wenodCodes is the guard wenod reports (too-deep for nesting, too-large for size); a port must report the same code, not just any error. a_marker_cut_after_a_wide_character is in packages/conformance/test/message.test.ts.",
   "cap": 262144,
   "budgetMs": 5000,
   "cases": [

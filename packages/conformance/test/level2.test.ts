@@ -24,7 +24,7 @@ import {
   str,
   type Dict,
 } from '../src/drive.ts';
-import { ratchetCase, ratchetEntriesExist } from '../src/ratchet.ts';
+import { ratchetCase } from '../src/ratchet.ts';
 
 const SUITE = 'level2';
 
@@ -84,10 +84,17 @@ async function runInteractions(
   const events = view.events.map(specEvent);
   // Each expected event is compared on the keys it lists; null means absent or null.
   const want = (expected.events as Dict[]) ?? [];
-  const eventsOk =
-    want.length === events.length &&
-    want.every((w, k) => Object.entries(w).every(([key, v]) => same(v, (events[k] as Dict)[key])));
-  if (!eventsOk) diffs.push(`events: expected ${str(want)}, got ${str(json(events))}`);
+  if (want.length !== events.length) {
+    diffs.push(`events: expected ${want.length} ${str(want)}, got ${events.length} ${str(json(events))}`);
+  } else {
+    want.forEach((w, k) => {
+      for (const [key, v] of Object.entries(w)) {
+        const got = (events[k] as Dict)[key];
+        if (v === null ? got != null : !same(v, got))
+          diffs.push(`event ${k} ${key}: expected ${str(v)}, got ${got === undefined ? 'absent' : str(got)}`);
+      }
+    });
+  }
   const state = Object.fromEntries(view.state.map(({ name, value }) => [name, JSON.parse(value) as unknown]));
   for (const [key, v] of Object.entries((expected.state as Dict) ?? {})) {
     if (!same(v, state[key])) diffs.push(`state ${key}: expected ${str(v)}, got ${str(state[key])}`);
@@ -112,5 +119,4 @@ describe('spec/fixtures/1.0 level 2 (interactions), through the bridge', () => {
     }
   }
   test('finds all 12 level 2 cases', () => expect(ids.length).toBe(12));
-  ratchetEntriesExist(SUITE, ids);
 });

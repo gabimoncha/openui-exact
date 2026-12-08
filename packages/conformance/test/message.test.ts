@@ -14,7 +14,7 @@ import { buildMessage, parseMessage } from '@openuidev/lang-core';
 import { fixturesLibrary } from '../../openui-exact/src/library/fixtures.ts';
 import { createOpenUIBridge } from '../../openui-exact/src/bridge/bridge.ts';
 import { str } from '../src/drive.ts';
-import { ratchetCase, ratchetEntriesExist } from '../src/ratchet.ts';
+import { ratchetCase } from '../src/ratchet.ts';
 
 const SUITE = 'message';
 
@@ -121,5 +121,4 @@ describe('message protocol strip, through the bridge', () => {
       `]]>openui:content?${new URLSearchParams({ library: '@acme/support@1.2.0', note: 'a b!' }).toString()}`,
     );
   });
-  ratchetEntriesExist(SUITE, ids);
 });

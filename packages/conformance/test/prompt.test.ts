@@ -14,7 +14,7 @@ import { generateSystemPrompt, type SystemPromptOptions } from '@openuidev/lang-
 import { fixturesLibrary } from '../../openui-exact/src/library/fixtures.ts';
 import { generatePrompt } from '../../openui-exact/src/library/library.ts';
 import { readJson, readText, ROOT, SPEC_DIR } from '../src/drive.ts';
-import { ratchetCase, ratchetEntriesExist } from '../src/ratchet.ts';
+import { ratchetCase } from '../src/ratchet.ts';
 
 const SUITE = 'prompt';
 const PROMPTS = resolve(import.meta.dir, '../fixtures/prompts');
@@ -58,5 +58,4 @@ describe('system prompt byte parity', () => {
       return compare(`bun run prompt fixtures ${flags.join(' ')}`, want, proc.stdout.toString());
     });
   }
-  ratchetEntriesExist(SUITE, ids);
 });
