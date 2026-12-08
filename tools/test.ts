@@ -4,9 +4,13 @@
 //
 //   bun run test            web
 //   bun run test -- macos   macOS
+//   bun run test -- ios     the iOS simulator
+//   bun run test -- android the device ANDROID_SERIAL names, or the one attached
 //
 // Exact's test run builds (Rust tools on a cold checkout, an app for a native
-// host), so it runs under the heavy lock from start to end. On the web, a
+// host), so it runs under the heavy lock from start to end. `test android`
+// drives an installed APK and builds none, so this script builds and installs
+// it first. On the web, a
 // missing test browser is provisioned first through Exact's own setup, which
 // downloads Playwright's Chromium unless CHROME names one.
 import { resolve } from 'node:path';
@@ -15,8 +19,8 @@ import { runHeld } from './heavy-lock.ts';
 import { ensureExact, reinstallExact } from './pin-exact.ts';
 
 const host = process.argv[2] ?? 'web';
-if (!['web', 'macos', 'ios'].includes(host)) {
-  console.error('usage: bun tools/test.ts [web|macos|ios]');
+if (!['web', 'macos', 'ios', 'android'].includes(host)) {
+  console.error('usage: bun tools/test.ts [web|macos|ios|android]');
   process.exit(2);
 }
 
@@ -52,9 +56,13 @@ if (host === 'web') {
 const files = ['app.test.contract', ...new Bun.Glob('tests/*.test.contract').scanSync({ cwd: DEMO })].sort((a, b) =>
   a === 'app.test.contract' ? -1 : b === 'app.test.contract' ? 1 : a.localeCompare(b),
 );
-const code = await runHeld(
-  `exact test ${host}`,
-  [process.execPath, resolve(DEMO, 'exact.mjs'), 'test', host, ...files],
-  { cwd: DEMO, env },
-);
+const demo = resolve(DEMO, 'exact.mjs');
+if (host === 'android') {
+  const built = await runHeld('exact android (build and install the APK)', [process.execPath, demo, 'android'], {
+    cwd: DEMO,
+    env,
+  });
+  if (built !== 0) process.exit(built);
+}
+const code = await runHeld(`exact test ${host}`, [process.execPath, demo, 'test', host, ...files], { cwd: DEMO, env });
 process.exit(code);

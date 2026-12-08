@@ -26,6 +26,10 @@ run = "bun tools/setup.ts macos"
 description = "Ready the iOS simulator host on top of the web setup"
 run = "bun tools/setup.ts ios"
 
+[tasks."setup:android"]
+description = "Ready the Android host on top of the web setup"
+run = "bun tools/setup.ts android"
+
 [tasks.hooks]
 description = "Install the git hooks of poly.toml (setup runs it too)"
 run = "poly hooks install"

@@ -4,6 +4,8 @@
 //   bun run setup:web [--browser]   the web demo; --browser also readies tests
 //   bun run setup:macos             adds the macOS host
 //   bun run setup:ios               adds the iOS simulator host
+//   bun run setup:android           adds the Android host (Exact names the SDK
+//                                   packages it lacks; it installs none)
 //
 // 1. Install this repo's packages, poly's engine components and the git hooks
 //    of poly.toml.
@@ -29,8 +31,8 @@ const NO_BROWSER = '/nonexistent/openui-exact-no-test-browser';
 
 const platform = process.argv[2] ?? 'web';
 const browser = process.argv.includes('--browser');
-if (!['web', 'macos', 'ios'].includes(platform)) {
-  console.error('usage: bun tools/setup.ts web|macos|ios [--browser]');
+if (!['web', 'macos', 'ios', 'android'].includes(platform)) {
+  console.error('usage: bun tools/setup.ts web|macos|ios|android [--browser]');
   process.exit(2);
 }
 const started = performance.now();
@@ -101,4 +103,4 @@ const built = await runHeld(
 );
 if (built !== 0) process.exit(built);
 
-step(`done: bun run ${platform === 'web' ? 'dev' : `dev -- --${platform === 'macos' ? 'mac' : 'ios'}`}`);
+step(`done: bun run ${platform === 'web' ? 'dev' : `dev -- --${platform === 'macos' ? 'mac' : platform}`}`);

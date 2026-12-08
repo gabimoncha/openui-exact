@@ -1,7 +1,7 @@
 // Starts the replay server and the demo's dev loop, and stops both on Ctrl-C.
 // The demo's Stream button plays fixtures/streams/order.jsonl.
 //
-//   bun run dev [-- --mac|--ios]   web by default; a native flag runs Exact's `dev --mac`/`--ios`
+//   bun run dev [-- --mac|--ios|--android]   web by default; a native flag runs Exact's `dev --<flag>`
 //
 // It prints `openui-exact dev ready: <url>` once the page is served.
 //
@@ -19,7 +19,7 @@ import { DEMO, run } from './exact.ts';
 import { acquire, release, spawnGroup } from './heavy-lock.ts';
 import { ensureExact } from './pin-exact.ts';
 
-const native = process.argv.find((arg) => arg === '--mac' || arg === '--ios');
+const native = process.argv.find((arg) => arg === '--mac' || arg === '--ios' || arg === '--android');
 
 function replayServer(from: number) {
   for (let port = from; port < from + 50; port++) {
