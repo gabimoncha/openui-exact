@@ -29,6 +29,9 @@ component DefaultPopoverView
               for r, i in t.runs key=i
                 if r.kind == "heading"
                   text r.text role="heading" aria-level=4 font="-exact-headline"
+                else if r.kind == "link"
+                  link href=r.url testId=`${n.testId}/link-${i}`
+                    text r.text
                 else
                   text r.text font=(r.kind == "caption" ? "-exact-footnote" : "-exact-body") // no-tells: each choice is a text style
             else

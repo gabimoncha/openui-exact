@@ -13,7 +13,7 @@ component DefaultTextView
       case some(t)
         if t.runs.length > 0
           column testId=n.testId aria-label=n.label
-            TextRuns(runs=t.runs, size=n.size, color=ink(n.tone))
+            TextRuns(runs=t.runs, size=n.size, color=ink(n.tone), testId=n.testId)
         else
           text n.label testId=n.testId
             markup="markdown"

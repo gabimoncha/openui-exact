@@ -3,12 +3,12 @@
 // Views: components/drawing/Default<Type>.contract.
 //
 // Svg is a leaf: its adapter walks the nested G groups and the shapes inside
-// them into one flat `SvgProps.shapes` list (each group's transform and
-// opacity carried down), and DefaultSvgView draws the list inside one `svg`.
+// them into two levels of groups over one flat shape list (`drawingOf`), and
+// DefaultSvgView draws them inside one `svg`.
 // A G or a shape outside an Svg has no view of its own: the placeholder names
 // its type, as a model that leaves out the Svg would otherwise draw nothing.
 import { isElementNode, type ElementNode } from '@openuidev/lang-core';
-import type { SvgShape } from '../../schema.ts';
+import type { SvgGroup, SvgShape } from '../../schema.ts';
 import type { DefaultProps } from '../generated/default.ts';
 import { list, text } from '../props.ts';
 import type { Adapter, AdapterMap } from '../types.ts';
@@ -162,27 +162,92 @@ export function shapeOf(el: ElementNode, id: string): SvgShape | null {
   }
 }
 
+/** An Svg's shapes in two levels of native groups, as DefaultSvgView draws them. */
+export type Drawing = { layers: SvgGroup[]; groups: SvgGroup[]; shapes: SvgShape[] };
+
+const isGroup = (el: ElementNode) => el.typeName === 'G';
+const groupOf = (el: ElementNode, id: string): SvgGroup => ({
+  id,
+  transform: transformList(el.props.transform),
+  opacity: Math.min(1, size(el.props.opacity ?? 1)),
+  start: 0,
+  count: 0,
+});
+const plain = (id: string): SvgGroup => ({ id, transform: '', opacity: 1, start: 0, count: 0 });
+
+/** Appends `group` to `into`, its rows starting at `start`, and returns the copy now in the list. */
+function opened(into: SvgGroup[], group: SvgGroup, start: number): SvgGroup {
+  into.push({ ...group, start });
+  return into.at(-1)!;
+}
+
+/** The elements of a list prop with their index-path ids. */
+const elements = (value: unknown, prefix: string) =>
+  list(value).flatMap((child, i) =>
+    isElementNode(child) ? [{ el: child, id: prefix ? `${prefix}.${i}` : `${i}` }] : [],
+  );
+
 /**
- * The shapes inside `children`, groups flattened: a shape inside groups takes
- * their transforms, outermost first, and the product of their opacities.
- * Ids are index paths (`3`, `3.1`), so a shape keeps its id as later ones stream in.
+ * The shapes inside `children`. A G at the top draws as one layer and a G
+ * inside it as one group, so a group's opacity applies to its shapes together,
+ * as SVG composites a group; a run of loose shapes takes a plain layer or
+ * group. A G nested deeper passes its transform, outermost first, and its
+ * opacity on to each of its shapes. Ids are index paths (`3`, `3.1`), so a
+ * shape keeps its id as later ones stream in.
  */
-export function flattenShapes(children: unknown, prefix = '', transform = '', opacity = 1, depth = 0): SvgShape[] {
-  const out: SvgShape[] = [];
-  list(children).forEach((child, i) => {
-    if (!isElementNode(child)) return;
-    const id = prefix ? `${prefix}.${i}` : `${i}`;
-    if (child.typeName === 'G') {
-      if (depth >= MAX_GROUP_DEPTH) return;
-      const own = transformList(child.props.transform);
-      const alpha = Math.min(1, size(child.props.opacity ?? 1));
-      const joined = [transform, own].filter(Boolean).join(' ');
-      out.push(...flattenShapes(child.props.children, id, joined, opacity * alpha, depth + 1));
-      return;
+export function drawingOf(children: unknown): Drawing {
+  const out: Drawing = { layers: [], groups: [], shapes: [] };
+  const add = (group: SvgGroup, el: ElementNode, id: string, transform = '', opacity = 1) => {
+    const shape = shapeOf(el, id);
+    if (!shape) return;
+    out.shapes.push({ ...shape, transform, opacity: shape.opacity * opacity });
+    group.count += 1;
+  };
+  /** Adds the shapes under a group, at depth 3 and below, to `group`. */
+  const deep = (group: SvgGroup, value: unknown, prefix: string, transform: string, opacity: number, depth: number) => {
+    for (const { el, id } of elements(value, prefix)) {
+      if (!isGroup(el)) add(group, el, id, transform, opacity);
+      else if (depth < MAX_GROUP_DEPTH) {
+        const g = groupOf(el, id);
+        const joined = [transform, g.transform].filter(Boolean).join(' ');
+        deep(group, el.props.children, id, joined, opacity * g.opacity, depth + 1);
+      }
     }
-    const shape = shapeOf(child, id);
-    if (shape) out.push({ ...shape, transform, opacity: shape.opacity * opacity });
-  });
+  };
+  /** Adds a loose shape to the open run group of `layer`, opening one if the last child was a G. */
+  const loose = (layer: SvgGroup, run: SvgGroup | null, el: ElementNode, id: string): SvgGroup | null => {
+    if (!shapeOf(el, id)) return run;
+    if (!run) {
+      layer.count += 1;
+      run = opened(out.groups, plain(`r${id}`), out.shapes.length);
+    }
+    add(run, el, id);
+    return run;
+  };
+  // Loose shapes at the top share one plain layer and group until a G comes.
+  let runLayer: SvgGroup | null = null;
+  let runGroup: SvgGroup | null = null;
+  for (const { el, id } of elements(children, '')) {
+    if (!isGroup(el)) {
+      if (!shapeOf(el, id)) continue;
+      runLayer ??= opened(out.layers, plain(`r${id}`), out.groups.length);
+      runGroup = loose(runLayer, runGroup, el, id);
+      continue;
+    }
+    runLayer = runGroup = null;
+    const layer = opened(out.layers, groupOf(el, `g${id}`), out.groups.length);
+    let run: SvgGroup | null = null;
+    for (const child of elements(el.props.children, id)) {
+      if (!isGroup(child.el)) {
+        run = loose(layer, run, child.el, child.id);
+        continue;
+      }
+      run = null;
+      layer.count += 1;
+      const group = opened(out.groups, groupOf(child.el, `g${child.id}`), out.shapes.length);
+      deep(group, child.el.props.children, child.id, '', 1, 2);
+    }
+  }
   return out;
 }
 
@@ -239,8 +304,11 @@ function bounds(shapes: SvgShape[]): [number, number, number, number] {
 }
 
 const svg: Adapter<DefaultProps['Svg']> = {
+  // The viewBox comes after every shape: the shapes draw as they stream, boxed by their own bounds.
+  streaming: { viewBox: '' },
   adapt: ({ props }) => {
-    const shapes = flattenShapes(props.children);
+    const { layers, groups, shapes } = drawingOf(props.children);
+    // While the viewBox streams in, the shapes so far set the box.
     const box = viewBoxOf(props.viewBox) ?? bounds(shapes);
     return {
       node: { label: text(props.label) },
@@ -252,6 +320,9 @@ const svg: Adapter<DefaultProps['Svg']> = {
           height: box[3],
           shapes,
           cssWidth: cssLength(props.width, '100%'),
+          layers,
+          groups,
+          cssHeight: cssLength(props.height, ''),
         },
       },
     };

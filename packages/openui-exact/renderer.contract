@@ -47,6 +47,29 @@ component OpenUIReply
     ui: OpenUIView
     press: action
     edit: action
+  // The tab each Tabs shows ("<reply>|<id>=<tab id>"), and the accordion items
+  // whose open state a person flipped ("<reply>|<id>"). Both outlive the
+  // stream's chunks, and neither carries over to another reply. One copy here
+  // rather than one per level keeps the levels small.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, tab: string)
+    let key = `${ui.message}|${id}=`
+    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
+  action toggle(id: string)
+    let key = `${ui.message}|${id}`
+    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
   view
     column testId=`${ui.message}:renderer` display="flex" flex-direction="column" gap=8
-      Level0(ui=ui, start=0, count=min(1, ui.nodes.length), press=press, edit=edit)
+      Level0(
+        ui=ui,
+        start=0,
+        count=min(1, ui.nodes.length),
+        parent=-1,
+        press=press,
+        edit=edit,
+        picked=picked,
+        flipped=flipped,
+        pick=pick,
+        toggle=toggle
+      )

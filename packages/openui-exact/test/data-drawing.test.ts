@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { chartProps, niceTicks } from '../src/library/adapters/data.ts';
+import { chartProps, formatValue, niceTicks } from '../src/library/adapters/data.ts';
 import { transformList } from '../src/library/adapters/drawing.ts';
 import {
   createOpenUIBridge,
@@ -133,6 +133,131 @@ describe('Chart', () => {
   });
 });
 
+describe('Chart while it streams', () => {
+  const ROWS = [
+    { month: 'Jan', sales: 30, cost: 22 },
+    { month: 'Feb', sales: 45, cost: 30 },
+  ];
+
+  // Bug: a row cut before its last value drew that value as 0.
+  test('a row still missing a value draws no mark for it', () => {
+    const chart = chartProps({ type: 'bar', data: [ROWS[0], { month: 'Feb', sales: 45 }], x: 'month' });
+    const cost = chart.series.find((s) => s.name === 'cost')!;
+    expect(cost.bars.map((b) => b.key)).toEqual(['0']);
+    expect(chart.points[1]!.label).toBe('Feb: sales 45');
+    const line = chartProps({ type: 'line', data: [ROWS[0], { month: 'Feb', sales: 45 }, ROWS[1]], x: 'month' });
+    // The cost line breaks at Feb: two runs of one point, no segment through a false 0.
+    expect(line.series.find((s) => s.name === 'cost')!.d).toBe('');
+  });
+
+  // Bug: `series: ["co"` while the name streamed plotted an all-zero series.
+  test('a series name still streaming in plots nothing false', () => {
+    const partial = chartProps({ type: 'bar', data: ROWS, x: 'month', series: ['sales', 'co'] });
+    expect(partial.series.map((s) => s.name)).toEqual(['sales']);
+    const none = chartProps({ type: 'bar', data: ROWS, x: 'month', series: ['co'] });
+    expect(none.series.map((s) => s.name)).toEqual(['sales', 'cost']);
+    expect(none.yTicks.at(-1)!.label).not.toBe('1');
+  });
+
+  // Bug: a final `series: ["cost", "sales"]` swapped the keys and colours drawn so far.
+  test('a series keeps its key and colour when the series list reorders it', () => {
+    const before = chartProps({ type: 'bar', data: ROWS, x: 'month' });
+    const after = chartProps({ type: 'bar', data: ROWS, x: 'month', series: ['cost', 'sales'] });
+    const of = (c: typeof before, name: string) => c.series.find((s) => s.name === name)!;
+    for (const name of ['sales', 'cost'])
+      expect([of(after, name).key, of(after, name).color]).toEqual([of(before, name).key, of(before, name).color]);
+  });
+
+  // Bug: a scatter row missing x or y drew at 0 on that axis.
+  test('a scatter row missing a number draws no point', () => {
+    const chart = chartProps({ type: 'scatter', data: [{ x: 1, y: 7 }, { x: 2 }, { y: 8 }], x: 'x' });
+    expect(chart.series.flatMap((s) => s.dots.map((d) => d.key))).toEqual(['0']);
+    expect(chart.points.map((p) => p.label)).toEqual(['y: x 1, 7']);
+  });
+
+  // An inline program that names its series after its rows: every prefix keeps
+  // each series' key and colour, and no bar stands for a value its row lacks.
+  test('every prefix of a program declaring series after rows draws only real values', () => {
+    const program = [
+      'root = Col([c])',
+      'c = Chart("bar", [{month: "Jan", sales: 30, cost: 22}, {month: "Feb", sales: 45, cost: 30}, {month: "Mar", sales: 38, cost: 28}], "month", ["cost", "sales"])',
+    ].join('\n');
+    const real: Record<string, number[]> = { sales: [30, 45, 38], cost: [22, 30, 28] };
+    const seen = new Map<string, string>();
+    for (const view of stream(program, defaultLibrary, 1)) {
+      const chart = view.chart[0];
+      if (!chart || chart.empty) continue;
+      for (const s of chart.series) {
+        const id = `${s.key} ${s.color}`;
+        expect(seen.get(s.name) ?? id).toBe(id);
+        seen.set(s.name, id);
+        expect(Object.keys(real)).toContain(s.name);
+        // Each bar's row holds this series' value: its readout names it.
+        for (const b of s.bars) expect(chart.points[Number(b.key)]!.label).toContain(`${s.name} `);
+      }
+    }
+    expect([...seen.keys()].sort()).toEqual(['cost', 'sales']);
+  });
+});
+
+describe('Chart points and density', () => {
+  // Bug: past 24 rows a line chart dropped every dot and with them every way to read a value.
+  test('a line of any length keeps one inspectable point per row', () => {
+    const data = Array.from({ length: 30 }, (_, i) => ({ day: `d${i}`, visits: i % 7 }));
+    const chart = chartProps({ type: 'line', data, x: 'day' });
+    expect(chart.points.length).toBe(30);
+    expect(chart.points[25]!.label).toBe('d25: visits 4');
+    expect(chart.points[25]!.cells).toEqual(['d25', '4']);
+    expect(chart.headers).toEqual(['day', 'visits']);
+  });
+
+  // Bug: bar widths floored at 0.2% overlapped their neighbours past ~100 categories.
+  test('dense grouped bars stay inside their columns, and the plot widens to keep them visible', () => {
+    const data = Array.from({ length: 300 }, (_, i) => ({ k: `${i}`, a: 1, b: 2, c: 3 }));
+    const chart = chartProps({ type: 'bar', data, x: 'k' });
+    const band = 100 / 300;
+    for (const s of chart.series)
+      for (const b of s.bars) {
+        const i = Number(b.key);
+        expect(b.x).toBeGreaterThanOrEqual(i * band - 0.01);
+        expect(b.x + b.width).toBeLessThanOrEqual((i + 1) * band + 0.01);
+      }
+    expect(chart.minWidth).toBeGreaterThanOrEqual(300 * 3 * 2);
+  });
+
+  // Bug: 0.001 and 0.003 both read "0", on the ticks and in the readout.
+  test('small values keep their digits', () => {
+    const chart = chartProps({
+      type: 'bar',
+      data: [
+        { k: 'a', v: 0.001 },
+        { k: 'b', v: 0.003 },
+      ],
+      x: 'k',
+    });
+    expect(chart.points.map((p) => p.label)).toEqual(['a: v 0.001', 'b: v 0.003']);
+    const ticks = chart.yTicks.map((t) => t.label);
+    expect(new Set(ticks).size).toBe(ticks.length);
+    expect(formatValue(1234.5678)).toBe('1234.57');
+  });
+
+  // Bug: rows with no text key fell back to the number key as x and showed "No data yet".
+  test('rows with only numbers plot by row number', () => {
+    const chart = chartProps({ type: 'line', data: [{ sales: 30 }, { sales: 45 }] });
+    expect(chart.empty).toBe(false);
+    expect(chart.labels).toEqual(['1', '2']);
+    expect(chart.series.map((s) => s.name)).toEqual(['sales']);
+  });
+
+  // Bug: the slices past the fifth folded into Other by position, hiding the largest.
+  test('a pie folds its smallest slices into Other', () => {
+    const data = [1, 2, 3, 4, 5, 500, 200].map((v, i) => ({ k: `s${i}`, v }));
+    const pie = chartProps({ type: 'pie', data, x: 'k' });
+    expect(pie.series.map((s) => s.name)).toEqual(['s2', 's3', 's4', 's5', 's6', 'Other']);
+    expect(pie.series.at(-1)!.values).toEqual([3]);
+  });
+});
+
 const cells = (view: OpenUIView) => view.table[0]!.columns.map((c) => c.cells);
 
 /** Presses the node labelled `label`, then reads the page again. */
@@ -238,8 +363,18 @@ describe('Svg', () => {
     expect([rect!.fill, rect!.stroke, rect!.rx]).toEqual(['none', '-exact-label', 2]);
     expect([line!.stroke, line!.strokeWidth, path!.fill]).toEqual(['-exact-label', 2, 'none']);
     expect([label!.anchor, label!.weight, label!.size]).toEqual(['middle', 'semibold', 11]);
-    expect([inner!.id, inner!.transform, inner!.opacity]).toEqual(['8.0.0', 'translate(10 0) rotate(30 5 5)', 0.4]);
-    expect([grouped!.id, grouped!.transform]).toEqual(['8.1', 'translate(10 0)']);
+    // The outer G is a layer and the G inside it a group, each with its own transform and opacity.
+    expect(svg.layers.map((l) => [l.id, l.transform, l.opacity, l.count])).toEqual([
+      ['r0', '', 1, 1],
+      ['g8', 'translate(10 0)', 0.8, 2],
+    ]);
+    expect(svg.groups.map((g) => [g.id, g.transform, g.opacity, g.start, g.count])).toEqual([
+      ['r0', '', 1, 0, 8],
+      ['g8.0', 'rotate(30 5 5)', 0.5, 8, 1],
+      ['r8.1', '', 1, 9, 1],
+    ]);
+    expect([inner!.id, inner!.transform, inner!.opacity]).toEqual(['8.0.0', '', 1]);
+    expect([grouped!.id, grouped!.transform, grouped!.opacity]).toEqual(['8.1', '', 1]);
     // The Svg is one node: its shapes are rows of its table, not nodes.
     expect(view.nodes.length).toBe(1);
   });
@@ -262,6 +397,33 @@ describe('Svg', () => {
     }
   });
 
+  // Bug: lang-core dropped the Svg, and every shape, until its viewBox (after the shapes) arrived.
+  test('shapes draw while the viewBox has not arrived, and a finished Svg still needs one', () => {
+    const program = 'root = Svg([Circle(10, 10, 5), Rect(0, 20, 10, 8), Line(0, 0, 40, 40)], "0 0 40 40", "Shapes")';
+    const bridge = createOpenUIBridge({ library: defaultLibrary });
+    const cut = program.indexOf('Line(');
+    const early = bridge.view('v', program.slice(0, cut), false);
+    expect(early.svg[0]!.shapes.map((s) => s.kind)).toEqual(['circle', 'rect']);
+    // Boxed by the shapes so far: the circle spans 5–15, the rect 0–10 by 20–28.
+    expect(early.svg[0]!.viewBox).toBe('0 5 15 23');
+    const done = bridge.view('v', program, true);
+    expect([done.svg[0]!.viewBox, done.svg[0]!.shapes.length, done.errors]).toEqual(['0 0 40 40', 3, []]);
+    const missing = createOpenUIBridge({ library: defaultLibrary }).view('w', 'root = Svg([Circle(10, 10, 5)])', true);
+    expect(missing.svg).toEqual([]);
+    expect(missing.errors.map((e) => e.code)).toContain('missing-required');
+  });
+
+  // Bug: a G's opacity went onto each shape, so two overlapping shapes in G(…, 0.5) showed 0.75 where they overlap.
+  test("a group's opacity belongs to its layer, not to each shape, and an Svg forwards its height", () => {
+    const view = stream(
+      'root = Svg([G([Rect(0, 0, 10, 10), Rect(5, 5, 10, 10)], null, 0.5)], "0 0 20 20", "Squares", null, 120)',
+    ).at(-1)!;
+    const svg = view.svg[0]!;
+    expect(svg.layers.map((l) => l.opacity)).toEqual([0.5]);
+    expect(svg.shapes.map((s) => s.opacity)).toEqual([1, 1]);
+    expect(svg.cssHeight).toBe('120px');
+  });
+
   test('a state change moves a grouped shape through its transform', async () => {
     // Svg-2's dial, turned by a Button (the Input's binding is the forms adapters' job).
     const program = [
@@ -270,7 +432,7 @@ describe('Svg', () => {
     ].join('\n');
     const bridge = createOpenUIBridge({ library: defaultLibrary });
     const view = bridge.view('s', program, true);
-    const needle = () => bridge.view('s', program, true).svg[0]!.shapes.find((s) => s.id === '1.0')!;
+    const needle = () => bridge.view('s', program, true).svg[0]!.layers.find((l) => l.id === 'g1')!;
     expect(needle().transform).toBe('rotate(45 100 100)');
     const button = view.nodes.find((n) => n.label === 'Turn')!;
     expect((await bridge.act('s', button.id, 'press', '')).ok).toBe(true);

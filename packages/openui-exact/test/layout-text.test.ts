@@ -1,0 +1,128 @@
+// The layout and text adapters through the bridge, as the Contract views read
+// them. Each test names the bug it catches.
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createOpenUIBridge, defaultLibrary, type OpenUIView, type UINode } from '../src/index.ts';
+
+const EXAMPLES = resolve(import.meta.dir, '../../../fixtures/upstream/openui/intelligent-ui/Examples');
+const example = (name: string) =>
+  readFileSync(resolve(EXAMPLES, `${name}.oui`), 'utf8')
+    .split('\n')
+    .filter((line) => !line.startsWith('//'))
+    .join('\n');
+
+/** The finished page, streamed in `step`-character chunks (0: in one piece). */
+function page(text: string, step = 0): OpenUIView {
+  const bridge = createOpenUIBridge({ library: defaultLibrary });
+  if (step) for (let i = step; i < text.length; i += step) bridge.view('m', text.slice(0, i), false);
+  return bridge.view('m', text, true);
+}
+
+const childrenOf = (ui: OpenUIView, n: UINode) => ui.nodes.slice(n.childStart, n.childStart + n.childCount);
+const byType = (ui: OpenUIView, type: string) => ui.nodes.filter((n) => n.type === type);
+/** Every label under `n`, depth first. */
+const labels = (ui: OpenUIView, n: UINode): string[] =>
+  childrenOf(ui, n).flatMap((c) => [c.label, ...labels(ui, c)].filter(Boolean));
+const textRow = (ui: OpenUIView, n: UINode) => (n.family === 'text' ? ui.text[n.props] : undefined);
+const layoutRow = (ui: OpenUIView, n: UINode) => (n.family === 'layout' ? ui.layout[n.props] : undefined);
+
+describe('@Each cards', () => {
+  // Catches: cards made by @Each that show the first card's data, or none,
+  // after a reused container keeps an earlier tree's children.
+  for (const step of [0, 1, 7]) {
+    test(`Grid-1 draws each desk on its own card (${step ? `streamed by ${step}` : 'batch'})`, () => {
+      const ui = page(example('Grid-1'), step);
+      const grid = byType(ui, 'Grid')[0]!;
+      expect(childrenOf(ui, grid).map((card) => labels(ui, card))).toEqual([
+        ['World', '42 published'],
+        ['Tech', '31 published'],
+        ['Sport', '27 published'],
+        ['Culture', '19 published'],
+        ['Business', '24 published'],
+        ['Science', '12 published'],
+      ]);
+    });
+
+    test(`Carousel-1 draws each day on its own card (${step ? `streamed by ${step}` : 'batch'})`, () => {
+      const ui = page(example('Carousel-1'), step);
+      const carousel = byType(ui, 'Carousel')[0]!;
+      const cards = childrenOf(ui, carousel).map((card) => labels(ui, card));
+      expect(cards.map((card) => card.slice(0, 3))).toEqual([
+        ['Day 1', 'Alfama', ' São Jorge Castle'],
+        ['Day 2', 'Belém', ' Jerónimos Monastery'],
+        ['Day 3', 'Sintra', ' Pena Palace'],
+        ['Day 4', 'Cascais', ' Boca do Inferno'],
+        ['Day 5', 'Baixa', ' Praça do Comércio'],
+      ]);
+    });
+  }
+});
+
+describe('List', () => {
+  // Catches: a list that draws its plain strings before its ListItems.
+  test('mixed string and ListItem items keep their order', () => {
+    const ui = page('root = Col([l])\nl = List([ListItem("First"), "Second", ListItem("Third")], "number")\n');
+    const list = byType(ui, 'List')[0]!;
+    expect(childrenOf(ui, list).map((c) => [c.type, c.label])).toEqual([
+      ['ListItem', 'First'],
+      ['ListItem', 'Second'],
+      ['ListItem', 'Third'],
+    ]);
+    expect(layoutRow(ui, list)?.marker).toBe('number');
+  });
+});
+
+describe('inline links', () => {
+  // Catches: a Link inside a Text or a Popover panel drawn as plain words.
+  test('a Link in a mixed Text keeps its address', () => {
+    const ui = page('root = Col([t])\nt = Text(["See ", Link("the guide", "https://example.com/guide")])\n');
+    expect(textRow(ui, byType(ui, 'Text')[0]!)?.runs[1]).toEqual({
+      kind: 'link',
+      text: 'the guide',
+      icon: '',
+      tone: '',
+      url: 'https://example.com/guide',
+    });
+  });
+
+  test('a Link in a Popover panel keeps its address', () => {
+    const ui = page(
+      'root = Col([p])\np = Popover("Source", [Caption("From"), Link("the office", "https://example.com")])\n',
+    );
+    expect(textRow(ui, byType(ui, 'Popover')[0]!)?.runs.map((r) => [r.kind, r.url])).toEqual([
+      ['caption', ''],
+      ['link', 'https://example.com'],
+    ]);
+  });
+});
+
+describe('spacing and tracks', () => {
+  // Catches: gap 3 drawn as wide as gap 4 (Intelligent UI steps by 4 points).
+  test('gap 3 is 12 points and gap 4 is 16', () => {
+    const ui = page('root = Col([a, b])\na = Row([Text("x")], 3)\nb = Row([Text("y")], 4)\n');
+    expect(byType(ui, 'Row').map((r) => layoutRow(ui, r)?.space)).toEqual([12, 16]);
+  });
+
+  // Catches: a Grid with both a column count and a minimum width that ignores the count.
+  test('a Grid caps its columns at its count and drops them below its minimum width', () => {
+    const ui = page('root = Col([g])\ng = Grid([Text("a"), Text("b")], 3, 180, 3)\n');
+    expect(layoutRow(ui, byType(ui, 'Grid')[0]!)?.columns).toBe(
+      'repeat(auto-fill, minmax(max(min(100%, 11.25rem), calc((100% - 24px) / 3)), 1fr))',
+    );
+  });
+});
+
+describe('Markdown', () => {
+  // Catches: a Markdown table drawn as its pipe syntax.
+  test('a table block becomes table rows between Markdown blocks', () => {
+    const ui = page(
+      'root = Col([m])\nm = Markdown("Intro\\n\\n| Step | Time |\\n| --- | ---: |\\n| Rest | 60 min |\\n\\nAfter")\n',
+    );
+    expect(textRow(ui, byType(ui, 'Markdown')[0]!)?.runs.map((r) => [r.kind, r.text])).toEqual([
+      ['markdown', 'Intro'],
+      ['table', 'Step\tTime\nRest\t60 min'],
+      ['markdown', 'After'],
+    ]);
+  });
+});

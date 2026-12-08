@@ -28,49 +28,16 @@ fn boxJustify(j: string): string = match j {
   else => "flex-start"
 }
 
-// A Card without a layout row (the fixtures library's) keeps the card's own padding.
-fn boxPadding(ui: OpenUIView, n: UINode): number = match layoutOf(ui, n) {
-  case some(l) => l.padding,
-  case none => n.surface == "card" ? 12 : 0
-}
-
-fn boxRadius(ui: OpenUIView, n: UINode): number = match layoutOf(ui, n) {
-  case some(l) => l.radius,
-  case none => n.surface == "card" ? 12 : 0
-}
-
-fn boxBorder(ui: OpenUIView, n: UINode): number = match layoutOf(ui, n) {
-  case some(l) => l.border ? 1 : 0,
-  case none => 0
+// A container's layout row; a container without one (a fixtures Card, an
+// app's own) takes its surface's. Levels read it once per node, through a
+// one-item `for`, since a `fn` call expands at each use.
+fn boxOf(ui: OpenUIView, n: UINode): LayoutProps = match layoutOf(ui, n) {
+  case some(l) => l,
+  case none => LayoutProps(node=n.id, padding=(n.surface == "card" ? 12 : 0), radius=(n.surface == "card" ? 12 : 0), border=false, background=(n.surface == "card" ? "-exact-secondary-background" : ""), width="", height="", flex=0, columns="", marker="", timeline=false, open=false, space=-1)
 }
 
 // A Box tinted by a status colour draws that hue as its border.
 fn boxBorderColor(ui: OpenUIView, n: UINode): string = n.tone != "" ? n.tone : "-exact-separator"
-
-fn boxBackground(ui: OpenUIView, n: UINode): string = match layoutOf(ui, n) {
-  case some(l) => l.background != "" ? l.background : (n.surface == "soft" ? "-exact-secondary-background" : "transparent"),
-  case none => n.surface == "card" ? "-exact-secondary-background" : "transparent"
-}
-
-fn boxColumns(ui: OpenUIView, n: UINode): string = match layoutOf(ui, n) {
-  case some(l) => l.columns,
-  case none => ""
-}
-
-fn boxWidth(ui: OpenUIView, n: UINode): string = match layoutOf(ui, n) {
-  case some(l) => l.width != "" ? l.width : "auto",
-  case none => "auto"
-}
-
-fn boxHeight(ui: OpenUIView, n: UINode): string = match layoutOf(ui, n) {
-  case some(l) => l.height != "" ? l.height : "auto",
-  case none => "auto"
-}
-
-fn boxFlex(ui: OpenUIView, n: UINode): number = match layoutOf(ui, n) {
-  case some(l) => l.flex,
-  case none => 0
-}
 
 fn boxRole(n: UINode): string = match n.surface {
   case "list" => "list",
@@ -78,7 +45,6 @@ fn boxRole(n: UINode): string = match n.surface {
   case "tab" => "tabpanel",
   case "grid" => "group",
   case "carousel" => "group",
-  case "pressable" => n.action ? "button" : "none",
   else => "none"
 }
 
@@ -86,29 +52,32 @@ fn boxRole(n: UINode): string = match n.surface {
 fn isPressable(n: UINode): bool = n.surface == "pressable" and n.action and not n.disabled
 
 // Whether a surface draws chrome above its children.
-fn hasChrome(n: UINode): bool = (n.surface == "card" and n.label != "") or n.surface == "tabs" or n.surface == "accordionItem" or n.surface == "listItem" or n.surface == "list"
+fn hasChrome(n: UINode): bool = (n.surface == "card" and n.label != "") or n.surface == "tabs" or n.surface == "accordionItem" or n.surface == "listItem"
 
-// The tab of Tabs node `id` that `picked` ("<id>=<index>" entries) names, within its tab count.
-fn tabOf(picked: string[], n: UINode): number = match first(picked.filter(p => p.startsWith(`${n.id}=`))) {
-  case some(p) => min(match parseNumber(p.slice(n.id.length + 1)) { case some(i) => i, case none => 0 }, max(0, n.childCount - 1)),
+// Level state is keyed by the reply and the node, so a reply that reuses a
+// node id (the next run of the same program) starts afresh.
+fn stateKey(ui: OpenUIView, n: UINode): string = `${ui.message}|${n.id}`
+
+// The tab of Tabs node `n` that `picked` ("<key>=<tab id>" entries) names, by its
+// id, so a tab that arrives before it later leaves the pick on the same tab.
+fn tabOf(ui: OpenUIView, picked: string[], n: UINode): number = match first(picked.filter(p => p.startsWith(`${stateKey(ui, n)}=`))) {
+  case some(p) => max(0, ui.nodes.slice(n.childStart, n.childStart + n.childCount).map(c => c.id).indexOf(p.slice(stateKey(ui, n).length + 1))),
   case none => 0
 }
 
 // An accordion item is open by default as its `open` prop says; each toggle flips it.
 fn isOpen(ui: OpenUIView, flipped: string[], n: UINode): bool = match layoutOf(ui, n) {
-  case some(l) => l.open != flipped.includes(n.id),
-  case none => flipped.includes(n.id)
+  case some(l) => l.open != flipped.includes(stateKey(ui, n)),
+  case none => flipped.includes(stateKey(ui, n))
 }
 
-// The range of children the next level draws: Tabs one tab, a closed accordion item none.
-fn bodyStart(picked: string[], n: UINode): number = n.surface == "tabs" ? n.childStart + tabOf(picked, n) : n.childStart
+// A node's tab and open state, read once per node by its level: Tabs draw one
+// tab, the one picked; an accordion item draws its children only while open.
+shape BoxState
+  tab: number
+  open: bool
 
-fn bodyCount(ui: OpenUIView, picked: string[], flipped: string[], n: UINode): number = n.surface == "tabs" ? min(1, n.childCount) : (n.surface == "accordionItem" and not isOpen(ui, flipped, n) ? 0 : n.childCount)
-
-fn boxItems(ui: OpenUIView, n: UINode): string[] = match layoutOf(ui, n) {
-  case some(l) => l.items,
-  case none => []
-}
+fn boxState(ui: OpenUIView, picked: string[], flipped: string[], n: UINode): BoxState = BoxState(tab=(n.surface == "tabs" ? tabOf(ui, picked, n) : 0), open=(n.surface == "accordionItem" ? isOpen(ui, flipped, n) : true))
 
 fn boxMarker(ui: OpenUIView, n: UINode): string = match layoutOf(ui, n) {
   case some(l) => l.marker,
@@ -121,12 +90,27 @@ fn listMarker(marker: string, i: number): string = match marker {
   else => "•"
 }
 
+// A list item's marker: its own, else its list's for its place (`i`) in it.
+// `parent` is the list's index in `ui.nodes`.
+fn itemMarker(ui: OpenUIView, parent: number, n: UINode, i: number): string = boxMarker(ui, n) != "" ? boxMarker(ui, n) : match ui.nodes.at(parent) {
+  case some(p) => listMarker(boxMarker(ui, p), i),
+  case none => ""
+}
+
+// Whether a list item's list joins its markers with a line.
+fn itemLine(ui: OpenUIView, parent: number): bool = match ui.nodes.at(parent) {
+  case some(p) => match layoutOf(ui, p) { case some(l) => l.timeline, case none => false },
+  case none => false
+}
+
 component ContainerChrome
   props
     n: UINode
     ui: OpenUIView
     tab: number
     open: bool
+    marker: string
+    line: bool
     pick: action
     toggle: action
   view
@@ -137,9 +121,10 @@ component ContainerChrome
         row role="tablist" gap=4 flex-wrap="wrap"
           for t, i in ui.nodes.slice(n.childStart, n.childStart + n.childCount) key=t.id
             button role="tab"
+              id=`${t.testId}/tab`
               aria-selected=(i == tab)
               aria-controls=t.testId
-              press=pick(n.id, i)
+              press=pick(n.id, t.id)
               testId=`${n.testId}/tab-${i}`
               text t.label
       if n.surface == "accordionItem"
@@ -155,17 +140,21 @@ component ContainerChrome
           text n.label flex=1 text-align="start" font="-exact-headline"
           image (open ? "symbol:minus" : "symbol:add") alt=""
       if n.surface == "listItem"
-        row gap=8 align-items="baseline" flex-wrap="wrap"
-          if boxMarker(ui, n) != ""
-            text boxMarker(ui, n) color="-exact-secondary-label" font-variant-numeric="tabular-nums"
-          column flex=1 flex-basis="10rem" min-width=0 gap=2
-            text n.label font="-exact-headline"
+        // The marker stays beside the title unless the text grows past the
+        // row's minimum, as at the largest text sizes, where it wraps above.
+        row gap=8 align-items="stretch" flex-wrap="wrap" min-width="min(100%, 10rem)"
+          if marker != "" or line
+            column align-items="center" gap=2
+              text marker color="-exact-secondary-label" font-variant-numeric="tabular-nums"
+              if line
+                view testId=`${n.testId}/line`
+                  flex=1
+                  width=1
+                  min-height=8
+                  background-color="-exact-separator"
+                  aria-hidden=true
+          column flex=1 flex-basis="8rem" min-width=0 gap=2
+            // A titled item (a description under it) is a heading; a plain one, body text.
+            text n.label font=(n.secondary != "" ? "-exact-headline" : "-exact-body") // no-tells: each choice is a text style
             if n.secondary != ""
               text n.secondary font="-exact-subheadline" color="-exact-secondary-label"
-      if n.surface == "list"
-        for s, i in boxItems(ui, n) key=i
-          row gap=8 align-items="baseline" role="listitem"
-            if listMarker(boxMarker(ui, n), i) != ""
-              text listMarker(boxMarker(ui, n), i) color="-exact-secondary-label"
-                font-variant-numeric="tabular-nums"
-            text s flex=1 min-width=0

@@ -11,19 +11,26 @@ fn corner(size: string): number = match size {
   else => match parseNumber(size) { case some(r) => r, case none => 0 }
 }
 
+// The picture's testId says whether it has loaded (`<testId>/loaded`), so a
+// test sees a broken address.
 component DefaultImageView
   props
     n: UINode
     ui: OpenUIView
+  state loaded = false
+  action onLoad
+    loaded = true
   view
     match (n.family == "text" ? ui.text.at(n.props) : none)
       case some(t)
-        image t.url alt=n.label
-          testId=n.testId
-          width="100%"
-          aspect-ratio=(t.ratio > 0 ? t.ratio : 1.5)
-          object-fit=(n.variant == "contain" ? "contain" : "cover")
-          border-radius=corner(n.size)
-          overflow="hidden"
+        column testId=n.testId
+          image t.url alt=n.label
+            testId=`${n.testId}/${loaded ? "loaded" : "loading"}`
+            load=onLoad
+            width="100%"
+            aspect-ratio=(t.ratio > 0 ? t.ratio : 1.5)
+            object-fit=(n.variant == "contain" ? "contain" : "cover")
+            border-radius=corner(n.size)
+            overflow="hidden"
       case none
         text n.label testId=n.testId color="-exact-secondary-label"
