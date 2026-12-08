@@ -131,7 +131,7 @@ component ContainerChrome
       if n.surface == "card" and n.label != ""
         text n.label role="heading" aria-level=3 font="-exact-headline"
       if n.surface == "tabs"
-        row role="tablist" gap=4 overflow-x="auto"
+        row role="tablist" gap=4 flex-wrap="wrap"
           for t, i in ui.nodes.slice(n.childStart, n.childStart + n.childCount) key=t.id
             button role="tab"
               aria-selected=(i == tab)
@@ -143,6 +143,7 @@ component ContainerChrome
         hr
         button press=toggle(n.id)
           aria-expanded=open
+          min-height=44
           testId=`${n.testId}/toggle`
           aria-label=n.label
           display="flex"
@@ -151,10 +152,10 @@ component ContainerChrome
           text n.label flex=1 text-align="start" font="-exact-headline"
           image (open ? "symbol:minus" : "symbol:add") alt=""
       if n.surface == "listItem"
-        row gap=8 align-items="baseline"
+        row gap=8 align-items="baseline" flex-wrap="wrap"
           if boxMarker(ui, n) != ""
             text boxMarker(ui, n) color="-exact-secondary-label" font-variant-numeric="tabular-nums"
-          column flex=1 min-width=0 gap=2
+          column flex=1 flex-basis="10rem" min-width=0 gap=2
             text n.label font="-exact-headline"
             if n.secondary != ""
               text n.secondary font="-exact-subheadline" color="-exact-secondary-label"

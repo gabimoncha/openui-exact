@@ -101,7 +101,7 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
       const min = typeof props.minChildWidth === 'number' && props.minChildWidth > 0 ? props.minChildWidth : 0;
       // A minimum child width drops columns on a narrow window; a column count alone keeps them.
       const tracks = min
-        ? `repeat(auto-fill, minmax(min(100%, ${min}px), 1fr))`
+        ? `repeat(auto-fill, minmax(min(100%, ${min / 16}rem), 1fr))`
         : `repeat(${columns || 2}, minmax(0, 1fr))`;
       return {
         node: { direction: 'row', gap: gapOf(props.gap), surface: 'grid' },
@@ -130,7 +130,7 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
       // One fixed-width track per item; the row scrolls sideways and snaps.
       return {
         node: { direction: 'row', gap: gapOf(props.gap), surface: 'carousel' },
-        family: layoutRow({ columns: `repeat(${Math.max(1, children.length)}, ${width}px)` }),
+        family: layoutRow({ columns: `repeat(${Math.max(1, children.length)}, ${width / 16}rem)` }),
         children,
       };
     },
