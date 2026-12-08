@@ -3,6 +3,7 @@
 use UINode, OpenUIView from "./shapes.contract"
 use UnknownNode from "./components/core/Unknown.contract"
 use DefaultButtonView from "./components/forms/DefaultButton.contract"
+use DefaultChartView from "./components/data/DefaultChart.contract"
 use DefaultCheckboxView from "./components/forms/DefaultCheckbox.contract"
 use DefaultDatePickerView from "./components/forms/DefaultDatePicker.contract"
 use DefaultIconButtonView from "./components/forms/DefaultIconButton.contract"
@@ -11,6 +12,8 @@ use DefaultRadioGroupView from "./components/forms/DefaultRadioGroup.contract"
 use DefaultSegmentedControlView from "./components/forms/DefaultSegmentedControl.contract"
 use DefaultSelectView from "./components/forms/DefaultSelect.contract"
 use DefaultSliderView from "./components/forms/DefaultSlider.contract"
+use DefaultSvgView from "./components/drawing/DefaultSvg.contract"
+use DefaultTableView from "./components/data/DefaultTable.contract"
 use DefaultTextAreaView from "./components/forms/DefaultTextArea.contract"
 use DefaultTimerView from "./components/forms/DefaultTimer.contract"
 use FixturesButtonView from "./components/forms/FixturesButton.contract"
@@ -78,7 +81,7 @@ component Level0
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -90,6 +93,8 @@ component Level0
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -129,10 +134,12 @@ component Level0
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
@@ -194,7 +201,7 @@ component Level1
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -206,6 +213,8 @@ component Level1
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -245,10 +254,12 @@ component Level1
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
@@ -310,7 +321,7 @@ component Level2
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -322,6 +333,8 @@ component Level2
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -361,10 +374,12 @@ component Level2
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
@@ -426,7 +441,7 @@ component Level3
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -438,6 +453,8 @@ component Level3
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -477,10 +494,12 @@ component Level3
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
@@ -542,7 +561,7 @@ component Level4
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -554,6 +573,8 @@ component Level4
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -593,10 +614,12 @@ component Level4
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
@@ -658,7 +681,7 @@ component Level5
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -670,6 +693,8 @@ component Level5
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -709,10 +734,12 @@ component Level5
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
@@ -774,7 +801,7 @@ component Level6
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -786,6 +813,8 @@ component Level6
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -825,10 +854,12 @@ component Level6
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
@@ -890,7 +921,7 @@ component Level7
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -902,6 +933,8 @@ component Level7
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -941,10 +974,12 @@ component Level7
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
@@ -1006,7 +1041,7 @@ component Level8
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -1018,6 +1053,8 @@ component Level8
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -1057,10 +1094,12 @@ component Level8
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
@@ -1122,7 +1161,7 @@ component Level9
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -1134,6 +1173,8 @@ component Level9
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -1173,10 +1214,12 @@ component Level9
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
@@ -1238,7 +1281,7 @@ component Level10
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -1250,6 +1293,8 @@ component Level10
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -1289,10 +1334,12 @@ component Level10
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
@@ -1354,7 +1401,7 @@ component Level11
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
-          UnknownNode(n=n)
+          DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
           DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
@@ -1366,6 +1413,8 @@ component Level11
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
+          UnknownNode(n=n)
+        case "DefaultG"
           UnknownNode(n=n)
         case "DefaultIcon"
           UnknownNode(n=n)
@@ -1405,10 +1454,12 @@ component Level11
           DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
+        case "DefaultSvg"
+          DefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           UnknownNode(n=n)
         case "DefaultTable"
-          UnknownNode(n=n)
+          DefaultTableView(n=n, ui=ui)
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"

@@ -1,0 +1,60 @@
+// The default library's data page (frames/w5-programs.ts DATA_PROGRAM: a
+// Table and Chart-1..Chart-7) streamed in seven chunks, each cut inside a
+// statement. Each step checks that what arrived draws with real geometry and
+// that no node drawn earlier was retired.
+answer stream "http://127.0.0.1:4350/stream" with 200
+  event { "t": "root = Col([fruit, sales, readers, temps, energy, sizes, sources, tickets, waiting])\nfruit = Table([\"Fruit\", \"Qty\", \"Price\", \"Status\"], [[\"Apples\", 3, 1.2, Badge(\"In stock\", \"success\")], " }
+  event { "t": "[\"Pears\", 12, 0.85, Badge(\"Low\", \"warning\")], [\"Cherries\", 140, 4.5, Badge(\"Sold out\", \"danger\")], [\"Figs\", 0, 3, Text(\"Ask at the counter\", \"sm\", \"muted\")]])\nsales = Chart(\"bar\", salesRows, \"month\", [\"sales\", \"cost\"])\nsalesRows = [{month: \"Jan\", sales: 30, cost: 22}, {month: \"Feb\", sales: 45, cost: 30}, " } after 100
+  event { "t": "{month: \"Mar\", sales: 38, cost: 28}, {month: \"Apr\", sales: 52, cost: 35}, {month: \"May\", sales: 61, cost: 40}]\nreaders = Chart(\"bar\", readerRows, \"day\", [\"web\", \"app\", \"email\"], null, true, 240)\nreaderRows = [{day: \"Mon\", web: 120, app: 80, email: 30}, {day: \"Tue\", web: 180, app: 95, email: 25}, " } after 200
+  event { "t": "{day: \"Wed\", web: 150, app: 140, email: 40}, {day: \"Thu\", web: 210, app: 160, email: 35}, {day: \"Fri\", web: 260, app: 190, email: 50}]\ntemps = Chart(\"line\", tempRows, \"day\", [\"high\", \"low\"])\ntempRows = [{day: \"Mon\", high: 21, low: 12}, {day: \"Tue\", high: 23, low: 13}, {day: \"Wed\", high: 19, low: 11}, " } after 300
+  event { "t": "{day: \"Thu\", high: 25, low: 15}, {day: \"Fri\", high: 27, low: 16}, {day: \"Sat\", high: 24, low: 14}]\nenergy = Chart(\"area\", energyRows, \"hour\", [\"solar\", \"wind\", \"gas\"], null, true)\nenergyRows = [{hour: \"06\", solar: 2, wind: 30, gas: 40}, {hour: \"09\", solar: 25, wind: 28, gas: 30}, {hour: \"12\", solar: 48, wind: 22, gas: 20}, {hour: \"15\", solar: 40, wind: 26, gas: 22}, {hour: \"18\", solar: 10, wind: 34, gas: 38}]\nsizes = Chart(\"scatter\", sizeRows, \"height\", [\"weight\"])\n" } after 400
+  event { "t": "sizeRows = [{height: 150, weight: 50}, {height: 158, weight: 56}, {height: 163, weight: 61}, {height: 170, weight: 66}, {height: 172, weight: 72}, {height: 178, weight: 75}, {height: 184, weight: 83}, {height: 190, weight: 88}]\nsources = Chart(\"pie\", [{name: \"Search\", value: 45}, {name: \"Social\", value: 30}, {name: \"Direct\", value: 25}], null, null, \"percent\")\n" } after 500
+  event { "t": "tickets = Chart(\"donut\", [{team: \"Support\", open: 42}, {team: \"Billing\", open: 18}, {team: \"Sales\", open: 11}, {team: \"Product\", open: 7}], \"team\", [\"open\"], \"number\")\nwaiting = Chart(\"line\", [], \"day\", [\"visits\"])\n" } after 600
+  event "" name "end" after 700
+
+test "the table and every chart type draw as their rows stream in, and no node is retired"
+  tap "demo-library-default"
+  clock data
+  expect text "demo-status" == "1 chunk, 2 nodes"
+  expect layout "default-1:fruit" width >= 100
+  expect tree missing "default-1:sales"
+  clock +100
+  // Grouped bars: two series, the first two months so far.
+  expect layout "default-1:sales/s-0/1" height >= 10
+  expect layout "default-1:sales/s-1/1" height >= 10
+  expect tree missing "default-1:sales/s-0/2"
+  expect state ui.perf.retired == 0
+  clock +100
+  // The rest of the months join the same bar series; stacked bars begin.
+  expect layout "default-1:sales/s-0/4" height >= 10
+  expect layout "default-1:readers/s-2/1" height >= 4
+  expect state ui.perf.retired == 0
+  clock +100
+  expect layout "default-1:temps/s-0" width >= 100
+  expect tree has "default-1:temps/s-1/2"
+  expect state ui.perf.retired == 0
+  clock +100
+  expect layout "default-1:energy/s-2" height >= 10
+  expect tree has "default-1:temps/s-1/5"
+  expect tree missing "default-1:sizes"
+  expect state ui.perf.retired == 0
+  clock +100
+  expect tree has "default-1:sizes/s-0/7"
+  expect layout "default-1:sources/s-2" width >= 20
+  expect state ui.perf.retired == 0
+  clock +100
+  expect layout "default-1:tickets/s-3" width >= 5
+  expect text "default-1:waiting" == "No data yet"
+  expect state ui.perf.retired == 0
+  clock +100
+  expect text "demo-status" == "7 chunks, 10 nodes, done"
+  expect state ui.errors == []
+  expect state ui.perf.retired == 0
+
+test "pressing a bar shows its value above the plot"
+  tap "demo-library-default"
+  clock +700
+  expect text "default-1:sales/readout" == " "
+  tap "default-1:sales/s-0/2"
+  clock data
+  expect text "default-1:sales/readout" == "Mar, sales: 38"

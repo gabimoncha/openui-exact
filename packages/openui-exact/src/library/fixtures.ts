@@ -85,7 +85,15 @@ export const fixturesAdapters: AdapterMap<FixturesProps> = {
       let key = col.componentId ?? `col-${i}`;
       if (keys.has(key)) key = `${key}#${i}`;
       keys.add(key);
-      return { key, label: text(col.props.label), numeric: isNumeric(data), cells: data.map(text) };
+      const cells = data.map(text);
+      return {
+        key,
+        label: text(col.props.label),
+        numeric: isNumeric(data),
+        cells,
+        kinds: cells.map(() => ''),
+        tones: cells.map(() => ''),
+      };
     });
     return {
       family: { name: 'table', row: { columns, rows: Math.max(0, ...columns.map((c) => c.cells.length)) } },
