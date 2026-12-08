@@ -1,0 +1,31 @@
+{"name":"edit-patch","source":"codex-cli (gpt-6.2-sol); synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"Add a chart of sales by weekday under the revenue chart.","base":"dashboard"}
+{"t":35,"text":"root = Col([header, k"}
+{"t":75,"text":"pis, revenue, week"}
+{"t":113,"text":"daySales, pro"}
+{"t":149,"text":"ducts], 6)\nw"}
+{"t":194,"text":"eekdaySales = Ca"}
+{"t":238,"text":"rd([Title(\"S"}
+{"t":279,"text":"ales by weekday\""}
+{"t":323,"text":", \"lg\"), Caption(\"June 2"}
+{"t":365,"text":"026 · Revenue in USD\"), "}
+{"t":406,"text":"weekdayChart], \""}
+{"t":451,"text":"outline\", 3, 4)\nweek"}
+{"t":489,"text":"dayChart = Chart(\"ba"}
+{"t":532,"text":"r\", weekdayData, \""}
+{"t":577,"text":"day\", [\"Revenue\"], "}
+{"t":612,"text":"\"number\", fals"}
+{"t":655,"text":"e, 240)\nweekdayData ="}
+{"t":701,"text":" [{day: \"Mon\""}
+{"t":736,"text":", Revenue: 3890"}
+{"t":785,"text":"}, {day: \"Tue\", Reve"}
+{"t":829,"text":"nue: 3540}, {"}
+{"t":868,"text":"day: \"Wed\", Reve"}
+{"t":904,"text":"nue: 3670}, "}
+{"t":954,"text":"{day: \"Thu\", "}
+{"t":1003,"text":"Revenue: 3820}, {"}
+{"t":1041,"text":"day: \"Fri\", R"}
+{"t":1081,"text":"evenue: 4290},"}
+{"t":1130,"text":" {day: \"Sat\", Reven"}
+{"t":1174,"text":"ue: 5060}, {day: \"Sun"}
+{"t":1218,"text":"\", Revenue: 4370"}
+{"t":1260,"text":"}]\n"}

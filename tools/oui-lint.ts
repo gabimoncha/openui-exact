@@ -21,7 +21,7 @@
 // `file:line:col [code] message` per problem, or with `--json` an array shaped
 // like `contract build --json`. Exits 1 when any problem is an error.
 import { Glob } from 'bun';
-import { basename, relative, resolve } from 'node:path';
+import { basename, dirname, relative, resolve } from 'node:path';
 import { createParser, parseMessage, split, tokenize } from '@openuidev/lang-core';
 import { findLibrary, libraries } from '../packages/openui-exact/src/library/libraries.ts';
 import type { OpenUILibrary } from '../packages/openui-exact/src/library/types.ts';
@@ -188,6 +188,25 @@ const known = () =>
     )
     .join(', ');
 
+/**
+ * An edit patch (a recording whose header `base` names another recording) is
+ * linted as the program it streams over plus the patch: the last definition of
+ * a name wins. This is that program with a final newline, "" without a base,
+ * or null when the base recording is missing or invalid.
+ */
+async function baseProgram(path: string, base: string): Promise<string | null> {
+  if (!base) return '';
+  const where = resolve(dirname(path), `${base}.jsonl`);
+  if (!(await Bun.file(where).exists())) return null;
+  const parsed = parseRecording(await Bun.file(where).text(), base).recording;
+  return parsed
+    ? `${parsed.chunks
+        .map((c) => c.text)
+        .join('')
+        .trimEnd()}\n`
+    : null;
+}
+
 /** Problems in one `.oui` or `.jsonl` file. */
 export async function lintFile(path: string, libraryName?: string): Promise<Problem[]> {
   const file = relative(ROOT, path);
@@ -235,8 +254,19 @@ export async function lintFile(path: string, libraryName?: string): Promise<Prob
     offsets.push(at);
     at += chunk.text.length;
   }
-  const program = recording.chunks.map((c) => c.text).join('');
-  const locate: Locate = (offset) => {
+  const base = typeof recording.header.base === 'string' ? recording.header.base : '';
+  const prefix = await baseProgram(path, base);
+  if (prefix === null) {
+    const message = `the base recording ${base}.jsonl is missing or invalid`;
+    return [
+      { id: 'openui-recording', severity: 'error', message, file, line: headerLine, col: 1, end_col: 1, related: [] },
+    ];
+  }
+  const patch = recording.chunks.map((c) => c.text).join('');
+  const program = prefix + patch;
+  const locate: Locate = (whole) => {
+    if (whole < prefix.length) return { line: headerLine, col: 1, note: `in ${base}.jsonl` };
+    const offset = whole - prefix.length;
     let i = offsets.length - 1;
     while (i > 0 && offsets[i]! > offset) i--;
     const chunk = recording.chunks[i];
@@ -246,7 +276,7 @@ export async function lintFile(path: string, libraryName?: string): Promise<Prob
     const opening = /"text"\s*:\s*"/.exec(raw);
     const inChunk = offset - offsets[i]!;
     const escaped = JSON.stringify(chunk.text.slice(0, inChunk)).length - 2;
-    const where = place(program, offset);
+    const where = place(patch, offset);
     return {
       line,
       col: opening ? opening.index + opening[0].length + escaped + 1 : 1,

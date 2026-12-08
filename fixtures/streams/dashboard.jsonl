@@ -1,0 +1,86 @@
+{"name":"dashboard","source":"codex-cli (gpt-6.2-sol); synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"A sales dashboard for a coffee roaster: four KPI cards, monthly revenue as a chart, the top products in a table, and a button that asks you to add sales by weekday.","followUp":"edit-patch"}
+{"t":41,"text":"root = Col([header,"}
+{"t":77,"text":" kpis, revenue, product"}
+{"t":119,"text":"s, weekdayButton], 6)\nh"}
+{"t":169,"text":"eader = Col([Title(\""}
+{"t":206,"text":"Coffee roaster sales\", "}
+{"t":253,"text":"\"xl\"), Caption("}
+{"t":293,"text":"\"Sample data "}
+{"t":341,"text":"· June 2026\")], 1)"}
+{"t":390,"text":"\nkpis = Grid(["}
+{"t":439,"text":"revenueKpi, ordersK"}
+{"t":474,"text":"pi, orderValueKpi, bags"}
+{"t":509,"text":"Kpi], 4, 150, 3)\n"}
+{"t":556,"text":"revenueKpi = "}
+{"t":594,"text":"Card([Caption(\"Revenue\""}
+{"t":641,"text":"), Title(\"$28"}
+{"t":690,"text":",640\", \"2xl\")], \"soft"}
+{"t":725,"text":"\", 1, 4)\nordersKp"}
+{"t":764,"text":"i = Card([Ca"}
+{"t":806,"text":"ption(\"Orders\"), "}
+{"t":848,"text":"Title(\"895\", \"2xl\")], "}
+{"t":891,"text":"\"soft\", 1, 4)\norderVal"}
+{"t":929,"text":"ueKpi = Card([Ca"}
+{"t":965,"text":"ption(\"Average o"}
+{"t":1000,"text":"rder value\"), Title(\"$"}
+{"t":1049,"text":"32.00\", \"2xl\")], \"so"}
+{"t":1089,"text":"ft\", 1, 4)\nb"}
+{"t":1136,"text":"agsKpi = Card([Capti"}
+{"t":1184,"text":"on(\"Bags sold\"), "}
+{"t":1228,"text":"Title(\"1,320\", "}
+{"t":1266,"text":"\"2xl\")], \"soft\", "}
+{"t":1313,"text":"1, 4)\nrevenue = Ca"}
+{"t":1358,"text":"rd([Title(\"Monthl"}
+{"t":1400,"text":"y revenue\", \"lg\"),"}
+{"t":1435,"text":" Caption(\"January–Ju"}
+{"t":1485,"text":"ne 2026 · USD\""}
+{"t":1527,"text":"), revenueChar"}
+{"t":1562,"text":"t], \"outline\", 3,"}
+{"t":1598,"text":" 4)\nrevenueC"}
+{"t":1645,"text":"hart = Chart(\"b"}
+{"t":1687,"text":"ar\", monthlySales, \"mo"}
+{"t":1724,"text":"nth\", [\"Revenue\""}
+{"t":1762,"text":"], \"number\", false, 2"}
+{"t":1808,"text":"40)\nproducts = Card"}
+{"t":1852,"text":"([Title(\"Top produc"}
+{"t":1889,"text":"ts\", \"lg\"), Capt"}
+{"t":1933,"text":"ion(\"Ranked by "}
+{"t":1983,"text":"June revenue\"), prod"}
+{"t":2022,"text":"uctTable], \"outline"}
+{"t":2066,"text":"\", 3, 4)\nproduct"}
+{"t":2107,"text":"Table = Table([\"Coffee"}
+{"t":2147,"text":"\", \"Bags sold\", "}
+{"t":2185,"text":"\"Revenue (USD)\""}
+{"t":2225,"text":"], [[\"House Blend\", 360"}
+{"t":2261,"text":", 6480], [\"Ethiopia Y"}
+{"t":2306,"text":"irgacheffe\", 24"}
+{"t":2350,"text":"0, 5760], [\"Co"}
+{"t":2392,"text":"lombia Huila\", 220, 48"}
+{"t":2429,"text":"40], [\"Guatema"}
+{"t":2476,"text":"la Antigua\", 160, "}
+{"t":2526,"text":"3520], [\"Decaf Colombia\""}
+{"t":2570,"text":", 120, 2400]])\nwee"}
+{"t":2609,"text":"kdayButton = Button(\""}
+{"t":2649,"text":"Add sales by weekd"}
+{"t":2699,"text":"ay\", @ToAssista"}
+{"t":2739,"text":"nt(\"Add a sales by we"}
+{"t":2781,"text":"ekday chart "}
+{"t":2828,"text":"to this dashboa"}
+{"t":2865,"text":"rd for June "}
+{"t":2915,"text":"2026 using sample"}
+{"t":2951,"text":" data that totals $28"}
+{"t":2994,"text":",640.\"), \"outline\", "}
+{"t":3041,"text":"\"primary\", \""}
+{"t":3090,"text":"md\", \"calendar-days\")\nm"}
+{"t":3137,"text":"onthlySales = [{mon"}
+{"t":3181,"text":"th: \"Jan\", Revenu"}
+{"t":3227,"text":"e: 18200}, {month: "}
+{"t":3268,"text":"\"Feb\", Revenu"}
+{"t":3314,"text":"e: 19650}, {month"}
+{"t":3349,"text":": \"Mar\", Rev"}
+{"t":3384,"text":"enue: 22400}, {month: \"A"}
+{"t":3423,"text":"pr\", Revenue: 21680}"}
+{"t":3465,"text":", {month: \"May\", "}
+{"t":3503,"text":"Revenue: 25760}, {mont"}
+{"t":3547,"text":"h: \"Jun\", Revenue: 28640"}
+{"t":3584,"text":"}]\n"}
