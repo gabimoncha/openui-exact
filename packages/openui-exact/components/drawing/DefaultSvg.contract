@@ -1,7 +1,9 @@
-// A drawing: the flat shape list the Svg adapter made from its shapes and
-// groups, in one `svg` that scales to its width. Paints are colour roles or
-// the program's CSS colours; a group's transform rides on each of its shapes.
-use UINode, OpenUIView, SvgProps from "../../shapes.contract"
+// A drawing: the shapes the Svg adapter flattened, in one `svg` that scales
+// to its width, or takes the program's height. Each outer G is one `g` layer
+// and each G inside it one `g`, so a group's opacity applies to its shapes as
+// one; deeper groups ride on their shapes. Paints are colour roles or the
+// program's CSS colours.
+use UINode, OpenUIView, SvgProps, SvgShape from "../../shapes.contract"
 
 fn weight(w: string): number = match w {
   case "semibold" => 600,
@@ -17,89 +19,100 @@ component SvgDrawing
     svg testId=n.testId
       viewBox=s.viewBox
       width=s.cssWidth
+      height=(s.cssHeight == "" ? "auto" : s.cssHeight)
       max-width="100%"
       aspect-ratio=(s.width / s.height)
       role="img"
       aria-label=(n.label == "" ? "Drawing" : n.label)
-      for sh in s.shapes key=sh.id
-        match sh.kind
-          case "circle"
-            circle cx=sh.x
-              cy=sh.y
-              r=sh.r
-              fill=sh.fill
-              stroke=sh.stroke
-              stroke-width=sh.strokeWidth
-              opacity=sh.opacity
-              transform=sh.transform
-          case "ellipse"
-            ellipse cx=sh.x
-              cy=sh.y
-              rx=sh.rx
-              ry=sh.ry
-              fill=sh.fill
-              stroke=sh.stroke
-              stroke-width=sh.strokeWidth
-              opacity=sh.opacity
-              transform=sh.transform
-          case "rect"
-            rect x=sh.x
-              y=sh.y
-              width=sh.width
-              height=sh.height
-              rx=sh.rx
-              fill=sh.fill
-              stroke=sh.stroke
-              stroke-width=sh.strokeWidth
-              opacity=sh.opacity
-              transform=sh.transform
-          case "line"
-            line x1=sh.x
-              y1=sh.y
-              x2=sh.x2
-              y2=sh.y2
-              stroke=sh.stroke
-              stroke-width=sh.strokeWidth
-              stroke-linecap="round"
-              opacity=sh.opacity
-              transform=sh.transform
-          case "path"
-            path d=sh.d
-              fill=sh.fill
-              stroke=sh.stroke
-              stroke-width=sh.strokeWidth
-              stroke-linejoin="round"
-              stroke-linecap="round"
-              opacity=sh.opacity
-              transform=sh.transform
-          case "polyline"
-            polyline points=sh.points
-              fill=sh.fill
-              stroke=sh.stroke
-              stroke-width=sh.strokeWidth
-              stroke-linejoin="round"
-              stroke-linecap="round"
-              opacity=sh.opacity
-              transform=sh.transform
-          case "polygon"
-            polygon points=sh.points
-              fill=sh.fill
-              stroke=sh.stroke
-              stroke-width=sh.strokeWidth
-              stroke-linejoin="round"
-              opacity=sh.opacity
-              transform=sh.transform
-          case "text"
-            text sh.text x=sh.x
-              y=sh.y
-              fill=sh.fill
-              font-size=sh.size // no-tells: the program's size, in the drawing's viewBox units
-              font-weight=weight(sh.weight) // no-tells: the program's SvgText weight word
-              opacity=sh.opacity
-              transform=sh.transform
-              text-anchor=(sh.anchor == "middle" ? "middle" : sh.anchor == "end" ? "end" : "start")
-          else
-            g
+      for l in s.layers key=l.id
+        g opacity=l.opacity transform=l.transform
+          for g in s.groups.slice(l.start, l.start + l.count) key=g.id
+            g opacity=g.opacity transform=g.transform
+              for sh in s.shapes.slice(g.start, g.start + g.count) key=sh.id
+                SvgShapeView(sh=sh)
+
+component SvgShapeView
+  props
+    sh: SvgShape
+  view
+    match sh.kind
+      case "circle"
+        circle cx=sh.x
+          cy=sh.y
+          r=sh.r
+          fill=sh.fill
+          stroke=sh.stroke
+          stroke-width=sh.strokeWidth
+          opacity=sh.opacity
+          transform=sh.transform
+      case "ellipse"
+        ellipse cx=sh.x
+          cy=sh.y
+          rx=sh.rx
+          ry=sh.ry
+          fill=sh.fill
+          stroke=sh.stroke
+          stroke-width=sh.strokeWidth
+          opacity=sh.opacity
+          transform=sh.transform
+      case "rect"
+        rect x=sh.x
+          y=sh.y
+          width=sh.width
+          height=sh.height
+          rx=sh.rx
+          fill=sh.fill
+          stroke=sh.stroke
+          stroke-width=sh.strokeWidth
+          opacity=sh.opacity
+          transform=sh.transform
+      case "line"
+        line x1=sh.x
+          y1=sh.y
+          x2=sh.x2
+          y2=sh.y2
+          stroke=sh.stroke
+          stroke-width=sh.strokeWidth
+          stroke-linecap="round"
+          opacity=sh.opacity
+          transform=sh.transform
+      case "path"
+        path d=sh.d
+          fill=sh.fill
+          stroke=sh.stroke
+          stroke-width=sh.strokeWidth
+          stroke-linejoin="round"
+          stroke-linecap="round"
+          opacity=sh.opacity
+          transform=sh.transform
+      case "polyline"
+        polyline points=sh.points
+          fill=sh.fill
+          stroke=sh.stroke
+          stroke-width=sh.strokeWidth
+          stroke-linejoin="round"
+          stroke-linecap="round"
+          opacity=sh.opacity
+          transform=sh.transform
+      case "polygon"
+        polygon points=sh.points
+          fill=sh.fill
+          stroke=sh.stroke
+          stroke-width=sh.strokeWidth
+          stroke-linejoin="round"
+          opacity=sh.opacity
+          transform=sh.transform
+      case "text"
+        text sh.text x=sh.x
+          y=sh.y
+          fill=sh.fill
+          font-size=sh.size // no-tells: the program's size, in the drawing's viewBox units
+          font-weight=weight(sh.weight) // no-tells: the program's SvgText weight word
+          opacity=sh.opacity
+          transform=sh.transform
+          text-anchor=(sh.anchor == "middle" ? "middle" : sh.anchor == "end" ? "end" : "start")
+      else
+        g
 
 component DefaultSvgView
   props

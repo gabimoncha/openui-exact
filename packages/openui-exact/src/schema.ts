@@ -211,6 +211,8 @@ export type ChartDot = {
   x: number;
   y: number;
   label: string;
+  /** Its index in `ChartProps.points`. */
+  point: number;
 };
 
 export type ChartTick = {
@@ -218,6 +220,19 @@ export type ChartTick = {
   label: string;
   /** The tick's place: x for a category or scatter tick, y for a value tick. */
   at: number;
+};
+
+/** One inspectable point: a category column (bar, line, area), a scatter
+ * point or a slice. The keyboard picker steps through them in order. */
+export type ChartPoint = {
+  key: string;
+  /** The column a category covers, in percent of the plot; 0 wide for others. */
+  x: number;
+  width: number;
+  /** What the readout says, such as "Mar: sales 38, cost 28". */
+  label: string;
+  /** Its row in the data table, one cell per `ChartProps.headers`. */
+  cells: string[];
 };
 
 export type ChartSeries = {
@@ -235,6 +250,8 @@ export type ChartSeries = {
   dots: ChartDot[];
   /** The legend's value: a slice's share or number; "" for other charts. */
   share: string;
+  /** A slice's index in `ChartProps.points`; -1 for other charts. */
+  point: number;
 };
 
 export type ChartProps = {
@@ -252,6 +269,21 @@ export type ChartProps = {
   baseline: number;
   /** One sentence for screen readers. */
   summary: string;
+  points: ChartPoint[];
+  /** The data table's column names. */
+  headers: string[];
+  /** The plot's least width in px, so dense bars keep inside their columns; 0 for none. */
+  minWidth: number;
+};
+
+/** A group of an Svg drawn as one layer: its shapes are `count` rows from
+ * `start` (of `SvgProps.groups` for a layer, of `SvgProps.shapes` for a group). */
+export type SvgGroup = {
+  id: string;
+  transform: string;
+  opacity: number;
+  start: number;
+  count: number;
 };
 
 export type SvgShape = {
@@ -288,6 +320,11 @@ export type SvgProps = {
   shapes: SvgShape[];
   /** The drawing's CSS width, such as "100%" or "200px". */
   cssWidth: string;
+  /** The outer groups, each drawn as one layer, then the groups inside each. */
+  layers: SvgGroup[];
+  groups: SvgGroup[];
+  /** The drawing's CSS height, or "" to follow the viewBox's aspect ratio. */
+  cssHeight: string;
 };
 
 /** A container's layout beyond `UINode`'s direction, gap, align and justify. */
