@@ -4,61 +4,6 @@
     "owner": "W4 forms",
     "match": "^(rules: the runtime has no validate\\(value, rules\\)|field: case \\d+ .*: expected invalid, field error \"\"$)"
   },
-  "level2:actions/002-one-action": {
-    "reason": "An @OpenUrl event carries the URL as its message; the spec's humanFriendlyMessage is \"\" (runtime/runtime.ts:114).",
-    "owner": "W2 runtime",
-    "match": "^event 1 humanFriendlyMessage: expected \"\", got \"https://openui.com\"$"
-  },
-  "level2:actions/004-event-form-state-per-action": {
-    "reason": "An event's formState holds only the form's typed fields; the spec's holds the state store too ($note after the @Set step) (runtime/runtime.ts:99).",
-    "owner": "W2 runtime",
-    "match": "^event 0 formState: expected \\{\"\\$note\":\"new\"\\}, got \\{\\}$"
-  },
-  "level2:actions/006-query-rerun-on-state": {
-    "reason": "Queries never run: the runtime has no query manager, so the ToolProvider is never called.",
-    "owner": "W2 runtime",
-    "match": "^toolCalls: expected .*listTickets.*, got \\[\\]$"
-  },
-  "level2:actions/007-mutation-run": {
-    "reason": "@Run of a Mutation never calls the ToolProvider (runtime/runtime.ts:120).",
-    "owner": "W2 runtime",
-    "match": "^toolCalls: expected .*createTicket.*, got \\[\\]$"
-  },
-  "level2:actions/008-tool-not-found-stops-plan": {
-    "reason": "With a ToolProvider, a run step goes on without calling the tool, so a missing tool does not stop the plan and @ToAssistant still fires (runtime/runtime.ts:120).",
-    "owner": "W2 runtime",
-    "match": "^events: expected 0 \\[\\], got 1 .*\"humanFriendlyMessage\":\"Created\""
-  },
-  "level2:actions/009-custom-action": {
-    "reason": "A custom action's event carries the button label as its message; the spec's humanFriendlyMessage is \"\" (runtime/runtime.ts:117).",
-    "owner": "W2 runtime",
-    "match": "^event [01] humanFriendlyMessage: expected \"\", got \"(Copy|Both)\"$"
-  },
-  "level2:actions/010-one-action-by-reference": {
-    "reason": "Same as actions/002: an @OpenUrl event carries the URL as its message (runtime/runtime.ts:114).",
-    "owner": "W2 runtime",
-    "match": "^event 0 humanFriendlyMessage: expected \"\", got \"https://openui.com\"$"
-  },
-  "level2:state/003-form-scope": {
-    "reason": "formState is { name: value }; the spec's is { form: { name: { value, componentType: \"input\" } } } (runtime/runtime.ts:99).",
-    "owner": "W4 forms",
-    "match": "^event 0 formState: expected \\{\"contact\":\\{\"email\":\\{\"value\":\"a@b\\.co\",\"componentType\":\"input\"\\}\\}\\}, got \\{\"email\":\"a@b\\.co\"\\}$"
-  },
-  "level2:state/004-form-page-level": {
-    "reason": "Same as state/003, for page-level fields: formState lacks the { value, componentType } entries (runtime/runtime.ts:99).",
-    "owner": "W4 forms",
-    "match": "^event 0 formState: expected \\{\"note\":\\{\"value\":\"rush\",\"componentType\":\"input\"\\}\\}, got \\{\"note\":\"rush\"\\}$"
-  },
-  "wenod-spec_1_1:query-waits-for-the-query-it-reads": {
-    "reason": "Queries never run, so neither the first query nor the one that waits on it calls the ToolProvider.",
-    "owner": "W2 runtime",
-    "match": "^toolCalls: expected .*\"tool\":\"a\".*, got \\[\\]$"
-  },
-  "wenod-spec_1_1:state-through-a-statement-refetches": {
-    "reason": "Queries never run, so a $variable change reached through a statement cannot refetch.",
-    "owner": "W2 runtime",
-    "match": "^toolCalls: expected .*\"tool\":\"runs\".*, got \\[\\]$"
-  },
   "wenod-hostile:deep-brackets": {
     "reason": "lang-core 1.2.1's recursive parser overflows the stack and view() lets the RangeError escape (bridge/bridge.ts:254); no too-deep guard.",
     "owner": "W2 runtime",
@@ -103,15 +48,5 @@
     "reason": "lang-core 1.2.1's streaming parser counts a redefined statement twice in meta.statementCount, its batch parser once (reproduced on lang-core alone). Recheck on the 1.3.0 move.",
     "owner": "upstream lang-core",
     "match": "^lang-core at 55 \\(end\\) .*: bridge vs lang-core \\.meta\\.statementCount: 3 ≠ 2$"
-  },
-  "oracle-fixtures:evaluation/012-kind-query-dollar-name": {
-    "reason": "The store keeps `$items`, which a mid-stream prefix declared as state; a fresh parse of the same prefix has no such state (runtime/runtime.ts:150 keeps every key it ever saw).",
-    "owner": "W2 runtime",
-    "match": "^bridge at 1[456] .*: streamed vs fresh \\.state\\.0: \\{\"name\":\"\\$items\",\"value\":\"null\"\\} ≠ undefined$"
-  },
-  "oracle-fixtures:state/001-store-auto-declare": {
-    "reason": "The store keeps `$name`, auto-declared from a mid-stream prefix, ahead of `$v`; a fresh parse of the same prefix differs (runtime/runtime.ts:150).",
-    "owner": "W2 runtime",
-    "match": "^bridge at 34 .*: streamed vs fresh \\.state\\.0\\.name: \"\\$name\" ≠ \"\\$v\"$"
   }
 }
