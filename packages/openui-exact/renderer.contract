@@ -1,0 +1,27 @@
+// OpenUIRenderer draws one message's snapshot. The app owns the data: a
+// resource that streams the text, a resource the bridge answers, and a queued
+// mutation for presses and edits that refreshes the view.
+//
+//   resource program = openuiStream(url, run) as shape OpenUIStream
+//   resource ui = openuiView("m1", program.text, program.done, "") as shape OpenUIView
+//   mutation acted as shape OpenUIAck queue refreshes ui
+//   action press(id: string)
+//     send acted = openuiAct("m1", id, "press", "")
+//   action edit(id: string, value: string)
+//     send acted = openuiAct("m1", id, "edit", value)
+//   …
+//   OpenUIRenderer(ui=ui, press=press, edit=edit)
+//
+// In app.ts, `createOpenUIBridge({ library })` answers the three sources:
+// spread `bridge.sources` into the app's `Sources`.
+use OpenUIView from "./shapes.contract"
+use Level0 from "./levels.contract"
+
+component OpenUIRenderer
+  props
+    ui: OpenUIView
+    press: action
+    edit: action
+  view
+    column testId=`${ui.message}:renderer` display="flex" flex-direction="column" gap=8
+      Level0(ui=ui, start=0, count=min(1, ui.nodes.length), press=press, edit=edit)

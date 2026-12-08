@@ -1,0 +1,28 @@
+{
+  "name": "openui-exact",
+  "version": "0.1.0",
+  "description": "Streams OpenUI Lang into native UI on every Expo Exact host",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "contract": "./index.contract",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "index.contract",
+    "renderer.contract",
+    "levels.contract",
+    "components"
+  ],
+  "scripts": {
+    "build": "bun build.ts"
+  },
+  "dependencies": {
+    "@openuidev/lang-core": "1.2.1",
+    "zod": "4.6.7"
+  }
+}

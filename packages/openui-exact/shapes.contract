@@ -1,0 +1,154 @@
+// The view snapshot the bridge (src/bridge) hands to Contract for one message.
+// Its TypeScript twin is src/schema.ts: change both together, and add fields
+// only at the end of a shape. `bun run check` type-checks the twin against the
+// declarations the compiler generates from this file.
+//
+// `nodes` is the OpenUI tree in breadth-first order. The children of a node
+// are the `childCount` rows from `childStart`, so a level renders a parent's
+// children with one slice. A node's family props (`family`, `props`) index
+// one of the companion tables below.
+
+shape UINode
+  id: string
+  testId: string
+  parent: string
+  depth: number
+  type: string
+  container: bool
+  childStart: number
+  childCount: number
+  disabled: bool
+  partial: bool
+  label: string
+  secondary: string
+  variant: string
+  tone: string
+  direction: string
+  gap: string
+  align: string
+  justify: string
+  wrap: bool
+  surface: string
+  action: bool
+  family: string
+  props: number
+
+shape TextProps
+  node: string
+  text: string
+  format: string
+
+shape FieldOption
+  value: string
+  label: string
+
+shape FormProps
+  node: string
+  form: string
+  name: string
+  kind: string
+  value: string
+  placeholder: string
+  options: FieldOption[]
+  checked: bool
+  required: bool
+  error: string
+
+shape TableColumn
+  key: string
+  label: string
+  numeric: bool
+  cells: string[]
+
+shape TableProps
+  node: string
+  columns: TableColumn[]
+  rows: number
+
+shape ChartSeries
+  name: string
+  values: number[]
+
+shape ChartProps
+  node: string
+  kind: string
+  labels: string[]
+  series: ChartSeries[]
+
+shape SvgShape
+  id: string
+  kind: string
+  d: string
+  x: number
+  y: number
+  width: number
+  height: number
+  r: number
+  fill: string
+  stroke: string
+  text: string
+
+shape SvgProps
+  node: string
+  viewBox: string
+  width: number
+  height: number
+  shapes: SvgShape[]
+
+shape OpenUIError
+  source: string
+  code: string
+  statementId: string
+  component: string
+  path: string
+  message: string
+  hint: string
+  severity: string
+
+shape HostEvent
+  seq: number
+  node: string
+  type: string
+  message: string
+  params: string
+  formName: string
+  formState: string
+
+shape StateEntry
+  name: string
+  value: string
+
+shape OpenUIPerf
+  chunks: number
+  nodeCount: number
+  created: number
+  retired: number
+  parseMs: number
+  evalMs: number
+  flattenMs: number
+
+shape OpenUIView
+  message: string
+  revision: number
+  streaming: bool
+  incomplete: bool
+  nodes: UINode[]
+  text: TextProps[]
+  form: FormProps[]
+  table: TableProps[]
+  chart: ChartProps[]
+  svg: SvgProps[]
+  errors: OpenUIError[]
+  events: HostEvent[]
+  state: StateEntry[]
+  perf: OpenUIPerf
+
+shape OpenUIStream
+  text: string
+  done: bool
+  chunks: number
+
+shape OpenUIAck
+  seq: number
+  ok: bool
+  error: string

@@ -1,0 +1,11 @@
+// A button that runs the node's action. "primary" is the screen's main action.
+use UINode from "../../shapes.contract"
+
+component ButtonView
+  props
+    n: UINode
+    press: action
+  view
+    button press=press(n.id) disabled=(n.disabled or not n.action) testId=n.testId
+      buttonStyle=(n.variant == "primary" ? "filled" : "bordered")
+      text n.label

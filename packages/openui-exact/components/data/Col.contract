@@ -1,0 +1,8 @@
+// A table column outside a Table: its header as text.
+use UINode from "../../shapes.contract"
+
+component ColView
+  props
+    n: UINode
+  view
+    text n.label testId=n.testId

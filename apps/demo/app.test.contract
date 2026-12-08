@@ -1,0 +1,35 @@
+// A reply in four chunks, cut mid-statement as a model sends them.
+answer stream "http://127.0.0.1:4350/stream" with 200
+  event {"t": "$sel = \"a\"\nroot = Stack([header, order, details])\nhead"}
+  event {"t": "er = Text(\"Order 1042\", \"heading\")\norder = Card(\"Order\", [row, Text($sel)])\nrow = Stack([pi"} after 100
+  event {"t": "ck, save], \"row\")\npick = Button(\"Pick B\", @Set($sel, \"b\"))\nsave = Button(\"Save\", @ToAssistant(\"Save order\"), \"primary\")\n"} after 200
+  event {"t": "details = Card(\"Details\", [Metric(\"Total\", 42.5), Tag(\"Paid\", \"green\")])\n"} after 300
+  event "" name "end" after 400
+
+test "the reply renders as it streams, keeps its nodes, and its buttons act after the end"
+  tap "demo-stream"
+  clock data
+  expect text "demo-status" == "1 chunk, 1 node"
+  expect tree has "demo-1:root"
+  expect tree missing "demo-1:header"
+  clock +100
+  expect text "demo-1:header" == "Order 1042"
+  expect text "demo-1:order.0" == "a"
+  expect tree missing "demo-1:pick"
+  clock +100
+  expect text "demo-1:pick" == "Pick B"
+  expect disabled "demo-1:pick"
+  expect tree missing "demo-1:details"
+  clock +100
+  expect text "demo-1:details.0" == "Total42.5"
+  clock +100
+  expect text "demo-status" == "4 chunks, 10 nodes, done"
+  expect enabled "demo-1:pick"
+  tap "demo-1:pick"
+  clock data
+  expect text "demo-1:order.0" == "b"
+  expect state ui.state.0.value == "\"b\""
+  tap "demo-1:save"
+  clock data
+  expect text "demo-event-1" == "Sent: Save order"
+  expect text "demo-status" == "4 chunks, 10 nodes, done"

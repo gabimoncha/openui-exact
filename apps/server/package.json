@@ -1,0 +1,8 @@
+{
+  "name": "openui-exact-server",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun server.ts"
+  }
+}

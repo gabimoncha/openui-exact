@@ -1,0 +1,10 @@
+// A labelled number: the label small, the value large in tabular digits.
+use UINode from "../../shapes.contract"
+
+component MetricView
+  props
+    n: UINode
+  view
+    column testId=n.testId gap=2
+      text n.label font="-exact-footnote" color="-exact-secondary-label"
+      text n.secondary font="-exact-title2" font-variant-numeric="tabular-nums"

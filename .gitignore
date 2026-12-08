@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist.*
+target/
+.exact/
+vendor/exact/
+*.contract.d.ts
+.env
+.env.local
+.scratch/
+plans/
+mise.local.toml
+.claude/settings.local.json
+.DS_Store

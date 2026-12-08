@@ -1,0 +1,94 @@
+{"name":"order","source":"synthetic: a hand-written fixtures-library program split into token-sized chunks 40 ms apart; not a model recording","library":"fixtures@1.0.0"}
+{"t":40,"text":"$se"}
+{"t":80,"text":"l = "}
+{"t":120,"text":"\"a\"\nr"}
+{"t":160,"text":"oot = "}
+{"t":200,"text":"Stack(["}
+{"t":240,"text":"header, "}
+{"t":280,"text":"ord"}
+{"t":320,"text":"er, "}
+{"t":360,"text":"detai"}
+{"t":400,"text":"ls])\nh"}
+{"t":440,"text":"eader ="}
+{"t":480,"text":" Text(\"O"}
+{"t":520,"text":"rde"}
+{"t":560,"text":"r 10"}
+{"t":600,"text":"42\", "}
+{"t":640,"text":"\"headi"}
+{"t":680,"text":"ng\")\nor"}
+{"t":720,"text":"der = Ca"}
+{"t":760,"text":"rd("}
+{"t":800,"text":"\"Ord"}
+{"t":840,"text":"er\", "}
+{"t":880,"text":"[row, "}
+{"t":920,"text":"Text($s"}
+{"t":960,"text":"el, \"bod"}
+{"t":1000,"text":"y\")"}
+{"t":1040,"text":"])\nr"}
+{"t":1080,"text":"ow = "}
+{"t":1120,"text":"Stack("}
+{"t":1160,"text":"[Text(\""}
+{"t":1200,"text":"Pick one"}
+{"t":1240,"text":"\", "}
+{"t":1280,"text":"\"bod"}
+{"t":1320,"text":"y\"), "}
+{"t":1360,"text":"pick, "}
+{"t":1400,"text":"save], "}
+{"t":1440,"text":"\"row\")\np"}
+{"t":1480,"text":"ick"}
+{"t":1520,"text":" = B"}
+{"t":1560,"text":"utton"}
+{"t":1600,"text":"(\"Pick"}
+{"t":1640,"text":" B\", @S"}
+{"t":1680,"text":"et($sel,"}
+{"t":1720,"text":" \"b"}
+{"t":1760,"text":"\"))\n"}
+{"t":1800,"text":"save "}
+{"t":1840,"text":"= Butt"}
+{"t":1880,"text":"on(\"Sav"}
+{"t":1920,"text":"e\", @ToA"}
+{"t":1960,"text":"ssi"}
+{"t":2000,"text":"stan"}
+{"t":2040,"text":"t(\"Sa"}
+{"t":2080,"text":"ve ord"}
+{"t":2120,"text":"er\"), \""}
+{"t":2160,"text":"primary\""}
+{"t":2200,"text":")\nd"}
+{"t":2240,"text":"etai"}
+{"t":2280,"text":"ls = "}
+{"t":2320,"text":"Card(\""}
+{"t":2360,"text":"Details"}
+{"t":2400,"text":"\", [stat"}
+{"t":2440,"text":"s, "}
+{"t":2480,"text":"item"}
+{"t":2520,"text":"s])\ns"}
+{"t":2560,"text":"tats ="}
+{"t":2600,"text":" Stack("}
+{"t":2640,"text":"[Metric("}
+{"t":2680,"text":"\"It"}
+{"t":2720,"text":"ems\""}
+{"t":2760,"text":", 3),"}
+{"t":2800,"text":" Metri"}
+{"t":2840,"text":"c(\"Tota"}
+{"t":2880,"text":"l\", 42.5"}
+{"t":2920,"text":"), "}
+{"t":2960,"text":"Tag("}
+{"t":3000,"text":"\"Paid"}
+{"t":3040,"text":"\", \"gr"}
+{"t":3080,"text":"een\")],"}
+{"t":3120,"text":" \"row\")\n"}
+{"t":3160,"text":"ite"}
+{"t":3200,"text":"ms ="}
+{"t":3240,"text":" Tabl"}
+{"t":3280,"text":"e([Col"}
+{"t":3320,"text":"(\"Item\""}
+{"t":3360,"text":", [\"Tea\""}
+{"t":3400,"text":", \""}
+{"t":3440,"text":"Cups"}
+{"t":3480,"text":"\", \"T"}
+{"t":3520,"text":"ray\"])"}
+{"t":3560,"text":", Col(\""}
+{"t":3600,"text":"Qty\", [2"}
+{"t":3640,"text":", 4"}
+{"t":3680,"text":", 1]"}
+{"t":3720,"text":")])\n"}

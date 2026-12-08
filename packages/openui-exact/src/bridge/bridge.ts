@@ -1,0 +1,275 @@
+// The bridge between an Exact data module and Contract. For each message it
+// keeps one lang-core streaming parser and one runtime. `view` takes the text
+// streamed so far and answers the snapshot Contract renders; `act` runs a press
+// or an edit and the consumer's mutation then refreshes the view.
+import {
+  createStreamingParser,
+  evaluateRoot,
+  markReactive,
+  mergeStatements,
+  parseMessage,
+  type OpenUIError as LangError,
+  type ParseResult,
+  type StreamParser,
+  type ValidationError,
+} from '@openuidev/lang-core';
+import type { OpenUILibrary } from '../library/types.ts';
+import { createRuntime, type OpenUIRuntime, type ToolProvider } from '../runtime/runtime.ts';
+import type { OpenUIAck, OpenUIError, OpenUIStream, OpenUIView } from '../schema.ts';
+import { flatten, type Flat } from './flatten.ts';
+
+export type BridgeOptions = {
+  library: OpenUILibrary;
+  /** Answers Query and Mutation tool calls. */
+  tools?: ToolProvider;
+  /**
+   * A clock for the `parseMs`, `evalMs` and `flattenMs` timings, such as
+   * `() => performance.now()`. Without one they stay 0: under Exact's driver a
+   * data module's clock is the virtual one, and a resource that reads it is
+   * left out of launch bake.
+   */
+  now?: () => number;
+};
+
+/** What a press or an edit asks of `act`. */
+export type ActKind = 'press' | 'edit';
+
+export type OpenUIBridge = {
+  /**
+   * The snapshot for `message`, given its text so far (with or without
+   * message-protocol marker lines) and whether its stream ended. With `base`,
+   * the text is an edit patch to the program of message `base`: base's page
+   * shows while the patch streams, and the merged program after it ends.
+   */
+  view(message: string, text: string, done: boolean, base?: string): OpenUIView;
+  /** Runs a press, or records an edit's value, on a node of `message`. */
+  act(message: string, node: string, kind: ActKind, value: string): Promise<OpenUIAck>;
+  /** The program text of a message after its stream ended, markers stripped. */
+  program(message: string): string;
+  /** Drops a message's parser, runtime and snapshot. */
+  forget(message: string): void;
+  /**
+   * Data sources to spread into an app's `Sources`, named as the Contract
+   * resources and mutation that `OpenUIRenderer`'s docs declare.
+   */
+  sources: {
+    openuiStream(args: [url: string, run: number]): Promise<OpenUIStream> | OpenUIStream;
+    openuiView(args: [message: string, text: string, done: boolean, base: string]): OpenUIView;
+    openuiAct(args: [message: string, node: string, kind: string, value: string]): Promise<OpenUIAck>;
+  };
+};
+
+type Session = {
+  parser: StreamParser;
+  runtime: OpenUIRuntime;
+  /** The content (markers stripped) the parser holds. */
+  content: string;
+  done: boolean;
+  chunks: number;
+  revision: number;
+  flat: Flat | null;
+  snapshot: OpenUIView | null;
+  /** Errors from the last action, kept until the next one. */
+  actionErrors: OpenUIError[];
+  /** The merged program text for an edit, once its stream ended. */
+  merged: string | null;
+};
+
+const toError = (e: ValidationError | LangError, source: string): OpenUIError => ({
+  source: 'source' in e ? e.source : source,
+  code: e.code,
+  statementId: e.statementId ?? '',
+  component: e.component ?? '',
+  path: e.path ?? '',
+  message: e.message,
+  hint: 'hint' in e ? (e.hint ?? '') : '',
+  severity: e.severity ?? '',
+});
+
+/** The schema context lang-core's evaluator reads: which props are `$binding<T>`. */
+function bindingContext(library: OpenUILibrary) {
+  const components: Record<string, { props: { shape: Record<string, unknown> } }> = {};
+  for (const [name, component] of Object.entries(library.spec.components)) {
+    const shape: Record<string, unknown> = {};
+    for (const match of component.signature.matchAll(/(\w+)\??:\s*\$binding</g)) {
+      const marker = {};
+      markReactive(marker);
+      shape[match[1]!] = marker;
+    }
+    components[name] = { props: { shape } };
+  }
+  return { components } as never;
+}
+
+export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
+  const { library } = options;
+  const schema = library.spec.schema;
+  const reactive = bindingContext(library);
+  const sessions = new Map<string, Session>();
+  const clock = options.now ?? (() => 0);
+
+  const session = (message: string): Session => {
+    let s = sessions.get(message);
+    if (!s) {
+      s = {
+        parser: createStreamingParser(schema, library.spec.root),
+        runtime: createRuntime(library, { tools: options.tools }),
+        content: '',
+        done: false,
+        chunks: 0,
+        revision: 0,
+        flat: null,
+        snapshot: null,
+        actionErrors: [],
+        merged: null,
+      };
+      sessions.set(message, s);
+    }
+    return s;
+  };
+
+  function render(message: string, s: Session, result: ParseResult, parseMs: number): OpenUIView {
+    s.runtime.sync(result);
+    const ctx = s.runtime.context();
+    const evalErrors: LangError[] = [];
+    const t0 = clock();
+    const root = evaluateRoot(result, { ctx, library: reactive, store: s.runtime.store, errors: evalErrors });
+    const t1 = clock();
+    const flat = flatten({
+      root,
+      library,
+      message,
+      streaming: !s.done,
+      ctx,
+      field: (form, name) => s.runtime.field(form, name),
+    });
+    const t2 = clock();
+    const errors = [
+      ...result.meta.errors.map((e) => toError(e, 'parser')),
+      ...evalErrors.map((e) => toError(e, 'runtime')),
+      ...s.runtime.takeErrors(),
+      ...flat.errors,
+      ...s.actionErrors,
+    ];
+    if (s.done && !root && result.meta.errors.every((e) => e.code !== 'no-root')) {
+      errors.push(toError({ code: 'no-root', component: '', path: '', message: 'the program has no root component' }, 'parser'));
+    }
+    const before = new Set(s.flat?.nodes.map((n) => n.id));
+    const after = new Set(flat.nodes.map((n) => n.id));
+    const prev = s.snapshot;
+    const next: OpenUIView = {
+      message,
+      revision: s.revision,
+      streaming: !s.done,
+      incomplete: result.meta.incomplete,
+      nodes: flat.nodes,
+      ...flat.tables,
+      // Emitted on change only: an unchanged list keeps the previous one.
+      errors: prev && JSON.stringify(prev.errors) === JSON.stringify(errors) ? prev.errors : errors,
+      events: [...s.runtime.events],
+      state: s.runtime.state(),
+      perf: {
+        chunks: s.chunks,
+        nodeCount: flat.nodes.length,
+        created: [...after].filter((id) => !before.has(id)).length,
+        retired: [...before].filter((id) => !after.has(id)).length,
+        parseMs,
+        evalMs: t1 - t0,
+        flattenMs: t2 - t1,
+      },
+    };
+    s.flat = flat;
+    const { revision: _r, perf: _p, ...same } = next;
+    if (prev) {
+      const { revision: _pr, perf: _pp, ...was } = prev;
+      if (JSON.stringify(was) === JSON.stringify(same)) return prev;
+    }
+    s.revision += 1;
+    next.revision = s.revision;
+    s.snapshot = next;
+    return next;
+  }
+
+  function update(message: string, content: string, done: boolean): OpenUIView {
+    const s = session(message);
+    if (!content.startsWith(s.content) || (s.done && content !== s.content)) {
+      // A new stream for this message: a fresh parser; typed values and state stay.
+      s.parser = createStreamingParser(schema, library.spec.root);
+      s.chunks = 0;
+    }
+    const changed = content !== s.content || done !== s.done;
+    if (!changed && s.snapshot) return s.snapshot;
+    if (content !== s.content) s.chunks += 1;
+    s.content = content;
+    s.done = done;
+    const t0 = clock();
+    const result = s.parser.set(content, done);
+    return render(message, s, result, clock() - t0);
+  }
+
+  const bridge: OpenUIBridge = {
+    view(message, text, done, base = '') {
+      const content = parseMessage(text, { streaming: !done }).content;
+      if (!base) return update(message, content, done);
+      const s = session(message);
+      if (!done) {
+        // The previous page stays while the patch streams (language.md §7).
+        const previous = sessions.get(base)?.snapshot;
+        return previous ?? update(message, '', false);
+      }
+      s.merged ??= mergeStatements(bridge.program(base), content, library.spec.root);
+      return update(message, s.merged, true);
+    },
+    async act(message, node, kind, value) {
+      const s = sessions.get(message);
+      const seq = (s?.runtime.events.length ?? 0) + 1;
+      if (!s?.flat) return { seq, ok: false, error: `no message ${message}` };
+      if (kind === 'edit') {
+        const field = s.flat.fields.get(node);
+        if (!field) return { seq, ok: false, error: `${node} is not a field` };
+        s.runtime.setField(field.form, field.name, value, field.binding);
+      } else {
+        const pressable = s.flat.pressables.get(node);
+        if (!pressable) return { seq, ok: false, error: `${node} has no action` };
+        if (!s.done) return { seq, ok: false, error: 'controls wait for the stream to end' };
+        s.actionErrors = [];
+        await s.runtime.run(pressable.plan, { node, label: pressable.label, form: pressable.form });
+        s.actionErrors = s.runtime.takeErrors();
+      }
+      // Re-render now, so the next `view` with the same text answers the new state.
+      s.snapshot = render(message, s, s.parser.getResult(s.done), 0);
+      return { seq: s.runtime.events.length, ok: true, error: '' };
+    },
+    program: (message) => sessions.get(message)?.content ?? '',
+    forget: (message) => void sessions.delete(message),
+    sources: {
+      openuiStream: ([url, run]) => streamProgram(url, run),
+      openuiView: ([message, text, done, base]) => bridge.view(message, text, done, base),
+      openuiAct: ([message, node, kind, value]) => bridge.act(message, node, kind === 'edit' ? 'edit' : 'press', value),
+    },
+  };
+  return bridge;
+}
+
+/**
+ * Reads an OpenUI Lang stream as server-sent events through Exact's
+ * `exactStream`, folding each `data` event's `t` field into the text. An `end`
+ * or `error` event ends it. `run` 0 asks for nothing.
+ */
+export function streamProgram(url: string, run: number): Promise<OpenUIStream> | OpenUIStream {
+  if (run === 0) return { text: '', done: false, chunks: 0 };
+  let text = '';
+  let chunks = 0;
+  let done = false;
+  const at = url.includes('?') ? '&' : '?';
+  return fetch(`${url}${at}run=${run}`, {
+    exactStream(event: { type: string; data: string }) {
+      if (event.type === 'end' || event.type === 'error') done = true;
+      else if (event.type === 'message' && event.data !== '') {
+        text += (JSON.parse(event.data) as { t: string }).t;
+        chunks += 1;
+      }
+      return { text, done, chunks };
+    },
+  } as RequestInit) as unknown as Promise<OpenUIStream>;
+}

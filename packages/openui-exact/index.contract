@@ -1,0 +1,4 @@
+// The package's Contract entry: the renderer and the shapes an app declares
+// its resources with. The generated levels stay inside the package.
+use OpenUIRenderer from "./renderer.contract"
+use UINode, TextProps, FieldOption, FormProps, TableColumn, TableProps, ChartSeries, ChartProps, SvgShape, SvgProps, OpenUIError, HostEvent, StateEntry, OpenUIPerf, OpenUIView, OpenUIStream, OpenUIAck from "./shapes.contract"

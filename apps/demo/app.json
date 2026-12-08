@@ -1,0 +1,20 @@
+{
+  "$schema": ".exact/checkout/scripts/app.schema.json",
+  "name": "OpenUI Exact",
+  "short_name": "OpenUI Exact",
+  "id": "dev.openui.exact",
+  "start_url": "/",
+  "display": "standalone",
+  "app": {
+    "id": "dev.openui.exact",
+    "name": "OpenUI Exact"
+  },
+  "host": {
+    "web": {}
+  },
+  "deploy": {
+    "store": {
+      "web": "0"
+    }
+  }
+}

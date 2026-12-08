@@ -1,0 +1,16 @@
+// A small coloured label; `tone` picks the system colour.
+use UINode from "../../shapes.contract"
+use Badge from "exact:content"
+
+fn tint(tone: string): option<string> = match tone {
+  case "green" => some("-exact-system-green"),
+  case "red" => some("-exact-system-red"),
+  else => none
+}
+
+component TagView
+  props
+    n: UINode
+  view
+    row testId=n.testId
+      Badge(label=n.label, tint=tint(n.tone))

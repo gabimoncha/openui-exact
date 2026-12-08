@@ -1,0 +1,8 @@
+// What a node draws when no view handles its type: its type name, muted.
+use UINode from "../../shapes.contract"
+
+component UnknownNode
+  props
+    n: UINode
+  view
+    text n.type testId=n.testId font="-exact-footnote" color="-exact-secondary-label"

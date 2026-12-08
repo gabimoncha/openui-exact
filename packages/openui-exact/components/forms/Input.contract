@@ -1,0 +1,15 @@
+// A text field. Each keystroke goes to the bridge as an edit of this node.
+use UINode, OpenUIView from "../../shapes.contract"
+
+component InputView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        input value=f.value placeholder=f.placeholder aria-label=(f.placeholder == "" ? f.name : f.placeholder)
+          input=edit(n.id) disabled=n.disabled testId=n.testId
+      case none
+        text n.label testId=n.testId

@@ -1,0 +1,11 @@
+// A run of text; `variant` "heading" draws it as a heading.
+use UINode from "../../shapes.contract"
+
+component TextView
+  props
+    n: UINode
+  view
+    if n.variant == "heading"
+      text n.label testId=n.testId role="heading" aria-level=2 font="-exact-title3"
+    else
+      text n.label testId=n.testId

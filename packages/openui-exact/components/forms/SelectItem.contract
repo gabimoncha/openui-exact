@@ -1,0 +1,8 @@
+// An option outside a Select: its label as text.
+use UINode from "../../shapes.contract"
+
+component SelectItemView
+  props
+    n: UINode
+  view
+    text n.label testId=n.testId

@@ -1,0 +1,32 @@
+{
+  "name": "openui-exact-workspace",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.4.5",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "exact": {
+    "repository": "https://github.com/expo/exact.git",
+    "commit": "4c5908cb6a78854bace3f23bf8ef59cd0e54bc5a"
+  },
+  "scripts": {
+    "setup:web": "bun tools/setup.ts web",
+    "setup:macos": "bun tools/setup.ts macos",
+    "setup:ios": "bun tools/setup.ts ios",
+    "dev": "bun tools/dev.ts",
+    "test": "bun tools/test.ts",
+    "check": "bun tools/check.ts",
+    "build": "bun --cwd packages/openui-exact run build",
+    "gen": "bun tools/gen-levels.ts",
+    "prompt": "bun packages/openui-exact/src/cli/prompt.ts",
+    "heavy": "bun tools/heavy-lock.ts"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "oxfmt": "latest",
+    "oxlint": "latest",
+    "tsrs": "latest"
+  }
+}

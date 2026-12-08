@@ -1,0 +1,24 @@
+// A table built from columns. A numeric column aligns its cells to the end.
+use UINode, OpenUIView from "../../shapes.contract"
+
+component TableView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    match ui.table.at(n.props)
+      case some(t)
+        table testId=n.testId
+          thead
+            tr
+              for c in t.columns key=c.key
+                th scope="col"
+                  text c.label
+          tbody
+            for r in range(t.rows) key=r
+              tr
+                for c in t.columns key=c.key
+                  td text-align=(c.numeric ? "end" : "start") font-variant-numeric="tabular-nums"
+                    text match c.cells.at(r) { case some(v) => v, case none => "" }
+      case none
+        text n.label testId=n.testId
