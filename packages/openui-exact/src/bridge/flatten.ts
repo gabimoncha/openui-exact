@@ -11,6 +11,7 @@ import {
 } from '@openuidev/lang-core';
 import type { Adapted, Adapter, Families, OpenUILibrary, TableFamily } from '../library/types.ts';
 import { timerRunningKey, type FieldType } from '../runtime/forms.ts';
+import { guardError, MAX_USES } from './guard.ts';
 import { ViewTypeValues, type OpenUIError, type UINode, type ViewType } from '../schema.ts';
 
 /** The suffix of the typed value that holds whether a Timer runs. */
@@ -184,6 +185,30 @@ function currentChildren(el: ElementNode, cached: ElementNode[]): ElementNode[] 
   });
 }
 
+/** How many element uses `roots` expand to, each shared element counted once per use; stops past MAX_USES. */
+function uses(roots: ElementNode[]): number {
+  const sizes = new Map<ElementNode, number>();
+  const size = (el: ElementNode): number => {
+    const known = sizes.get(el);
+    if (known !== undefined) return known;
+    let n = 1;
+    const visit = (value: unknown): void => {
+      if (n > MAX_USES) return;
+      if (isElementNode(value)) n += size(value);
+      else if (Array.isArray(value)) for (const item of value) visit(item);
+    };
+    for (const name in el.props) visit(el.props[name]);
+    sizes.set(el, n);
+    return n;
+  };
+  let total = 0;
+  for (const el of roots) {
+    total += size(el);
+    if (total > MAX_USES) break;
+  }
+  return total;
+}
+
 const blank = (id: string, parent: string, depth: number, type: string): UINode => ({
   id,
   testId: '',
@@ -254,6 +279,8 @@ export function flatten(input: FlattenInput): Flat {
   /** How many times each component id is on the page so far. */
   const components = new Map<string, number>([[rootId, 1]]);
   let tooDeep = false;
+  /** Children below the last drawn level. */
+  const undrawn: ElementNode[] = [];
 
   for (let at = 0; at < queue.length; at++) {
     const { el, id, parent, depth, form } = queue[at]!;
@@ -345,6 +372,7 @@ export function flatten(input: FlattenInput): Flat {
     const children = reused ? currentChildren(el, own) : own;
     if (depth + 1 >= MAX_DEPTH) {
       tooDeep ||= children.length > 0;
+      undrawn.push(...children);
       continue;
     }
     node.childStart = queue.length;
@@ -380,6 +408,18 @@ export function flatten(input: FlattenInput): Flat {
     node.testId = `${message}:${components.get(component) === 1 ? component : node.id}`;
   }
 
+  // Statements a page uses twice share one element, so references that double
+  // at each level expand past any page while the drawn levels stay small.
+  if (flat.nodes.length + uses(undrawn) > MAX_USES) {
+    return {
+      ...flat,
+      nodes: [],
+      tables: { text: [], form: [], table: [], chart: [], svg: [], layout: [] },
+      pressables: new Map(),
+      fields: new Map(),
+      errors: [guardError('too-large', `the page expands to more than ${MAX_USES} elements; nothing is drawn`)],
+    };
+  }
   if (tooDeep) {
     flat.errors.push({
       source: 'runtime',
