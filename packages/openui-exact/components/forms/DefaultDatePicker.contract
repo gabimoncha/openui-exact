@@ -20,6 +20,7 @@ component DefaultDatePickerView
             value=f.value
             min=f.minDate
             max=f.maxDate
+            max-width="100%"
             change=picked(n.id)
             aria-label=(f.label != "" ? f.label : f.name)
             aria-required=f.required

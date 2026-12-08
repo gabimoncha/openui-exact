@@ -44,7 +44,7 @@ component DefaultRadioGroupView
                     align-items="flex-start"
                     gap=8
                     padding=(n.variant == "cards" ? 12 : 6)
-                    image (f.value == o.value ? "symbol:select-fill" : "symbol:select") aria-hidden=true
+                    image (f.value == o.value ? "symbol:select-fill" : "symbol:circle") aria-hidden=true
                     column display="flex" flex-direction="column" gap=2 align-items="flex-start"
                       text o.label
                       match f.notes.at(i)

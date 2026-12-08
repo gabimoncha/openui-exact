@@ -23,7 +23,7 @@ component DefaultTimerView
             font="-exact-title1"
             font-variant-numeric="tabular-nums"
             testId=`${n.testId}/time`
-          row display="flex" gap=8
+          row display="flex" flex-wrap="wrap" gap=8
             button press=edit(n.id, f.running ? "pause" : "start")
               disabled=n.disabled
               buttonStyle="filled"

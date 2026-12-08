@@ -12,6 +12,8 @@ component DefaultSegmentedControlView
         row role="radiogroup"
           aria-label=f.name
           align-self=(f.block ? "stretch" : "flex-start")
+          max-width="100%"
+          flex-wrap="wrap"
           testId=n.testId
           for o in f.options key=o.value
             button role="radio"
