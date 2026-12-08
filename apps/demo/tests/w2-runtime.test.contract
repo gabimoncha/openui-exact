@@ -1,0 +1,37 @@
+// W2 runtime on the web host, fixtures library: the Level 2 events the bridge
+// sends (language.md §6.3) reach the app with the spec's form state and
+// messages, one press at a time, after the reply ended.
+answer stream "http://127.0.0.1:4350/stream" with 200
+  event { "t": "$sel = \"a\"\n$note = \"old\"\nroot = Stack([Form(\"contact\", [email, send]), docs, copy, note])\n" }
+  event { "t": "email = Input(\"email\", \"Email\")\nsend = Button(\"Send\", Action([@Set($note, \"new\"), @ToAssistant(\"Send\")]))\n" } after 100
+  event { "t": "docs = Button(\"Docs\", @OpenUrl(\"https://openui.com\"))\ncopy = Button(\"Copy\", @CopyToClipboard(\"hello\"))\nnote = Button(\"Note\", Action([@Set($note, \"newer\"), @ToAssistant(\"Noted\")]))\n" } after 200
+  event "" name "end" after 300
+
+// Catches: a form event without its form's fields as { value, componentType },
+// an @OpenUrl or custom action event that carries a message, and a later step
+// that reads the state from before an earlier @Set of the same action.
+test "presses send the spec's events and form state"
+  tap "demo-stream"
+  clock +300
+  expect text "demo-status" == "3 chunks, 7 nodes, done"
+  type "demo-1:email" "a@b.co"
+  clock data
+  tap "demo-1:send"
+  clock data
+  expect text "demo-event-1" == "Sent: Send"
+  expect state ui.events.0.formState == "{\"contact\":{\"email\":{\"value\":\"a@b.co\",\"componentType\":\"input\"}}}"
+  tap "demo-1:docs"
+  clock data
+  expect state ui.events.1.type == "open_url"
+  expect state ui.events.1.message == ""
+  expect state ui.events.1.params == "{\"url\":\"https://openui.com\"}"
+  tap "demo-1:copy"
+  clock data
+  expect state ui.events.2.type == "CopyToClipboard"
+  expect state ui.events.2.message == ""
+  tap "demo-1:note"
+  clock data
+  expect text "demo-event-4" == "Sent: Noted"
+  expect state ui.events.3.formState == "{\"$sel\":\"a\",\"$note\":\"newer\"}"
+  expect state ui.state.0.value == "\"newer\""
+  expect state ui.errors == []
