@@ -5,7 +5,8 @@
 //   bun tools/gen-library.ts --check   exit 1 when a file is out of date
 //
 // For each library in src/library/libraries.ts (the spec is the fixtures
-// library's vendored library.json, and the default library's `toSpec()`):
+// library's vendored library.json, and what `buildDefaultLibrary()` makes from
+// the default library's zod schemas):
 //   components/generated/<library>.contract   a named enum per string-enum prop
 //   src/library/generated/<library>.ts        the same enums, and `<Library>Props`,
 //                                             each component's props, for its adapter
@@ -21,13 +22,17 @@
 // member into a Rust variant; two members that would become one are refused
 // here, as the compiler would refuse them.
 import { resolve } from 'node:path';
-import { libraries } from '../packages/openui-exact/src/library/libraries.ts';
+import { buildDefaultLibrary } from '../packages/openui-exact/src/library/default.ts';
+import { libraries as registered } from '../packages/openui-exact/src/library/libraries.ts';
 import { generatePrompt } from '../packages/openui-exact/src/library/library.ts';
 import type { OpenUILibrary } from '../packages/openui-exact/src/library/types.ts';
 import { PACKAGE, ROOT } from './exact.ts';
 import { emit, finish, formatted, header } from './gen-util.ts';
 
 type Json = Record<string, unknown>;
+
+/** The registered libraries, with the default one made from its zod schemas rather than its generated spec. */
+const libraries: Record<string, OpenUILibrary> = { ...registered, default: buildDefaultLibrary() };
 
 const CONTRACTS = resolve(PACKAGE, 'components/generated');
 const TS = resolve(PACKAGE, 'src/library/generated');

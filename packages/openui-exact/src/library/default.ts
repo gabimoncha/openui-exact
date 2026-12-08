@@ -4,6 +4,14 @@
 // (`YouTube`, `HtmlView`, `Math`, `Flashcard`, `Celebration`), plus native
 // `Tabs`/`TabItem` and `Accordion`/`AccordionItem` added through `extendLibrary`.
 //
+// `buildDefaultLibrary()` makes it from the zod schemas with lang-core; that
+// is the source, and tools/gen-library.ts writes its spec to
+// generated/default.spec.json. `defaultLibrary` reads that file, so an app
+// loads no lang-core `createLibrary` at start: it mints an id with
+// `crypto.randomUUID()`, which Exact refuses while a module initializes, and
+// derives every JSON Schema on each start. `bun run check` fails when the
+// file differs from what the zod schemas give.
+//
 // Its adapters are placeholders until each group's views land: a component
 // with a child slot is a generic container, anything else a leaf that shows
 // its main text. A group's workstream replaces them with typed adapters.
@@ -12,16 +20,15 @@ import { z } from 'zod/v4';
 import { componentGroups, functions, intelligentComponents } from '../../vendor/intelligent-ui/lib/library.ts';
 import { children as nodes } from '../../vendor/intelligent-ui/lib/schemas.ts';
 import type { DefaultProps } from './generated/default.ts';
-import { extendLibrary, fromLangCore } from './library.ts';
+import spec from './generated/default.spec.json';
+import { defineLibrary, extendLibrary, fromLangCore } from './library.ts';
 import { list, text } from './props.ts';
-import type { Adapter, AdapterMap, OpenUILibrary } from './types.ts';
+import type { Adapter, AdapterMap, LibraryFunction, OpenUILibrary, OpenUISpec } from './types.ts';
 
 type Json = Record<string, unknown>;
 
 export const DEFAULT_LIBRARY_ID = 'openui-exact';
 export const DEFAULT_LIBRARY_VERSION = '0.1.0';
-
-const base = createLibrary({ root: 'Col', components: intelligentComponents, functions, componentGroups });
 
 const TabItem = defineComponent({
   name: 'TabItem',
@@ -51,7 +58,11 @@ const Accordion = defineComponent({
   component: null,
 });
 
+const added = [TabItem, Tabs, AccordionItem, Accordion];
+type Added = 'TabItem' | 'Tabs' | 'AccordionItem' | 'Accordion';
+
 const MAIN_TEXT = ['title', 'label', 'text', 'name', 'value', 'content'];
+const INPUTS = new Set(componentGroups.find((g) => g.name === 'Inputs')?.components ?? []);
 
 /** The props of a component's schema that hold child components. */
 function childSlots(schema: Json, components: Set<string>): string[] {
@@ -67,7 +78,7 @@ function childSlots(schema: Json, components: Set<string>): string[] {
 }
 
 /** A placeholder adapter, chosen from the component's JSON Schema. */
-function placeholder(name: string, schema: Json, components: Set<string>, inputs: Set<string>): Adapter {
+function placeholder(name: string, schema: Json, components: Set<string>): Adapter {
   const slots = childSlots(schema, components);
   const props = (schema.properties ?? {}) as Json;
   const labelKey = MAIN_TEXT.find((key) => key in props);
@@ -86,35 +97,51 @@ function placeholder(name: string, schema: Json, components: Set<string>, inputs
     };
   }
   return {
-    control: inputs.has(name) || 'action' in props,
+    control: INPUTS.has(name) || 'action' in props,
     adapt: ({ props: p }) => ({ node: { label: labelKey ? text(p[labelKey]) : '' } }),
   };
 }
 
-const added = [TabItem, Tabs, AccordionItem, Accordion];
-type Added = 'TabItem' | 'Tabs' | 'AccordionItem' | 'Accordion';
+/** A placeholder adapter for each component of a spec. */
+function placeholders(of: {
+  components: Record<string, unknown>;
+  schema?: { $defs?: unknown };
+}): Record<string, Adapter> {
+  const defs = (of.schema?.$defs ?? {}) as Record<string, Json>;
+  const components = new Set(Object.keys(of.components));
+  return Object.fromEntries([...components].map((name) => [name, placeholder(name, defs[name] ?? {}, components)]));
+}
 
-const adapters = (() => {
-  const all = createLibrary({ components: [...intelligentComponents, ...added] });
-  const defs = ((all.toJSONSchema() as { $defs?: Record<string, Json> }).$defs ?? {}) as Record<string, Json>;
-  const components = new Set(Object.keys(all.components));
-  const inputs = new Set(componentGroups.find((g) => g.name === 'Inputs')?.components ?? []);
-  return Object.fromEntries(
-    [...components].map((name) => [name, placeholder(name, defs[name] ?? {}, components, inputs)]),
-  ) as AdapterMap<DefaultProps>;
-})();
-
-/** Intelligent UI as vendored, before Tabs and Accordion join. */
-const { TabItem: _t, Tabs: _ts, AccordionItem: _a, Accordion: _as, ...baseAdapters } = adapters;
-const intelligentUI = fromLangCore<Omit<DefaultProps, Added>>(
-  base,
-  { id: DEFAULT_LIBRARY_ID, version: DEFAULT_LIBRARY_VERSION },
-  baseAdapters,
+const implementations: Record<string, LibraryFunction> = Object.fromEntries(
+  functions.map((fn) => [fn.name, fn.fn as LibraryFunction]),
 );
 
-export const defaultLibrary: OpenUILibrary = extendLibrary(intelligentUI, {
-  id: DEFAULT_LIBRARY_ID,
-  components: {
-    add: added.map((component) => ({ component, adapter: adapters[component.name as Added] as Adapter })),
-  },
-});
+/**
+ * Makes the default library from its zod schemas, through lang-core and
+ * `extendLibrary`. Call it inside a function, never while a module loads:
+ * lang-core's `createLibrary` mints an id with `crypto.randomUUID()`.
+ */
+export function buildDefaultLibrary(): OpenUILibrary {
+  const base = createLibrary({ root: 'Col', components: intelligentComponents, functions, componentGroups });
+  const all = createLibrary({ components: [...intelligentComponents, ...added] });
+  const adapters = placeholders({ components: all.components, schema: all.toJSONSchema() }) as AdapterMap<DefaultProps>;
+  const { TabItem: _t, Tabs: _ts, AccordionItem: _a, Accordion: _as, ...baseAdapters } = adapters;
+  const intelligentUI = fromLangCore<Omit<DefaultProps, Added>>(
+    base,
+    { id: DEFAULT_LIBRARY_ID, version: DEFAULT_LIBRARY_VERSION },
+    baseAdapters,
+  );
+  return extendLibrary(intelligentUI, {
+    id: DEFAULT_LIBRARY_ID,
+    components: {
+      add: added.map((component) => ({ component, adapter: adapters[component.name as Added] as Adapter })),
+    },
+  });
+}
+
+/** The default library, from its generated spec. */
+export const defaultLibrary: OpenUILibrary = defineLibrary<DefaultProps>(
+  spec as unknown as OpenUISpec,
+  placeholders(spec) as AdapterMap<DefaultProps>,
+  implementations,
+);
