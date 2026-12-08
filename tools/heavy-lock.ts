@@ -6,8 +6,14 @@
 //
 // The lock is a file created exclusively at /tmp/openui-exact-heavy.lock that
 // holds the owner's pid, command and folder. A lock whose pid is gone is stale
-// and is taken over. A waiting run prints the holder once and retries.
+// and is taken over. A waiting run prints the holder once and retries. Ctrl-C
+// goes to the command's whole process group, and the lock goes back once the
+// command has exited.
+import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
+import { constants } from 'node:os';
+
+const osSignals = constants.signals as Record<string, number>;
 
 export const LOCK = process.env.OPENUI_EXACT_HEAVY_LOCK ?? '/tmp/openui-exact-heavy.lock';
 const RETRY_MS = 2000;
@@ -72,12 +78,66 @@ export async function acquire(command: string, wait = true): Promise<void> {
   if (cleanup) return;
   cleanup = true;
   process.on('exit', release);
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
+  for (const signal of SIGNALS)
     process.on(signal, () => {
+      // A caller with its own handler (runHeld, dev.ts) stops its children first,
+      // then releases; the lock stays held until they have exited.
+      if (process.listenerCount(signal) > 1) return;
       release();
-      // A caller with its own handler (dev.ts stops its children) decides when to exit.
-      if (process.listenerCount(signal) === 1) process.exit(130);
+      process.exit(130);
     });
+}
+
+const SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+/** A child in its own process group, so a signal reaches everything it started. */
+export type Held = { pid: number; exited: Promise<number>; stop(signal?: NodeJS.Signals): Promise<number> };
+
+export function spawnGroup(
+  command: string[],
+  options: { cwd?: string; env?: Record<string, string | undefined>; stdout?: 'inherit' | 'pipe' } = {},
+): Held & { stdout: NodeJS.ReadableStream | null } {
+  const child = spawn(command[0]!, command.slice(1), {
+    cwd: options.cwd,
+    env: options.env ?? process.env,
+    // Its own group is not the terminal's foreground group, so it reads no terminal input.
+    stdio: ['ignore', options.stdout ?? 'inherit', 'inherit'],
+    detached: true,
+  });
+  const exited = new Promise<number>((done) =>
+    child.on('exit', (code, signal) => done(code ?? (signal ? 128 + (osSignals[signal] ?? 0) : 1))),
+  );
+  const pid = child.pid ?? -1;
+  return {
+    pid,
+    exited,
+    stdout: child.stdout,
+    stop(signal = 'SIGTERM') {
+      try {
+        process.kill(-pid, signal);
+      } catch {}
+      return exited;
+    },
+  };
+}
+
+/**
+ * Runs `command` while holding the lock. A signal goes to the command's whole
+ * process group; the lock goes back only after the command has exited.
+ */
+export async function runHeld(
+  label: string,
+  command: string[],
+  options: { cwd?: string; env?: Record<string, string | undefined>; wait?: boolean } = {},
+): Promise<number> {
+  await acquire(label, options.wait ?? true);
+  const child = spawnGroup(command, options);
+  const forward = (signal: NodeJS.Signals) => void child.stop(signal);
+  for (const signal of SIGNALS) process.on(signal, forward);
+  const code = await child.exited;
+  for (const signal of SIGNALS) process.off(signal, forward);
+  release();
+  return code;
 }
 
 /** Runs `fn` while holding the lock, then gives it back. */
@@ -104,13 +164,9 @@ if (import.meta.main) {
     process.exit(2);
   }
   try {
-    await acquire(command.join(' '), wait);
+    process.exit(await runHeld(command.join(' '), command, { wait }));
   } catch (error) {
     console.error((error as Error).message);
     process.exit(75);
   }
-  const proc = Bun.spawn(command, { stdio: ['inherit', 'inherit', 'inherit'] });
-  const code = await proc.exited;
-  release();
-  process.exit(code);
 }

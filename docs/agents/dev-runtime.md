@@ -2,7 +2,9 @@
 
 ## Start
 
-`bun run dev` starts the replay server and Exact's web dev loop, and prints `openui-exact dev ready: <url> (replay server on :<port>)` once the page is served. Each takes the first free port from 4350 and 8765, so another worktree's `dev` can run beside it; the demo's build reads the replay server's origin from `OPENUI_STREAM_ORIGIN`, which `dev` sets. Ctrl-C stops both.
+`bun run dev` starts the replay server and Exact's web dev loop, and prints `openui-exact dev ready: <url> (replay server on :<port>)` once the page is served. The replay server binds the first free port from 4350 and Exact picks the page's (`EXACT_PORT` names one), so another worktree's `dev` can run beside it; the demo's build reads the replay server's origin from `OPENUI_STREAM_ORIGIN`, which `dev` sets. Ctrl-C stops both.
+
+`dev` holds the heavy lock until the first web build is served, since it can build Exact's Rust tools. The rebuilds on each save after that run without the lock.
 
 ## Drive
 
@@ -19,12 +21,11 @@ bun exact.mjs agent web --url <dev url> --json \
 
 - `clock until state <path> == <JSON> within <ms>` waits for a stream state; `state ui.<field>` reads the bridge's snapshot.
 - The snapshot is the agent hook: `ui.perf` (chunks, nodeCount, created and retired ids in the last update, timings when the bridge has a clock), `ui.errors` (the spec's error objects, `[]` when clean), `ui.state` (each `$variable` as JSON), `ui.events` (host events from `@ToAssistant`, `@OpenUrl`, custom actions).
-- Every OpenUI node's `testId` is `<message>:<component id>`: the statement name, or `name.n` for the nth inline call in statement `name`. A component used more than once on the page takes its full id instead, the path from the root (`root/order/row`). The demo's message is `demo-<run>`, so the first stream's Save button is `demo-1:save`.
-- A node's `id`, which Contract keys its view by and `openuiAct` takes, is that path; a reference that arrives later never changes an id already drawn.
+- Every OpenUI node's `testId` is `<message>:<component id>` (the statement name, or `name.n` for the nth inline call in statement `name`) while that id is unique on the page; `docs/agents/architecture.md` says what a repeated one takes. The demo's message is `demo-<run>`, so the first stream's Save button is `demo-1:save`.
 
 ## Test
 
-`app.test.contract` replaces the server with `answer stream` events and moves time with `clock +<ms>`, so each chunk lands at a known step. `bun run test` runs it on the web; `bun run test -- macos` on macOS under the heavy lock.
+`app.test.contract` replaces the server with `answer stream` events and moves time with `clock +<ms>`, so each chunk lands at a known step. `bun run test` runs it on the web, `bun run test -- macos` on macOS, each under the heavy lock from start to end. The first web run provisions the test browser through Exact's setup, which downloads Playwright's Chromium unless `CHROME` names one; `setup:web` downloads none.
 
 ## Native hosts
 

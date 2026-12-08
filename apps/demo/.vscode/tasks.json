@@ -4,7 +4,7 @@
     {
       "label": "contract: build this file",
       "type": "shell",
-      "command": "bun exact.mjs contract build \"${file}\"",
+      "command": "bun ../../tools/heavy-lock.ts -- bun exact.mjs contract build \"${file}\"",
       "problemMatcher": "$exact-contract",
       "presentation": {
         "reveal": "silent",
@@ -14,7 +14,7 @@
     {
       "label": "contract: format this file",
       "type": "shell",
-      "command": "bun exact.mjs contract fmt \"${file}\"",
+      "command": "bun ../../tools/heavy-lock.ts -- bun exact.mjs contract fmt \"${file}\"",
       "problemMatcher": "$exact-contract",
       "presentation": {
         "reveal": "silent",

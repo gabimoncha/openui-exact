@@ -2,14 +2,16 @@
 // on an Exact host through `answer stream` and `clock`, no server needed.
 //
 //   bun run test            web
-//   bun run test -- macos   macOS, under the heavy-job lock
+//   bun run test -- macos   macOS
 //
-// The first compile can build Exact's Rust compiler, so it runs under the heavy
-// lock; a web test then runs without it, a native one holds it throughout.
+// Exact's test run builds (Rust tools on a cold checkout, an app for a native
+// host), so it runs under the heavy lock from start to end. On the web, a
+// missing test browser is provisioned first through Exact's own setup, which
+// downloads Playwright's Chromium unless CHROME names one.
 import { resolve } from 'node:path';
 import { DEMO, run } from './exact.ts';
-import { acquire, withLock } from './heavy-lock.ts';
-import { ensureExact } from './pin-exact.ts';
+import { runHeld } from './heavy-lock.ts';
+import { ensureExact, reinstallExact } from './pin-exact.ts';
 
 const host = process.argv[2] ?? 'web';
 if (!['web', 'macos', 'ios'].includes(host)) {
@@ -18,12 +20,35 @@ if (!['web', 'macos', 'ios'].includes(host)) {
 }
 
 run([process.execPath, 'test']);
+const exact = ensureExact();
 // The tests answer the stream at the default origin, so the build must not take another.
-const env = { EXACT: ensureExact(), OPENUI_STREAM_ORIGIN: undefined };
+const env = { ...process.env, EXACT: exact, EXACT_APP_DIR: DEMO, OPENUI_STREAM_ORIGIN: undefined };
 run([process.execPath, 'run', 'build']);
-const launcher = resolve(DEMO, 'exact.mjs');
-await withLock('contract build (test warm-up)', () =>
-  run([process.execPath, launcher, 'contract', 'build', 'app.contract', '--json', '--errors-only'], { cwd: DEMO, env }),
-);
-if (host !== 'web') await acquire(`exact test ${host}`);
-run([process.execPath, launcher, 'test', host], { cwd: DEMO, env });
+
+const cli = resolve(exact, 'scripts/exact.mjs');
+if (host === 'web') {
+  const check = Bun.spawnSync([process.execPath, cli, 'setup', '--check', '--platform', 'web'], {
+    cwd: DEMO,
+    env,
+    stderr: 'pipe',
+  });
+  if (/^(needed|MISSING)\s+Chrome/m.test(check.stdout.toString() + check.stderr.toString())) {
+    console.log('no test browser yet: running Exact setup --platform web to provision one');
+    const code = await runHeld(
+      'exact setup --platform web (test browser)',
+      [process.execPath, cli, 'setup', '--platform', 'web'],
+      {
+        cwd: DEMO,
+        env,
+      },
+    );
+    reinstallExact(exact);
+    if (code !== 0) process.exit(code);
+  }
+}
+
+const code = await runHeld(`exact test ${host}`, [process.execPath, resolve(DEMO, 'exact.mjs'), 'test', host], {
+  cwd: DEMO,
+  env,
+});
+process.exit(code);
