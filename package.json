@@ -17,7 +17,8 @@
     "build": "bun packages/openui-exact/build.ts",
     "gen": "bun tools/gen-levels.ts",
     "prompt": "bun packages/openui-exact/src/cli/prompt.ts",
-    "heavy": "bun tools/heavy-lock.ts"
+    "heavy": "bun tools/heavy-lock.ts",
+    "bench": "bun packages/openui-exact/bench/flatten.ts"
   },
   "devDependencies": {
     "@types/bun": "latest",

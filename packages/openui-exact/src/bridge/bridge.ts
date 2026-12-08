@@ -191,6 +191,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     for (const node of flat.nodes) if (!before.delete(node.id)) created += 1;
     const prev = s.snapshot;
     s.flat = flat;
+    s.memo = flat.memo;
     s.revision += 1;
     s.snapshot = {
       message,
