@@ -12,17 +12,20 @@ An OpenUI Lang renderer for Expo Exact: `packages/openui-exact` streams OpenUI L
 - Exact's tests drive deterministically with `answer stream` and `clock`; a test waits on a clock step, never on `sleep()`.
 - `fixtures/spec/1.0` is vendored byte for byte from thesysdev/openui (`UPSTREAM`); refresh it whole.
 - Write every PR body from `.github/pull_request_template.md`.
+- The checks are local, with no CI: `check`, `test` and `test:e2e` are the gates. The git hooks of `poly.toml` (`poly hooks install`, which setup runs) check each commit and run `check` on push. After an edit to `poly.toml` `[hooks]`, run `poly trust`.
 
 ## Commands
 
-| Command           | Use                                                                                                                                        |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `mise run setup`  | Install packages, ready the pinned Exact, build the package, ready the web host.                                                           |
-| `mise run check`  | Generated files, lint, format, Contract build and format, type checks, OpenUI Lang, wire formats, no-tells. Run it before you report done. |
-| `mise run gen`    | Regenerate every generated file from its source.                                                                                           |
-| `mise run test`   | `bun test`, then the demo's Exact tests on the web (`-- macos` for macOS).                                                                 |
-| `mise run dev`    | Serve the demo on the web with the replay server.                                                                                          |
-| `mise run prompt` | Print a library's system prompt.                                                                                                           |
+| Command             | Use                                                                                                                                  |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `mise run setup`    | Install packages and git hooks, ready the pinned Exact, build the package, ready the web host.                                       |
+| `mise run check`    | Generated files, lint, format, Contract build and format, `tsc`, OpenUI Lang, wire formats, no-tells. Run it before you report done. |
+| `mise run fix`      | Fix what lint can fix and format every file, Contract included.                                                                      |
+| `mise run gen`      | Regenerate every generated file from its source.                                                                                     |
+| `mise run test`     | `bun test`, then the demo's Exact tests on the web (`-- macos` for macOS).                                                           |
+| `mise run test:e2e` | The demo's user journeys in a browser with e2e; starts `dev` itself.                                                                 |
+| `mise run dev`      | Serve the demo on the web with the replay server.                                                                                    |
+| `mise run prompt`   | Print a library's system prompt.                                                                                                     |
 
 Each task has a `bun run` twin with the same name, for a clone without mise.
 
@@ -30,10 +33,12 @@ Each task has a `bun run` twin with the same name, for a clone without mise.
 
 - Adding a component, a library, or a bridge or runtime feature: `docs/agents/architecture.md`.
 - Running, driving, or measuring the demo on a host: `docs/agents/dev-runtime.md`.
+- Changing a lint or format rule, a git hook, or an e2e journey: `docs/agents/checks.md`.
 
 ## Project map
 
 - `packages/openui-exact/`: the library. `src/bridge` (parse, evaluate, flatten), `src/runtime` (state, fields, actions), `src/library` (specs, adapters, `extendLibrary`, prompts; `generated/`), `src/wire` (zod schemas of the wire and file formats); `components/<group>/` (Contract views), `components/generated/` (enums), `levels.contract` (generated), `renderer.contract` (`OpenUIRenderer`); `vendor/intelligent-ui/` (the default library's upstream schemas and functions).
 - `apps/demo/`: the Exact demo app; its seed points at `../../vendor/exact`.
 - `apps/server/`: Bun SSE replay of `fixtures/streams/*.jsonl`.
-- `tools/`: setup, pin, heavy lock, level generator, check and test runners.
+- `apps/demo/e2e/`: e2e journeys (`e2e.config.ts`).
+- `tools/`: setup, pin, heavy lock, level generator, check, fix and test runners.

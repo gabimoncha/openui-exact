@@ -5,7 +5,8 @@
 // - pin: apps/demo/exact.mjs records the commit the root package.json pins
 // - gen-library, gen-seam, gen-levels: every generated file matches its
 //   generator (`bun run gen` rewrites them)
-// - oxlint, oxfmt: lint and format
+// - poly-lint, poly-fmt: polylint lints and checks the format of every file
+//   but Contract and the vendored ones (poly.toml); `bun run fix` fixes both
 // - contract-fmt: every .contract file of the package and the demo is as
 //   `contract fmt` writes it
 // - build: openui-exact's dist/ (JS and declarations)
@@ -13,8 +14,9 @@
 //   lang-core's runtime telemetry sends nothing (tools/check-telemetry.ts)
 // - contract: the demo compiles (with the package's Contract) and Exact
 //   type-checks app.ts against the built package; this writes app.contract.d.ts
-// - tsrs: the repo's TypeScript, including apps/demo/tools/seam-types.ts, which
-//   compares Exact's generated types with the package's, both ways
+// - tsc: TypeScript 7 type-checks the repo's TypeScript, including
+//   apps/demo/tools/seam-types.ts, which compares Exact's generated types
+//   with the package's, both ways
 // - no-tells: no literal colour, font size or weight in the Contract
 // - oui-lint: the recorded streams and the spec's error-free programs parse
 //   with no error; so do the Intelligent UI examples under fixtures/upstream,
@@ -168,25 +170,13 @@ const steps: Step[] = [
   ['gen-library', () => spawn([bun, 'tools/gen-library.ts', '--check'])],
   ['gen-seam', () => spawn([bun, 'tools/gen-seam.ts', '--check'])],
   ['gen-levels', () => spawn([bun, 'tools/gen-levels.ts', '--check'])],
-  [
-    'oxlint',
-    () =>
-      spawn([
-        bin('oxlint'),
-        '--deny-warnings',
-        'packages',
-        'tools',
-        'apps/server',
-        'apps/demo/app.ts',
-        'apps/demo/tools',
-      ]),
-  ],
-  ['oxfmt', () => spawn([bin('oxfmt'), '--check', '.'])],
+  ['poly-lint', () => spawn([bin('poly'), 'lint', '--quiet', '.'])],
+  ['poly-fmt', () => spawn([bin('poly'), 'fmt', '--quiet', '.'])],
   ['contract-fmt', contractFmt],
   ['build', () => spawn([bun, 'run', 'build'])],
   ['telemetry', () => spawn([bun, 'tools/check-telemetry.ts'])],
   ['contract', () => contractBuild(DEMO)],
-  ['tsrs', () => spawn([bin('tsrs'), '-p', 'tsconfig.json'])],
+  ['tsc', () => spawn([bin('tsc'), '-p', 'tsconfig.json'])],
   ['no-tells', () => spawn([bun, resolve(exact, 'scripts/no-tells.mjs'), PACKAGE, DEMO])],
   ['oui-lint', ouiLint],
   ['wire', wire],
