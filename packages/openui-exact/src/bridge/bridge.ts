@@ -268,7 +268,9 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         const previous = sessions.get(base)?.snapshot;
         return previous ?? update(message, '', false);
       }
-      s.merged ??= mergeStatements(bridge.program(base), content, library.spec.root);
+      // Garbage collection starts at the `root` statement; a program without one
+      // keeps every statement (language.md §7).
+      s.merged ??= mergeStatements(bridge.program(base), content, 'root');
       return update(message, s.merged, true);
     },
     async act(message, node, kind, value) {

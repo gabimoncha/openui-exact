@@ -1,9 +1,4 @@
 {
-  "level1:editing/002-delete-and-gc": {
-    "reason": "The edit merge passes the root component name (Stack) to mergeStatements as the root statement id, so garbage collection never starts at `root` and keeps the orphan `c` (bridge/bridge.ts:268).",
-    "owner": "W2 runtime",
-    "match": "^(orphans: expected \\[\\], got \\[\"c\"\\]|statements: expected \\[\"root\",\"\\$x\",\"a\"\\], got \\[\"root\",\"\\$x\",\"a\",\"c\"\\])$"
-  },
   "level1:state/005-validation-rules": {
     "reason": "The runtime has no validate(value, rules), and no rule ever sets a field's error: the fixtures Input adapter always writes FormProps.error \"\" (library/fixtures.ts:56).",
     "owner": "W4 forms",
