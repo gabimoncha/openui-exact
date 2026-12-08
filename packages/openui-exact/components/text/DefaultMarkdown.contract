@@ -17,6 +17,7 @@ component DefaultMarkdownView
               table testId=`${n.testId}/table-${i}`
                 thead
                   tr
+                    // exact-accept lower-key-position
                     for c, j in r.text.split("\n").slice(0, 1).map(h => h.split("\t")).flat() key=j
                       th scope="col"
                         text c
