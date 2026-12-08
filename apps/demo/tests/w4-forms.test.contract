@@ -73,6 +73,9 @@ test "every control writes its binding with the binding's JSON type"
   tap "default-1:more"
   clock data
   expect state ui.state.8.value == "3"
+  type "default-1:qty" "5"
+  clock data
+  expect state ui.state.8.value == "5"
   tap "default-1:agree"
   clock data
   expect state ui.state.0.value == "true"
@@ -103,9 +106,11 @@ test "a Form's send waits until every field passes its rules, and the refused pr
   clock data
   expect text "demo-event-1" == "Sent: Order sent"
   expect state ui.events.0.formName == "order"
+  expect state ui.events.0.formState == "{\"order\":{\"Name\":{\"value\":\"Ada\",\"componentType\":\"input\"},\"Quantity\":{\"value\":2,\"componentType\":\"input\"},\"Note\":{\"value\":\"\",\"componentType\":\"textarea\"},\"size\":{\"value\":\"m\",\"componentType\":\"segmentedcontrol\"},\"Drink\":{\"value\":\"Tea\",\"componentType\":\"select\"},\"Volume\":{\"value\":40,\"componentType\":\"slider\"},\"I agree to the terms\":{\"value\":true,\"componentType\":\"checkbox\"},\"Plan\":{\"value\":\"basic\",\"componentType\":\"radiogroup\"},\"Day\":{\"value\":\"2026-12-20\",\"componentType\":\"datepicker\"}}}"
 
-// Catches: a Timer whose buttons do not reach its seconds and running flag.
-test "a Timer starts, pauses and resets"
+// Catches: a Timer that does not count down on the clock, keeps counting while
+// paused, or does not go back to its declared seconds on reset.
+test "a Timer counts down while it runs, holds while paused, and resets"
   tap "demo-library-default"
   clock +400
   expect text "default-1:timer/time" == "1:30"
@@ -113,12 +118,18 @@ test "a Timer starts, pauses and resets"
   tap "default-1:timer/toggle"
   clock data
   expect text "default-1:timer/toggle" == "Pause"
+  clock +3000
+  expect text "default-1:timer/time" == "1:27"
+  expect state ui.state.3.value == "87"
   tap "default-1:timer/toggle"
   clock data
   expect text "default-1:timer/toggle" == "Start"
+  clock +3000
+  expect text "default-1:timer/time" == "1:27"
   tap "default-1:timer/reset"
   clock data
   expect text "default-1:timer/time" == "1:30"
+  expect state ui.state.3.value == "90"
 
 // Catches: a rule error that never shows, that shows before the person typed,
 // or that stays after the value passes.
