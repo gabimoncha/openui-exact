@@ -13,7 +13,7 @@
     "dev": "bun tools/dev.ts",
     "test": "bun tools/test.ts",
     "check": "bun tools/check.ts",
-    "build": "bun --cwd packages/openui-exact run build",
+    "build": "bun packages/openui-exact/build.ts",
     "gen": "bun tools/gen-levels.ts",
     "prompt": "bun packages/openui-exact/src/cli/prompt.ts",
     "heavy": "bun tools/heavy-lock.ts"
