@@ -3,7 +3,15 @@ amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.
 import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
 
 // Vendored and generated files keep their bytes.
-local untouched = List("fixtures/spec/**", "fixtures/streams/**", "apps/demo/exact.mjs", "apps/demo/.vscode/**")
+// A generated prompt keeps lang-core's bytes, with no final newline.
+local untouched = List(
+  "fixtures/spec/**",
+  "fixtures/streams/**",
+  "apps/demo/exact.mjs",
+  "apps/demo/.vscode/**",
+  "packages/openui-exact/vendor/**",
+  "packages/openui-exact/src/library/generated/*.prompt.txt"
+)
 
 local scripts = List("**/*.ts", "**/*.mjs")
 

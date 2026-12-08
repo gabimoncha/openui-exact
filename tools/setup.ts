@@ -11,16 +11,20 @@
 // 3. Build openui-exact's dist/.
 // 4. Ask Exact what the platform lacks (`setup --check`) and run Exact's own
 //    setup only when something is missing. The web demo needs no test
-//    browser: without `--browser`, a missing Chrome alone is left alone, and
-//    when Exact's setup runs anyway it is handed an installed Chrome, if one
-//    is found, so it downloads none.
+//    browser, so without `--browser` that setup downloads none; `bun run test`
+//    provisions it.
 // 5. Compile the demo once, which builds Exact's Contract compiler on a cold
 //    checkout, so `bun run dev` starts at once.
+//
+// Steps 4 and 5 can build Rust, so they run under the heavy lock.
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DEMO, ROOT, run } from './exact.ts';
-import { withLock } from './heavy-lock.ts';
-import { ensureExact } from './pin-exact.ts';
+import { runHeld } from './heavy-lock.ts';
+import { ensureExact, reinstallExact } from './pin-exact.ts';
+
+/** A `CHROME` that names no browser: Exact's setup then skips its Chromium download. */
+const NO_BROWSER = '/nonexistent/openui-exact-no-test-browser';
 
 const platform = process.argv[2] ?? 'web';
 const browser = process.argv.includes('--browser');
@@ -30,19 +34,6 @@ if (!['web', 'macos', 'ios'].includes(platform)) {
 }
 const started = performance.now();
 const step = (name: string) => console.log(`\n== ${name} (${((performance.now() - started) / 1000).toFixed(1)} s)`);
-
-/** A Chrome or Chromium already on this machine, for Exact's `CHROME`. */
-function installedChrome(): string | undefined {
-  if (process.env.CHROME) return process.env.CHROME;
-  const known = [
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-    '/Applications/Chromium.app/Contents/MacOS/Chromium',
-    '/usr/bin/google-chrome',
-    '/usr/bin/chromium',
-    '/usr/bin/chromium-browser',
-  ];
-  return known.find((path) => existsSync(path));
-}
 
 step('packages');
 run([process.execPath, 'install', ...(existsSync(resolve(ROOT, 'bun.lock')) ? ['--frozen-lockfile'] : [])]);
@@ -57,42 +48,49 @@ step('openui-exact dist');
 run([process.execPath, 'run', 'build']);
 
 step(`Exact's ${platform} prerequisites`);
-const check = Bun.spawnSync([process.execPath, cli, 'setup', '--check', '--platform', platform], {
-  cwd: DEMO,
-  env: { ...process.env, ...env },
-  stderr: 'pipe',
-});
-const report = check.stdout.toString() + check.stderr.toString();
-const chromeMissing = /^(needed|MISSING)\s+Chrome/m.test(report);
-const missing = report
-  .split('\n')
-  .filter((line) => /^(needed|MISSING)\b/.test(line))
-  .filter((line) => browser || platform !== 'web' || !/\bChrome\b/.test(line));
-if (missing.length === 0) {
-  console.log(
-    `ready for ${platform}${!browser && chromeMissing ? ' (no test browser: rerun with --browser before bun run test)' : ''}`,
-  );
-} else {
-  console.log(missing.join('\n'));
-  const chrome = browser ? process.env.CHROME : installedChrome();
-  if (!chrome)
-    console.log(
-      "Exact's setup downloads Playwright's Chromium (about 150 MB) for its test browser; set CHROME to an installed Chrome to skip it.",
-    );
-  await withLock(`exact setup --platform ${platform}`, () =>
-    run([process.execPath, cli, 'setup', ...(platform === 'web' ? ['--platform', 'web'] : [])], {
-      cwd: DEMO,
-      env: { ...env, ...(chrome ? { CHROME: chrome } : {}) },
-    }),
-  );
+/** What the platform still lacks, as Exact's check names it; the web demo leaves the test browser out. */
+function missing(): string[] {
+  const check = Bun.spawnSync([process.execPath, cli, 'setup', '--check', '--platform', platform], {
+    cwd: DEMO,
+    env: { ...process.env, ...env },
+    stderr: 'pipe',
+  });
+  return (check.stdout.toString() + check.stderr.toString())
+    .split('\n')
+    .filter((line) => /^(needed|MISSING)\b/.test(line))
+    .filter((line) => browser || platform !== 'web' || !/\bChrome\b/.test(line));
 }
 
-step("Exact's Contract compiler, through a first compile of the demo");
-await withLock('contract build (Exact compiler warm-up)', () =>
-  run([process.execPath, resolve(DEMO, 'exact.mjs'), 'contract', 'build', 'app.contract', '--json', '--errors-only'], {
-    cwd: DEMO,
-    env,
-  }),
+const lacking = missing();
+if (lacking.length > 0) {
+  console.log(lacking.join('\n'));
+  // Exact's setup downloads Playwright's Chromium unless CHROME is set. The web
+  // demo needs no test browser, so it gets a CHROME that names none: setup
+  // skips the download and then reports the browser missing, which the check
+  // below leaves out. `bun run test` and `--browser` provision the browser.
+  const noBrowser = platform === 'web' && !browser && !process.env.CHROME;
+  const code = await runHeld(
+    `exact setup --platform ${platform}`,
+    [process.execPath, cli, 'setup', ...(platform === 'web' ? ['--platform', 'web'] : [])],
+    { cwd: DEMO, env: { ...process.env, ...env, ...(noBrowser ? { CHROME: NO_BROWSER } : {}) } },
+  );
+  reinstallExact(exact);
+  const still = missing();
+  if (still.length > 0) {
+    console.error(`Exact's setup exited with ${code} and ${platform} still lacks:\n${still.join('\n')}`);
+    process.exit(1);
+  }
+}
+console.log(
+  `ready for ${platform}${platform === 'web' && !browser ? ' (the test browser comes with bun run test)' : ''}`,
 );
+
+step("Exact's Contract compiler, through a first compile of the demo");
+const built = await runHeld(
+  'contract build (Exact compiler warm-up)',
+  [process.execPath, resolve(DEMO, 'exact.mjs'), 'contract', 'build', 'app.contract', '--json', '--errors-only'],
+  { cwd: DEMO, env: { ...process.env, ...env } },
+);
+if (built !== 0) process.exit(built);
 
 step(`done: bun run ${platform === 'web' ? 'dev' : `dev -- --${platform === 'macos' ? 'mac' : 'ios'}`}`);

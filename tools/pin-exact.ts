@@ -7,7 +7,7 @@
 // A linked git worktree reuses the main checkout's `vendor/exact` when it is at
 // the pin, so a new worktree clones nothing. Otherwise this clones only the
 // pinned commit (shallow and blobless) into this checkout's `vendor/exact`.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PIN, ROOT, exactCheckout, git, headOf, run } from './exact.ts';
 
@@ -23,6 +23,16 @@ function install(dir: string): void {
   // Exact's own lockfile; its tools expect a hoisted node_modules.
   run([process.execPath, 'install', '--frozen-lockfile', '--linker', 'hoisted'], { cwd: dir });
   writeFileSync(resolve(dir, STAMP), PIN.commit);
+}
+
+/**
+ * Installs Exact's packages again. Exact's own `setup` runs `bun install`
+ * without the hoisted linker, which leaves out packages its web build needs,
+ * so call this after it.
+ */
+export function reinstallExact(dir: string): void {
+  rmSync(resolve(dir, STAMP), { force: true });
+  install(dir);
 }
 
 function clone(dir: string): void {

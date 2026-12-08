@@ -17,6 +17,9 @@ These shapes, the library types and the adapters' prop reading are provisional a
 - `nodes` is breadth-first: node 0 is the root, and a node's children are the `childCount` rows from `childStart`. A level draws one parent's children with one slice.
 - `UINode` holds structure and the common scalars (`label`, `secondary`, `variant`, `tone`, layout fields). Everything else goes in a companion table, `text`, `form`, `table`, `chart` or `svg`, at index `props`, named by `family`.
 - Add a field at the end of a shape, in both files. `apps/demo/tools/seam-types.ts` fails `bun run check` when the two disagree.
+- A node's `id` is its parent's id plus its component id (`root/order/row`), with `#n` for the nth use of one component among its siblings. Contract keys views by it, and a reference that arrives later never changes an id already drawn.
+- A node's `testId` is `<message>:<component id>` only while that component id is unique on the page; a component used more than once takes `<message>:<id>`, so its bare testId stops working once a second use streams in.
+- `perf.chunks` counts the times the program text, with marker lines stripped, changed: transport chunks that only carry a marker, or that arrive while one is held back, add nothing. A transport's own count is its stream resource's (`OpenUIStream.chunks`, which the demo shows).
 
 ## Components
 
