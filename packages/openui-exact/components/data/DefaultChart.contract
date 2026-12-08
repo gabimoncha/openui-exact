@@ -79,7 +79,8 @@ component ChartBody
     data = not data
   view
     column gap=8
-      row align-items="center" gap=4
+      // Wraps at large text sizes, the readout taking its own line.
+      row align-items="center" gap=4 flex-wrap="wrap"
         button press=step(-1)
           aria-label="Previous point"
           testId=`${n.testId}/prev`
@@ -88,7 +89,8 @@ component ChartBody
         // A space keeps the line's height while no point is picked.
         text (active < 0 ? " " : said(c, active)) role="status"
           testId=`${n.testId}/readout`
-          flex=1
+          flex-grow=1
+          flex-basis="8rem"
           min-width=0
           font="-exact-footnote"
           color="-exact-secondary-label"
