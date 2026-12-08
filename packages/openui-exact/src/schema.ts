@@ -391,6 +391,9 @@ export type OpenUIView = {
   state: StateEntry[];
   perf: OpenUIPerf;
   layout: LayoutProps[];
+  /** True while a Timer runs or a query refreshes on an interval: the renderer
+   * then sends the message-wide `edit("", "tick")` once a second. */
+  ticking: boolean;
 };
 
 export type OpenUIStream = {

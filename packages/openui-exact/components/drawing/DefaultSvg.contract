@@ -29,9 +29,9 @@ component SvgDrawing
           for g in s.groups.slice(l.start, l.start + l.count) key=g.id
             g opacity=g.opacity transform=g.transform
               for sh in s.shapes.slice(g.start, g.start + g.count) key=sh.id
-                SvgShapeView(sh=sh)
+                DrawnShape(sh=sh)
 
-component SvgShapeView
+component DrawnShape
   props
     sh: SvgShape
   view
