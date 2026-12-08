@@ -286,6 +286,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       memo: s.memo,
     });
     const t2 = clock();
+    s.runtime.bindFields(flat.fields.values());
     const errors = [
       ...guardErrors,
       ...result.meta.errors.map((e) => toError(e, 'parser')),

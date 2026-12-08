@@ -349,7 +349,8 @@ export function flatten(input: FlattenInput): Flat {
           form: row.form,
           name: row.name,
           binding,
-          type,
+          // A number field writes numbers even where its binding also takes text.
+          type: row.kind === 'number' ? 'number' : type,
           componentType: el.typeName.toLowerCase(),
         });
       }

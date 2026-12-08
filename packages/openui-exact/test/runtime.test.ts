@@ -50,8 +50,24 @@ const amountAdapter: Adapter = {
     };
   },
 };
+const bindableText = z.union([z.string(), z.number()]).optional();
+markReactive(bindableText);
+
+/** A field whose binding takes text or a number, as Intelligent UI's Input: `Entry(name, value?: $binding<string | number>, kind?)`. */
+const Entry = defineComponent({
+  name: 'Entry',
+  props: z.object({ name: z.string(), value: bindableText, kind: z.string().optional() }),
+  description: 'A text or number field.',
+  component: null,
+});
+
 const library = extendLibrary(fixturesLibrary, {
-  components: { add: [{ component: Amount, adapter: amountAdapter, slots: ['Stack.children', 'Form.children'] }] },
+  components: {
+    add: [
+      { component: Amount, adapter: amountAdapter, slots: ['Stack.children', 'Form.children'] },
+      { component: Entry, adapter: amountAdapter, slots: ['Stack.children', 'Form.children'] },
+    ],
+  },
 });
 
 const byComponent = (view: OpenUIView, component: string) => view.nodes.find((n) => n.id.endsWith(`/${component}`))!;
@@ -69,6 +85,27 @@ describe('fields', () => {
     expect(after.nodes.find((n) => n.type === 'Text')?.label).toBe('6');
   });
 
+  test('a number field whose binding also takes text writes a number', async () => {
+    // Bug: the type came from the signature's first member, so `$binding<string | number>` stored "5".
+    const bridge = createOpenUIBridge({ library });
+    const text = '$qty = 1\nroot = Stack([qty])\nqty = Entry("qty", $qty, "number")\n';
+    await bridge.act('m', byComponent(bridge.view('m', text, true), 'qty').id, 'edit', '5');
+    expect(state(bridge.view('m', text, true))).toEqual({ $qty: 5 });
+  });
+
+  test("a form's event carries its bound fields as { value, componentType }", async () => {
+    // Bug: bound fields were left out, so a form of bound fields sent {"order":{}} (language.md §6.3).
+    const bridge = createOpenUIBridge({ library });
+    const text =
+      '$qty = 1\n$note = ""\nroot = Stack([Form("order", [qty, note, send])])\nqty = Entry("qty", $qty, "number")\nnote = Entry("note", $note, "text")\nsend = Button("Send", @ToAssistant("Sent"))\n';
+    const view = bridge.view('m', text, true);
+    await bridge.act('m', byComponent(view, 'note').id, 'edit', 'rush');
+    await bridge.act('m', byComponent(view, 'send').id, 'press', '');
+    expect(JSON.parse(bridge.view('m', text, true).events[0]!.formState)).toEqual({
+      order: { qty: { value: 1, componentType: 'entry' }, note: { value: 'rush', componentType: 'entry' } },
+    });
+  });
+
   test('a press in a form with a failing field is refused and marks the form submitted', async () => {
     // Bug: a form sent its event with a required field empty (language.md §5.4).
     submittedSeen = false;
@@ -83,7 +120,7 @@ describe('fields', () => {
     await bridge.act('m', byComponent(view, 'qty').id, 'edit', '2');
     expect((await bridge.act('m', byComponent(view, 'send').id, 'press', '')).ok).toBe(true);
     const sent = bridge.view('m', text, true).events[0]!;
-    expect(JSON.parse(sent.formState)).toEqual({ f: { qty: { value: '2', componentType: 'amount' } } });
+    expect(JSON.parse(sent.formState)).toEqual({ f: { qty: { value: 2, componentType: 'amount' } } });
   });
 });
 
