@@ -277,3 +277,14 @@ test "fixtures actions/004: an event carries the state its earlier steps wrote"
   clock data
   expect state ui.events.0.formState == "{\"$note\":\"new\"}"
   expect state ui.state.0.value == "\"new\""
+
+// Catches: a Pressable tile whose box takes no press (a tap on its text
+// included), or whose press never runs its action.
+test "a Pressable tile runs its action when pressed"
+  tap "demo-library-default"
+  clock +400
+  expect text "demo-status" == "4 chunks, 18 nodes, done"
+  expect name "default-1:tile" == "Pick Pro"
+  tap "default-1:tile.0"
+  clock data
+  expect state ui.state.7.value == "\"pro\""

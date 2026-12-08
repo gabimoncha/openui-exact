@@ -31,6 +31,7 @@ const PASSED = ['n', 'ui', 'press', 'edit'] as const;
 const CONTAINER_USES = [
   'ContainerChrome',
   'hasChrome',
+  'isPressable',
   'tabOf',
   'isOpen',
   'bodyStart',
@@ -120,6 +121,9 @@ component Level${k}
     picked = picked.filter(p => not p.startsWith(\`\${id}=\`)).concat([\`\${id}=\${i}\`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+  action hit(id: string, on: bool)
+    if on
+      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -144,6 +148,7 @@ component Level${k}
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
+            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -152,8 +157,7 @@ component Level${k}
                 tab=tabOf(picked, n),
                 open=isOpen(ui, flipped, n),
                 pick=pick,
-                toggle=toggle,
-                press=press
+                toggle=toggle
               )
 ${children}
 ${dispatch}

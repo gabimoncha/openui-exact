@@ -11,6 +11,7 @@ import type { FieldOption, FormProps } from '../../schema.ts';
 import type { DefaultProps } from '../generated/default.ts';
 import { list, oneOf, text } from '../props.ts';
 import type { Adapted, AdapterContext, AdapterMap, EvaluatedProps } from '../types.ts';
+import { runsOf } from './text.ts';
 
 export type FormsComponent =
   | 'Button'
@@ -147,8 +148,19 @@ export const formsAdapters: Pick<AdapterMap<DefaultProps>, FormsComponent> = {
   Pressable: {
     container: true,
     control: true,
+    // The level's container draws a button over the tile; its accessible name
+    // is the tile's text.
     adapt: ({ props }: { props: Props<'Pressable'> }) => ({
-      node: { direction: 'column', gap: 's', surface: 'pressable', variant: props.selected === true ? 'selected' : '' },
+      node: {
+        label: runsOf(props.children)
+          .map((r) => r.text.trim())
+          .filter(Boolean)
+          .join(' '),
+        direction: 'column',
+        gap: 's',
+        surface: 'pressable',
+        variant: props.selected === true ? 'selected' : '',
+      },
       children: list(props.children),
     }),
   },
