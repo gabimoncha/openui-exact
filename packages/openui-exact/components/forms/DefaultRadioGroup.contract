@@ -1,0 +1,57 @@
+// One choice of several. "pills" is a segmented row; "list" and "cards" stack
+// one radio per line, and "cards" adds each option's description under it.
+use UINode, OpenUIView from "../../shapes.contract"
+use FieldLabel, FieldError, showsError from "./field.contract"
+
+component DefaultRadioGroupView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  state touched = false
+  action chose(id: string, value: string)
+    touched = true
+    edit(id, value)
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        column display="flex" flex-direction="column" gap=4
+          FieldLabel(n=n, f=f)
+          if n.variant == "pills"
+            row role="radiogroup" aria-label=f.name align-self="flex-start" testId=n.testId
+              for o in f.options key=o.value
+                button role="radio"
+                  aria-checked=(f.value == o.value)
+                  press=chose(n.id, o.value)
+                  disabled=n.disabled
+                  testId=`${n.testId}/${o.value}`
+                  text o.label
+          else
+            column role="radiogroup"
+              aria-label=f.name
+              display="flex"
+              flex-direction="column"
+              gap=(n.variant == "cards" ? 8 : 0)
+              testId=n.testId
+              for o, i in f.options key=o.value
+                button role="radio"
+                  aria-checked=(f.value == o.value)
+                  press=chose(n.id, o.value)
+                  disabled=n.disabled
+                  appearance="none"
+                  testId=`${n.testId}/${o.value}`
+                  row display="flex"
+                    align-items="flex-start"
+                    gap=8
+                    padding=(n.variant == "cards" ? 12 : 6)
+                    image (f.value == o.value ? "symbol:select-fill" : "symbol:select") aria-hidden=true
+                    column display="flex" flex-direction="column" gap=2 align-items="flex-start"
+                      text o.label
+                      match f.notes.at(i)
+                        case some(note)
+                          if n.variant == "cards" and note != ""
+                            text note font="-exact-footnote" color="-exact-secondary-label"
+                        case none
+          FieldError(n=n, f=f, shown=showsError(f, touched))
+      case none
+        text n.label testId=n.testId

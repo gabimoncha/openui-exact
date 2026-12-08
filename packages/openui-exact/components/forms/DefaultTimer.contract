@@ -1,0 +1,38 @@
+// A countdown of the bound seconds with start, pause and reset. Each button
+// sends its command as an edit; the renderer's one shared tick counts it down.
+use UINode, OpenUIView from "../../shapes.contract"
+
+component DefaultTimerView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        column display="flex"
+          flex-direction="column"
+          gap=8
+          align-items="flex-start"
+          role="group"
+          aria-label=f.name
+          if f.label != ""
+            text f.label font="-exact-subheadline"
+          text f.display
+            role="timer"
+            font="-exact-title1"
+            font-variant-numeric="tabular-nums"
+            testId=`${n.testId}/time`
+          row display="flex" gap=8
+            button press=edit(n.id, f.running ? "pause" : "start")
+              disabled=n.disabled
+              buttonStyle="filled"
+              testId=`${n.testId}/toggle`
+              text (f.running ? "Pause" : "Start")
+            button press=edit(n.id, "reset")
+              disabled=n.disabled
+              buttonStyle="bordered"
+              testId=`${n.testId}/reset`
+              text "Reset"
+      case none
+        text n.label testId=n.testId

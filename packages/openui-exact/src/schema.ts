@@ -170,8 +170,36 @@ export type FormProps = {
   options: FieldOption[];
   checked: boolean;
   required: boolean;
-  /** The first failed validation rule's message, or "". */
+  /** The first failed validation rule's message, or "". It holds before the
+   * person touches the field; a view shows it once they have, or once `submitted`. */
   error: string;
+  /** The visible label above the control; "" for none. */
+  label: string;
+  /** A press in this field's form was refused because a field failed its rules. */
+  submitted: boolean;
+  /** The numeric value: a Slider's, a number Input's, a Timer's seconds. */
+  number: number;
+  /** A Slider's range and step; `min` > `max` means no range. */
+  min: number;
+  max: number;
+  step: number;
+  /** A TextArea's visible lines. */
+  rows: number;
+  /** `value` (or `number`) as the control shows it, such as a Slider's "40 %". */
+  display: string;
+  /** A Slider's labelled marks, `value` as text. */
+  marks: FieldOption[];
+  /** A description per option, "" for none: RadioGroup's cards. */
+  notes: string[];
+  /** A Checkbox strikes its label when checked. */
+  lineThrough: boolean;
+  /** The control fills its row's width. */
+  block: boolean;
+  /** A DatePicker's earliest and latest days, "YYYY-MM-DD" or "". */
+  minDate: string;
+  maxDate: string;
+  /** A Timer counts down. */
+  running: boolean;
 };
 
 /** `key` is unique within its table, for keyed rendering. */
