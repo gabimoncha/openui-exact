@@ -1,0 +1,65 @@
+// A table of rows. A number column aligns its cells to the end; a Badge cell
+// draws as a pill with a dot in its tone, a muted Text cell in the secondary ink. A wide
+// table scrolls sideways inside its own box.
+use UINode, OpenUIView from "../../shapes.contract"
+
+fn cell(xs: string[], i: number): string = match xs.at(i) {
+  case some(v) => v,
+  case none => ""
+}
+
+component DefaultTableView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    match ui.table.at(n.props)
+      case some(t)
+        scroll overflow-x="auto" overflow-y="hidden" max-width="100%"
+          table testId=n.testId width="100%" border-spacing=0
+            thead
+              tr
+                for c in t.columns key=c.key
+                  th scope="col"
+                    text-align=(c.numeric ? "end" : "start")
+                    padding-top=6
+                    padding-bottom=6
+                    padding-left=8
+                    padding-right=8
+                    border-bottom-style="solid"
+                    border-bottom-width=1
+                    border-color="-exact-separator"
+                    text c.label
+            tbody
+              for r in range(t.rows) key=r
+                tr
+                  for c in t.columns key=c.key
+                    td text-align=(c.numeric ? "end" : "start")
+                      font-variant-numeric=(c.numeric ? "tabular-nums" : "normal")
+                      padding-top=6
+                      padding-bottom=6
+                      padding-left=8
+                      padding-right=8
+                      vertical-align="middle"
+                      if cell(c.kinds, r) == "badge"
+                        // The tone marks a dot; the text keeps the label ink, which reads on the pill's fill.
+                        row
+                          row align-items="center"
+                            gap=6
+                            background-color="-exact-tertiary-fill"
+                            padding-left=8
+                            padding-right=8
+                            padding-top=2
+                            padding-bottom=2
+                            border-radius=999
+                            column width=6
+                              height=6
+                              border-radius=3
+                              background-color=cell(c.tones, r)
+                              flex-shrink=0
+                            text cell(c.cells, r) font="-exact-caption1" white-space="nowrap"
+                      else
+                        text cell(c.cells, r)
+                          color=(cell(c.kinds, r) == "muted" ? "-exact-secondary-label" : cell(c.tones, r) == "" ? "-exact-label" : cell(c.tones, r))
+      case none
+        text n.label testId=n.testId
