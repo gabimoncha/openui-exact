@@ -1,0 +1,171 @@
+// A chart drawn from the geometry the Chart adapter computed. Bar, line, area
+// and scatter plots place every mark in percent of the plot, so marks keep
+// their shape at any width and labels keep the platform's text size; pie and
+// donut draw in a square. Hovering or pressing a mark shows its value above
+// the plot; a legend names the series when there is more than one.
+use UINode, OpenUIView, ChartProps from "../../shapes.contract"
+
+fn pct(v: number): string = `${v}%`
+
+component ChartLegend
+  props
+    c: ChartProps
+  view
+    row flex-wrap="wrap" column-gap=12 row-gap=4 aria-hidden=true
+      for s in c.series key=s.key
+        row align-items="center" gap=6
+          column width=10 height=10 border-radius=3 background-color=s.color flex-shrink=0
+          text s.name font="-exact-footnote"
+          if s.share != ""
+            text s.share font="-exact-footnote"
+              color="-exact-secondary-label"
+              font-variant-numeric="tabular-nums"
+
+component ChartPlot
+  props
+    n: UINode
+    c: ChartProps
+  state active = ""
+  action peek(label: string, over: bool)
+    active = over ? label : ""
+  action pick(label: string)
+    active = label
+  view
+    column gap=6
+      // The mark under the pointer or last pressed; a space keeps the line's height.
+      text (active == "" ? " " : active) testId=`${n.testId}/readout`
+        font="-exact-footnote"
+        color="-exact-secondary-label"
+        font-variant-numeric="tabular-nums"
+        white-space="nowrap"
+        overflow="hidden"
+        text-overflow="ellipsis"
+      row height=c.height gap=6
+        svg width=40 height=c.height flex-shrink=0 overflow="visible" aria-hidden=true
+          for t in c.yTicks key=t.key
+            text t.label x="100%"
+              y=pct(t.at)
+              text-anchor="end"
+              dominant-baseline="middle"
+              fill="-exact-secondary-label"
+              font-size="-exact-caption2"
+        svg testId=`${n.testId}/plot`
+          flex=1
+          min-width=0
+          height=c.height
+          overflow="visible"
+          aria-hidden=true
+          for t in c.yTicks key=t.key
+            line x1="0%"
+              x2="100%"
+              y1=pct(t.at)
+              y2=pct(t.at)
+              stroke="-exact-separator"
+              stroke-width=1
+          line x1="0%"
+            x2="100%"
+            y1=pct(c.baseline)
+            y2=pct(c.baseline)
+            stroke="-exact-tertiary-label"
+            stroke-width=1
+          // Lines and areas share the marks' 0–100 space, stretched to the plot.
+          svg x=0
+            y=0
+            width="100%"
+            height="100%"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            overflow="visible"
+            for s in c.series key=s.key
+              path d=s.area fill=s.color fill-opacity=0.3 stroke="none"
+              path testId=`${n.testId}/${s.key}`
+                d=s.d
+                fill="none"
+                stroke=s.color
+                stroke-width=2
+                vector-effect="non-scaling-stroke"
+                stroke-linejoin="round"
+                stroke-linecap="round"
+          for s in c.series key=s.key
+            for b in s.bars key=b.key
+              rect testId=`${n.testId}/${s.key}/${b.key}`
+                x=pct(b.x)
+                y=pct(b.y)
+                width=pct(b.width)
+                height=pct(b.height)
+                rx=2
+                fill=s.color
+                opacity=(active == "" or active == b.label ? 1 : 0.5)
+                hover=peek(b.label)
+                press=pick(b.label)
+            for d in s.dots key=d.key
+              circle testId=`${n.testId}/${s.key}/${d.key}`
+                cx=pct(d.x)
+                cy=pct(d.y)
+                r=(c.kind == "scatter" ? 5 : 4)
+                fill=s.color
+                stroke="-exact-background"
+                stroke-width=2
+                opacity=(active == "" or active == d.label ? 1 : 0.5)
+                hover=peek(d.label)
+                press=pick(d.label)
+          for t in c.xTicks key=t.key
+            text t.label x=pct(t.at)
+              y="100%"
+              dominant-baseline="text-bottom"
+              text-anchor="middle"
+              fill="-exact-secondary-label"
+              font-size="-exact-caption2"
+
+component ChartRadial
+  props
+    n: UINode
+    c: ChartProps
+  view
+    row flex-wrap="wrap" align-items="center" gap=16
+      svg testId=`${n.testId}/plot`
+        width=160
+        height=160
+        viewBox="0 0 100 100"
+        flex-shrink=0
+        aria-hidden=true
+        for s in c.series key=s.key
+          path testId=`${n.testId}/${s.key}`
+            d=s.d
+            fill=s.color
+            fill-rule="evenodd"
+            stroke="-exact-background"
+            stroke-width=1
+      column gap=6 min-width=0
+        for s in c.series key=s.key
+          row align-items="center" gap=8
+            column width=10 height=10 border-radius=3 background-color=s.color flex-shrink=0
+            text s.name font="-exact-subheadline" flex=1
+            text s.share font="-exact-subheadline"
+              color="-exact-secondary-label"
+              font-variant-numeric="tabular-nums"
+
+component DefaultChartView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    match ui.chart.at(n.props)
+      case some(c)
+        column testId=n.testId gap=8 role="img" aria-label=c.summary
+          if c.empty
+            column height=(c.kind == "pie" or c.kind == "donut" ? 160 : c.height)
+              align-items="center"
+              justify-content="center"
+              border-radius=8
+              background-color="-exact-secondary-background"
+              text "No data yet" font="-exact-footnote" color="-exact-secondary-label"
+          else
+            if c.kind == "pie" or c.kind == "donut"
+              ChartRadial(n=n, c=c)
+            else
+              ChartPlot(n=n, c=c)
+              if c.series.length > 1
+                ChartLegend(c=c)
+      case none
+        text n.label testId=n.testId

@@ -20,6 +20,7 @@ export const ViewTypeValues = [
   'DefaultDatePicker',
   'DefaultDivider',
   'DefaultEllipse',
+  'DefaultG',
   'DefaultIcon',
   'DefaultIconButton',
   'DefaultImage',
@@ -39,6 +40,7 @@ export const ViewTypeValues = [
   'DefaultSelect',
   'DefaultSlider',
   'DefaultSpacer',
+  'DefaultSvg',
   'DefaultSvgText',
   'DefaultTable',
   'DefaultText',
@@ -180,6 +182,10 @@ export type TableColumn = {
   label: string;
   numeric: boolean;
   cells: string[];
+  /** Per cell: "" for text, "badge" for a pill, "muted" for secondary text. */
+  kinds: string[];
+  /** Per cell: a colour role for a badge's or a text's ink, or "". */
+  tones: string[];
 };
 
 export type TableProps = {
@@ -188,9 +194,47 @@ export type TableProps = {
   rows: number;
 };
 
+/** A chart's coordinates are percentages of its plot (0 to 100 on both axes),
+ * so marks keep their shape at any width and text keeps its size. */
+export type ChartBox = {
+  key: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  /** What the mark stands for, such as "Mar, sales: 38". */
+  label: string;
+};
+
+export type ChartDot = {
+  key: string;
+  x: number;
+  y: number;
+  label: string;
+};
+
+export type ChartTick = {
+  key: string;
+  label: string;
+  /** The tick's place: x for a category or scatter tick, y for a value tick. */
+  at: number;
+};
+
 export type ChartSeries = {
   name: string;
   values: number[];
+  /** Unique within the chart, for keyed rendering. */
+  key: string;
+  /** A colour role or a CSS colour. */
+  color: string;
+  /** The line through the points (line, area), or a slice (pie, donut), in 0–100 units. */
+  d: string;
+  /** The filled area under the line (area). */
+  area: string;
+  bars: ChartBox[];
+  dots: ChartDot[];
+  /** The legend's value: a slice's share or number; "" for other charts. */
+  share: string;
 };
 
 export type ChartProps = {
@@ -198,6 +242,16 @@ export type ChartProps = {
   kind: string;
   labels: string[];
   series: ChartSeries[];
+  /** The plot's height in px; pie and donut size themselves. */
+  height: number;
+  /** No finite value to plot yet. */
+  empty: boolean;
+  xTicks: ChartTick[];
+  yTicks: ChartTick[];
+  /** Where the value 0 sits, in percent from the top. */
+  baseline: number;
+  /** One sentence for screen readers. */
+  summary: string;
 };
 
 export type SvgShape = {
@@ -212,6 +266,18 @@ export type SvgShape = {
   fill: string;
   stroke: string;
   text: string;
+  strokeWidth: number;
+  opacity: number;
+  rx: number;
+  ry: number;
+  x2: number;
+  y2: number;
+  points: string;
+  /** The enclosing groups' transforms, outermost first; "" for none. */
+  transform: string;
+  anchor: string;
+  weight: string;
+  size: number;
 };
 
 export type SvgProps = {
@@ -220,6 +286,8 @@ export type SvgProps = {
   width: number;
   height: number;
   shapes: SvgShape[];
+  /** The drawing's CSS width, such as "100%" or "200px". */
+  cssWidth: string;
 };
 
 /** A container's layout beyond `UINode`'s direction, gap, align and justify. */
