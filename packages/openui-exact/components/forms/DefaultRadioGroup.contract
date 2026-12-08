@@ -48,6 +48,7 @@ component DefaultRadioGroupView
                   press=chose(n.id, o.value)
                   disabled=n.disabled
                   appearance="none"
+                  min-height=44
                   testId=`${n.testId}/${o.value}`
                   row display="flex"
                     align-items="flex-start"

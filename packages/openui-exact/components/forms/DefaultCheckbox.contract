@@ -26,6 +26,7 @@ component DefaultCheckboxView
             disabled=n.disabled
             appearance="none"
             align-self="stretch"
+            min-height=44
             testId=n.testId
             row display="flex" align-items="center" gap=8 padding="6px 0"
               image (f.checked ? "symbol:select-fill" : "symbol:circle")

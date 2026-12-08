@@ -28,7 +28,7 @@ component TextRuns
           case "caption"
             text r.text font="-exact-footnote" color="-exact-secondary-label" flex-basis="100%"
           case "link"
-            link href=r.url testId=`${testId}/link-${i}`
+            link href=r.url testId=`${testId}/link-${i}` -exact-hit-slop="11px"
               text r.text
           else
             text r.text color=color

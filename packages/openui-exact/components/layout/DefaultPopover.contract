@@ -11,6 +11,8 @@ component DefaultPopoverView
     row testId=n.testId
       button popovertarget=`${n.testId}/panel`
         testId=`${n.testId}/trigger`
+        min-width=44
+        min-height=44
         aria-label=(n.label != "" ? n.label : "More")
         if n.icon != ""
           image n.icon alt=""
@@ -30,7 +32,7 @@ component DefaultPopoverView
                 if r.kind == "heading"
                   text r.text role="heading" aria-level=4 font="-exact-headline"
                 else if r.kind == "link"
-                  link href=r.url testId=`${n.testId}/link-${i}`
+                  link href=r.url testId=`${n.testId}/link-${i}` -exact-hit-slop="11px"
                     text r.text
                 else
                   text r.text font=(r.kind == "caption" ? "-exact-footnote" : "-exact-body") // no-tells: each choice is a text style

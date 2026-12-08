@@ -109,6 +109,7 @@ component Level0
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 Level1(
                   ui=ui,
                   start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
@@ -284,6 +285,7 @@ component Level1
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 Level2(
                   ui=ui,
                   start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
@@ -459,6 +461,7 @@ component Level2
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 Level3(
                   ui=ui,
                   start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
@@ -634,6 +637,7 @@ component Level3
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 Level4(
                   ui=ui,
                   start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
@@ -809,6 +813,7 @@ component Level4
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 Level5(
                   ui=ui,
                   start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
@@ -984,6 +989,7 @@ component Level5
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 Level6(
                   ui=ui,
                   start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
@@ -1159,6 +1165,7 @@ component Level6
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 Level7(
                   ui=ui,
                   start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
@@ -1334,6 +1341,7 @@ component Level7
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 Level8(
                   ui=ui,
                   start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
@@ -1509,6 +1517,7 @@ component Level8
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 Level9(
                   ui=ui,
                   start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
@@ -1684,6 +1693,7 @@ component Level9
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 Level10(
                   ui=ui,
                   start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
@@ -1859,6 +1869,7 @@ component Level10
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 Level11(
                   ui=ui,
                   start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
@@ -2034,6 +2045,7 @@ component Level11
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
                 text "…" testId=`${n.testId}/more` color="-exact-secondary-label"
         case "Unknown"
           UnknownNode(n=n)

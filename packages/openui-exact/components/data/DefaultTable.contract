@@ -3,6 +3,9 @@
 // table scrolls sideways inside its own box.
 use UINode, OpenUIView from "../../shapes.contract"
 
+// The rows to draw: a whole count from 0, whatever the number says.
+fn rowCount(rows: number): number = max(0, floor(min(rows, 10000)))
+
 fn cell(xs: string[], i: number): string = match xs.at(i) {
   case some(v) => v,
   case none => ""
@@ -31,7 +34,7 @@ component DefaultTableView
                     border-color="-exact-separator"
                     text c.label
             tbody
-              for r in range(t.rows) key=r
+              for r in range(rowCount(t.rows)) key=r
                 tr
                   for c in t.columns key=c.key
                     td text-align=(c.numeric ? "end" : "start")

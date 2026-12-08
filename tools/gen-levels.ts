@@ -171,6 +171,7 @@ component Level${k}
                     position="absolute"
                     inset=0
                     pointer-events="auto"
+                    -exact-hit-slop="6px"
 ${children}
 ${dispatch}
 `;
