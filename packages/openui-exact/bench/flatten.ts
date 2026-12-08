@@ -59,7 +59,7 @@ const totals: number[] = [];
 for (let run = 0; run < 5; run++) {
   const bridge = createOpenUIBridge({ library: defaultLibrary, now: () => performance.now() });
   for (let at = CHUNK; at < dashboard.length + CHUNK; at += CHUNK) {
-    const { perf } = bridge.view('d', dashboard.slice(0, at), at < dashboard.length);
+    const { perf } = bridge.view('d', dashboard.slice(0, at), at >= dashboard.length);
     totals.push(perf.parseMs + perf.evalMs + perf.flattenMs);
   }
 }
