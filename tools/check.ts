@@ -86,7 +86,8 @@ function size(): Promise<Result> {
   return withLock('web-build (check)', () => {
     const result = spawn([bun, resolve(DEMO, 'exact.mjs'), 'web-build'], DEMO);
     const plan = Number(/app\.js (\d+) B/.exec(result.out)?.[1] ?? NaN);
-    const bundle = Number(/app-\w+\.js (\d+) B/.exec(result.out)?.[1] ?? NaN);
+    // A content hash may hold `-` (`app-DOqK-PU5.js`).
+    const bundle = Number(/app-[\w-]+\.js (\d+) B/.exec(result.out)?.[1] ?? NaN);
     const heaviest = /own plan code by component[^\n]*/.exec(result.out)?.[0] ?? '';
     const ok = result.ok && plan <= BUDGET.plan && bundle <= BUDGET.bundle;
     const line = `plan ${plan} B of ${BUDGET.plan}, bundle ${bundle} B of ${BUDGET.bundle}`;
