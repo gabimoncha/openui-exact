@@ -27,7 +27,7 @@ Source: `fixtures/spec/1.0/library.json`. Prompt: `bun run prompt fixtures`.
 
 ## `default` (root `Col`, 51 components)
 
-Source: `packages/openui-exact/src/library/default.ts`. Prompt: `bun run prompt default`.
+Source: `packages/openui-exact/src/library/default-source.ts`. Prompt: `bun run prompt default`.
 
 ### Layout
 

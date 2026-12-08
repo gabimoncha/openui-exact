@@ -21,9 +21,11 @@
 // libraries can share a component name. Exact's `contract rust` turns each
 // member into a Rust variant; two members that would become one are refused
 // here, as the compiler would refuse them.
+// It imports each library's source only, never a module that reads a file it
+// writes, so it runs with every generated file deleted.
 import { resolve } from 'node:path';
-import { buildDefaultLibrary } from '../packages/openui-exact/src/library/default.ts';
-import { libraries as registered } from '../packages/openui-exact/src/library/libraries.ts';
+import { buildDefaultLibrary } from '../packages/openui-exact/src/library/default-source.ts';
+import { fixturesLibrary } from '../packages/openui-exact/src/library/fixtures.ts';
 import { generatePrompt } from '../packages/openui-exact/src/library/library.ts';
 import type { OpenUILibrary } from '../packages/openui-exact/src/library/types.ts';
 import { PACKAGE, ROOT } from './exact.ts';
@@ -31,8 +33,8 @@ import { emit, finish, formatted, header } from './gen-util.ts';
 
 type Json = Record<string, unknown>;
 
-/** The registered libraries, with the default one made from its zod schemas rather than its generated spec. */
-const libraries: Record<string, OpenUILibrary> = { ...registered, default: buildDefaultLibrary() };
+/** The libraries of src/library/libraries.ts, each made from its source. */
+const libraries: Record<string, OpenUILibrary> = { fixtures: fixturesLibrary, default: buildDefaultLibrary() };
 
 const CONTRACTS = resolve(PACKAGE, 'components/generated');
 const TS = resolve(PACKAGE, 'src/library/generated');
@@ -41,7 +43,7 @@ const DOCS = resolve(ROOT, 'docs/components.md');
 /** The library's spec source, named in each generated file's header. */
 const SOURCES: Record<string, string> = {
   fixtures: 'fixtures/spec/1.0/library.json',
-  default: 'packages/openui-exact/src/library/default.ts',
+  default: 'packages/openui-exact/src/library/default-source.ts',
 };
 
 const pascal = (word: string) =>
