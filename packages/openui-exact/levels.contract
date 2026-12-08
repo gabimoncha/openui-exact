@@ -56,9 +56,6 @@ component Level0
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -83,7 +80,6 @@ component Level0
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -94,6 +90,13 @@ component Level0
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             Level1(
               ui=ui,
               start=bodyStart(picked, n),
@@ -211,9 +214,6 @@ component Level1
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -238,7 +238,6 @@ component Level1
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -249,6 +248,13 @@ component Level1
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             Level2(
               ui=ui,
               start=bodyStart(picked, n),
@@ -366,9 +372,6 @@ component Level2
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -393,7 +396,6 @@ component Level2
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -404,6 +406,13 @@ component Level2
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             Level3(
               ui=ui,
               start=bodyStart(picked, n),
@@ -521,9 +530,6 @@ component Level3
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -548,7 +554,6 @@ component Level3
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -559,6 +564,13 @@ component Level3
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             Level4(
               ui=ui,
               start=bodyStart(picked, n),
@@ -676,9 +688,6 @@ component Level4
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -703,7 +712,6 @@ component Level4
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -714,6 +722,13 @@ component Level4
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             Level5(
               ui=ui,
               start=bodyStart(picked, n),
@@ -831,9 +846,6 @@ component Level5
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -858,7 +870,6 @@ component Level5
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -869,6 +880,13 @@ component Level5
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             Level6(
               ui=ui,
               start=bodyStart(picked, n),
@@ -986,9 +1004,6 @@ component Level6
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1013,7 +1028,6 @@ component Level6
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -1024,6 +1038,13 @@ component Level6
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             Level7(
               ui=ui,
               start=bodyStart(picked, n),
@@ -1141,9 +1162,6 @@ component Level7
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1168,7 +1186,6 @@ component Level7
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -1179,6 +1196,13 @@ component Level7
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             Level8(
               ui=ui,
               start=bodyStart(picked, n),
@@ -1296,9 +1320,6 @@ component Level8
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1323,7 +1344,6 @@ component Level8
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -1334,6 +1354,13 @@ component Level8
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             Level9(
               ui=ui,
               start=bodyStart(picked, n),
@@ -1451,9 +1478,6 @@ component Level9
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1478,7 +1502,6 @@ component Level9
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -1489,6 +1512,13 @@ component Level9
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             Level10(
               ui=ui,
               start=bodyStart(picked, n),
@@ -1606,9 +1636,6 @@ component Level10
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1633,7 +1660,6 @@ component Level10
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -1644,6 +1670,13 @@ component Level10
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             Level11(
               ui=ui,
               start=bodyStart(picked, n),
@@ -1761,9 +1794,6 @@ component Level11
     picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -1788,7 +1818,6 @@ component Level11
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -1799,6 +1828,13 @@ component Level11
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=`${n.testId}/press`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
             text "…" testId=`${n.testId}/more` color="-exact-secondary-label"
         case "Unknown"
           UnknownNode(n=n)

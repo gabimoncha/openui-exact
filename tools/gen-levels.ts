@@ -84,6 +84,9 @@ async function viewTypes(): Promise<string[]> {
   return viewType.members;
 }
 
+// A box with `press` is a control on every host, and Contract attaches no
+// handler conditionally, so a container takes no press: a pressable one draws
+// a button over its whole box (positioned, so it paints over its in-flow children).
 function level(k: number, views: View[], members: string[]): string {
   const last = k === MAX_DEPTH - 1;
   const children = last
@@ -121,9 +124,6 @@ component Level${k}
     picked = picked.filter(p => not p.startsWith(\`\${id}=\`)).concat([\`\${id}=\${i}\`])
   action toggle(id: string)
     flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
-  action hit(id: string, on: bool)
-    if on
-      press(id)
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -148,7 +148,6 @@ component Level${k}
             height=boxHeight(ui, n)
             flex=boxFlex(ui, n)
             role=boxRole(n)
-            press=hit(n.id, isPressable(n))
             aria-label=n.label
             if hasChrome(n)
               ContainerChrome(
@@ -159,6 +158,13 @@ component Level${k}
                 pick=pick,
                 toggle=toggle
               )
+            if isPressable(n)
+              view testId=\`\${n.testId}/press\`
+                position="absolute"
+                inset=0
+                role="button"
+                aria-label=n.label
+                press=press(n.id)
 ${children}
 ${dispatch}
 `;

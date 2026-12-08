@@ -78,11 +78,11 @@ fn boxRole(n: UINode): string = match n.surface {
   case "tab" => "tabpanel",
   case "grid" => "group",
   case "carousel" => "group",
-  case "pressable" => n.action ? "button" : "none",
   else => "none"
 }
 
-// A Pressable tile with an action takes presses on its whole box, once its reply has ended.
+// A Pressable tile with an action takes presses on its whole box, once its reply has ended:
+// each level draws a button over the box (tools/gen-levels.ts).
 fn isPressable(n: UINode): bool = n.surface == "pressable" and n.action and not n.disabled
 
 // Whether a surface draws chrome above its children.
