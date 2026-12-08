@@ -124,6 +124,31 @@ type Props<K extends FormsComponent> = EvaluatedProps<DefaultProps[K]>;
 /** A "YYYY-MM-DD" day, or "". */
 const day = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
 
+/** Whether "YYYY-MM-DD" names a day on the calendar (not 2026-02-31). */
+function realDay(v: string): boolean {
+  const [y, m, d] = v.split('-').map(Number) as [number, number, number];
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+/** A choice's error: its rules', else "" for no choice or one of the options. */
+function choiceError(value: unknown, choices: FieldOption[], rules: unknown): string {
+  const error = validate(value, rules);
+  if (error) return error;
+  const chosen = text(value);
+  return chosen === '' || choices.some((o) => o.value === chosen) ? '' : 'Choose one of the options';
+}
+
+/** A day's error: its rules', then whether it is a real day between min and max ("" for none). */
+function dayError(value: string, min: string, max: string, rules: unknown): string {
+  const error = validate(value, rules);
+  if (error || value === '') return error;
+  if (!day(value) || !realDay(value)) return 'Enter a real date';
+  if (min && value < min) return `Choose ${min} or later`;
+  if (max && value > max) return `Choose ${max} or earlier`;
+  return '';
+}
+
 export const formsAdapters: Pick<AdapterMap<DefaultProps>, FormsComponent> = {
   Button: control<DefaultProps['Button']>(({ props }: { props: Props<'Button'> }) => ({
     node: {
@@ -195,12 +220,14 @@ export const formsAdapters: Pick<AdapterMap<DefaultProps>, FormsComponent> = {
     const props = ctx.props as Props<'Select'>;
     const name = nameOf(ctx, props.label);
     const value = current(ctx, name, props.value);
+    const choices = options(props.options);
     return field(ctx, 'select', name, {
       label: text(props.label),
       value: text(value),
       placeholder: text(props.placeholder),
-      ...options(props.options),
-      ...checked(value, props.rules),
+      ...choices,
+      required: isRequired(props.rules),
+      error: choiceError(value, choices.options, props.rules),
     });
   }),
   SegmentedControl: control<DefaultProps['SegmentedControl']>((ctx) => {
@@ -255,24 +282,29 @@ export const formsAdapters: Pick<AdapterMap<DefaultProps>, FormsComponent> = {
     const props = ctx.props as Props<'RadioGroup'>;
     const name = nameOf(ctx, props.label);
     const value = current(ctx, name, props.value);
+    const choices = options(props.options);
     const row = field(ctx, 'radio', name, {
       label: text(props.label),
       value: text(value),
-      ...options(props.options),
-      ...checked(value, props.rules),
+      ...choices,
+      required: isRequired(props.rules),
+      error: choiceError(value, choices.options, props.rules),
     });
     return { ...row, node: { ...row.node, variant: oneOf(props.variant, ['list', 'pills', 'cards'], 'list') } };
   }),
   DatePicker: control<DefaultProps['DatePicker']>((ctx) => {
     const props = ctx.props as Props<'DatePicker'>;
     const name = nameOf(ctx, props.label);
-    const value = current(ctx, name, props.value);
+    const value = text(current(ctx, name, props.value));
+    const minDate = day(props.min);
+    const maxDate = day(props.max);
     return field(ctx, 'date', name, {
       label: text(props.label),
       value: day(value),
-      minDate: day(props.min),
-      maxDate: day(props.max),
-      ...checked(day(value), props.rules),
+      minDate,
+      maxDate,
+      required: isRequired(props.rules),
+      error: dayError(value, minDate, maxDate, props.rules),
     });
   }),
   Timer: control<DefaultProps['Timer']>((ctx) => {

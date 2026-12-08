@@ -1,4 +1,6 @@
-// A checkbox and its label as one target; `lineThrough` strikes the label when checked.
+// A checkbox: one control, as wide as its row, whose box and label both take
+// the tap and whose label is its name. The box is the platform's checklist
+// circle. `lineThrough` strikes the label when checked.
 use UINode, OpenUIView from "../../shapes.contract"
 use FieldError, showsError from "./field.contract"
 
@@ -15,20 +17,22 @@ component DefaultCheckboxView
     match ui.form.at(n.props)
       case some(f)
         column display="flex" flex-direction="column" gap=4
-          row display="flex" align-items="center" gap=8
-            input type="checkbox"
-              checked=f.checked
-              change=toggled(n.id)
-              aria-label=f.label
-              aria-required=f.required
-              aria-invalid=showsError(f, touched)
-              aria-describedby=(showsError(f, touched) ? `${n.testId}/error` : "")
-              disabled=n.disabled
-              testId=n.testId
-            text f.label
-              aria-hidden=true
-              text-decoration-line=(f.lineThrough and f.checked ? "line-through" : "none")
-              color=(f.lineThrough and f.checked ? "-exact-secondary-label" : "-exact-label")
+          button role="checkbox"
+            aria-checked=f.checked
+            press=toggled(n.id, not f.checked)
+            aria-required=f.required
+            aria-invalid=showsError(f, touched)
+            aria-describedby=(showsError(f, touched) ? `${n.testId}/error` : "")
+            disabled=n.disabled
+            appearance="none"
+            align-self="stretch"
+            testId=n.testId
+            row display="flex" align-items="center" gap=8 padding="6px 0"
+              image (f.checked ? "symbol:select-fill" : "symbol:circle")
+              text f.label
+                testId=`${n.testId}/label`
+                text-decoration-line=(f.lineThrough and f.checked ? "line-through" : "none")
+                color=(f.lineThrough and f.checked ? "-exact-secondary-label" : "-exact-label")
           FieldError(n=n, f=f, shown=showsError(f, touched))
       case none
         text n.label testId=n.testId

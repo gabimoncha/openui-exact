@@ -20,17 +20,22 @@ fn message(library: string, run: number): string = `${library == "default" ? "de
 component Demo
   state run = 0
   state library = "fixtures"
-  // The reply before the current one, which stays on screen above it; "" for none.
+  // The reply before the current one, which stays on screen above it ("" for
+  // none), and its stream as it stood when the next one started: a reply cut
+  // off mid-stream stays unfinished, so its controls stay disabled.
   state previous = ""
+  state previousStream = OpenUIStream(text="", done=false, chunks=0)
   resource program = openuiStream(recording(library), run) as shape OpenUIStream
   resource ui = openuiView(message(library, run), program.text, program.done, "") as shape OpenUIView
-  resource last = openuiLast(previous) when previous != "" as shape OpenUIView
+  resource last = openuiView(previous, previousStream.text, previousStream.done, "") when previous != "" as shape OpenUIView
   mutation acted as shape OpenUIAck queue refreshes ui, last
   action start
     previous = run == 0 ? "" : message(library, run)
+    previousStream = program
     run = run + 1
   action pick(name: string)
     previous = run == 0 ? "" : message(library, run)
+    previousStream = program
     library = name
     run = run + 1
   // A press or an edit in the reply named `reply`, the current one or the previous one.
@@ -73,12 +78,20 @@ component Demo
               // The previous reply, then the current one, through one renderer use:
               // Exact compiles a component once per use, and the renderer is most of
               // the plan. Keyed by message, a reply keeps its views when it moves up.
+              // Each reply's status and sends; the current reply's keep the
+              // demo's own testIds, the previous reply's take its message.
               for v in [last, ui] key=v.message
                 if v.message == ui.message
                   text (run == 0 ? "Press Stream to play a recorded reply." : status(program, ui)) testId="demo-status"
                     font="-exact-footnote"
                     color="-exact-secondary-label"
+                if v.message != ui.message and v.message != "" and previous != ""
+                  text status(previousStream, last) testId=`${v.message}:status`
+                    font="-exact-footnote"
+                    color="-exact-secondary-label"
                 if v.message != "" and (v.message == ui.message or previous != "")
                   OpenUIReply(ui=v, press=press(v.message), edit=edit(v.message))
-              for ev in ui.events key=ev.seq
-                text `Sent: ${ev.message}` testId=`demo-event-${ev.seq}` font="-exact-footnote"
+                  for ev in v.events key=ev.seq
+                    text `Sent: ${ev.message}`
+                      testId=(v.message == ui.message ? `demo-event-${ev.seq}` : `${v.message}:event-${ev.seq}`)
+                      font="-exact-footnote"
