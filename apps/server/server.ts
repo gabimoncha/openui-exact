@@ -6,6 +6,8 @@
 // (default: the first recording by name) at its recorded pace divided by
 // `speed`. Each chunk is one `data: {"t": "<text>"}` event, so newlines survive
 // SSE framing, then an `end` event. GET /streams lists the recordings.
+// GET /live says whether live mode is on, and POST /live streams a model's
+// reply through Vercel AI Gateway in the same events (live.ts).
 //
 // A recording is JSON Lines: a header `{"name", "source", "library", …}`,
 // then one `{"t": <ms since start>, "text": "<chunk>"}` per chunk.
@@ -15,7 +17,9 @@
 // file and line.
 import { Glob } from 'bun';
 import { basename, relative, resolve } from 'node:path';
+import { z } from 'zod';
 import { parseRecording, sseText, StreamList, type Recording } from '../../packages/openui-exact/src/wire/index.ts';
+import { liveConfig, LiveInfo, liveReply, LiveRequest, type LiveConfig } from './live.ts';
 
 export const STREAMS = resolve(import.meta.dir, '../../fixtures/streams');
 
@@ -36,15 +40,33 @@ export async function recordings(): Promise<string[]> {
   return StreamList.parse(names.sort());
 }
 
-const cors = { 'access-control-allow-origin': '*' };
+const cors = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, POST',
+  'access-control-allow-headers': 'content-type',
+};
 
-export function serve(port: number) {
+/** `live` is the gateway's settings, read from the environment by default; null turns live mode off. */
+export function serve(port: number, live: LiveConfig | null = liveConfig()) {
   return Bun.serve({
     port,
     hostname: '127.0.0.1',
     idleTimeout: 0,
     async fetch(request) {
       const url = new URL(request.url);
+      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      if (url.pathname === '/live') {
+        if (request.method === 'GET') {
+          const info: LiveInfo = { available: live !== null, model: live?.model ?? '' };
+          return Response.json(info, { headers: cors });
+        }
+        if (!live) return new Response('live mode needs AI_GATEWAY_API_KEY', { status: 404, headers: cors });
+        const parsed = LiveRequest.safeParse(await request.json().catch(() => null));
+        if (!parsed.success) return new Response(z.prettifyError(parsed.error), { status: 400, headers: cors });
+        const response = await liveReply(live, parsed.data, request.signal);
+        for (const [name, value] of Object.entries(cors)) response.headers.set(name, value);
+        return response;
+      }
       if (url.pathname === '/streams') return Response.json(await recordings(), { headers: cors });
       if (url.pathname !== '/stream') return new Response('not found', { status: 404, headers: cors });
       const name = url.searchParams.get('name') ?? (await recordings())[0];
