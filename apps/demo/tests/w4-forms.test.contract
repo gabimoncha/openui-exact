@@ -1,0 +1,279 @@
+// W4 forms and inputs on the real Contract views. The default library's form
+// reply streams in four chunks, the second cut mid-statement; the fixtures
+// cases are spec/fixtures/1.0 Level 2 programs, one line per chunk.
+answer stream "http://127.0.0.1:4350/stream" with 200
+  event { "t": "$name = \"\"\n$qty = 2\n$note = \"\"\n$size = \"m\"\n$drink = \"\"\n$level = 40\n$agree = false\n$plan = \"basic\"\n$day = \"2026-12-20\"\n$left = 90\nroot = Col([order, echo, tools])\norder = Form([name, qty, note, size, drink, level, agree, plan, day, send])\nname = Input($name, \"Name\", \"text\", \"Your name\", {required: true, minLength: 2})\nqty = Input($qty, \"Quantity\", \"number\", \"1\", {min: 1})\nnote = TextArea($note, \"Note\", \"Anything else?\", 3)\n" }
+  event { "t": "size = SegmentedControl($size, [\"s\", \"m\", \"l\"])\ndrink = Select($drink, [\"Tea\", \"Coffee\"], \"Drink\", \"Choose a drink\", {required: true})\nlevel = Slider($level, 0, 100, 10, \"Volume\", \"%\")\nagree = Checkbox($agree, \"I agree to the terms\", false, {required: true})\nplan = RadioGroup($plan, [{value: \"basic\", label: \"Basic\", description: \"One person\"}, {value: \"pro\", label: \"Pro\", description: \"A team\"}], \"Plan\", \"cards\")\nday = DatePicker($day, \"Day\", " } after 100
+  event { "t": "\"2026-12-01\", \"2026-12-31\")\nsend = Button(\"Send order\", @ToAssistant(\"Order sent\"))\necho = Text(\"Hello \" + $name)\ntools = Row([timer, more, tile], 12, \"start\", \"start\", true)\ntimer = Timer($left, \"Tea\")\n" } after 200
+  event { "t": "more = IconButton(\"plus\", @Set($qty, $qty + 1), \"Add one\")\ntile = Pressable([Text(\"Pick Pro\")], @Set($plan, \"pro\"))\n" } after 300
+  event "" name "end" after 400
+
+// Catches: a control that takes input before its statement and its reply are
+// whole (language.md §4.6), or that stays disabled after the reply ended.
+test "form controls are disabled while their reply streams and enabled at its end"
+  tap "demo-library-default"
+  clock data
+  expect disabled "default-1:name"
+  expect disabled "default-1:qty"
+  expect disabled "default-1:note"
+  clock +100
+  expect disabled "default-1:size/m"
+  expect disabled "default-1:drink"
+  expect disabled "default-1:level"
+  expect disabled "default-1:agree"
+  expect disabled "default-1:plan/pro"
+  expect disabled "default-1:day"
+  expect tree missing "default-1:send"
+  clock +100
+  expect disabled "default-1:send"
+  expect disabled "default-1:timer/toggle"
+  clock +100
+  expect disabled "default-1:more"
+  clock +100
+  expect text "demo-status" == "4 chunks, 18 nodes, done"
+  expect enabled "default-1:name"
+  expect enabled "default-1:qty"
+  expect enabled "default-1:note"
+  expect enabled "default-1:size/m"
+  expect enabled "default-1:drink"
+  expect enabled "default-1:level"
+  expect enabled "default-1:agree"
+  expect enabled "default-1:plan/pro"
+  expect enabled "default-1:day"
+  expect enabled "default-1:send"
+  expect enabled "default-1:timer/toggle"
+  expect enabled "default-1:more"
+  expect state ui.errors == []
+
+// Catches: a field whose edits never reach its $binding, or reach it as the
+// wrong JSON type (a number field storing "3", a checkbox storing "true").
+test "every control writes its binding with the binding's JSON type"
+  tap "demo-library-default"
+  clock +400
+  expect text "demo-status" == "4 chunks, 18 nodes, done"
+  type "default-1:name" "Ada"
+  clock data
+  expect state ui.nodes.2.label == "Hello Ada"
+  expect state ui.state.5.value == "\"Ada\""
+  type "default-1:note" "Oat milk"
+  clock data
+  expect state ui.state.6.value == "\"Oat milk\""
+  tap "default-1:size/l"
+  clock data
+  expect state ui.state.9.value == "\"l\""
+  type "default-1:drink" "Coffee"
+  clock data
+  expect state ui.state.2.value == "\"Coffee\""
+  tap "default-1:plan/pro"
+  clock data
+  expect state ui.state.7.value == "\"pro\""
+  type "default-1:day" "2026-12-24"
+  clock data
+  expect state ui.state.1.value == "\"2026-12-24\""
+  tap "default-1:more"
+  clock data
+  expect state ui.state.8.value == "3"
+  type "default-1:qty" "5"
+  clock data
+  expect state ui.state.8.value == "5"
+  tap "default-1:agree"
+  clock data
+  expect state ui.state.0.value == "true"
+  type "default-1:level" "70"
+  clock data
+  expect state ui.state.4.value == "70"
+  expect text "default-1:level/value" == "70%"
+  expect state ui.errors == []
+
+// Catches: a send that goes out while a field of its Form fails its rules
+// (language.md §5.4), or errors that stay hidden after the refused press.
+test "a Form's send waits until every field passes its rules, and the refused press shows the errors"
+  tap "demo-library-default"
+  clock +400
+  expect tree missing "default-1:name/error"
+  tap "default-1:send"
+  clock data
+  expect tree missing "demo-event-1"
+  expect text "default-1:name/error" == "This field is required"
+  expect text "default-1:drink/error" == "This field is required"
+  expect text "default-1:agree/error" == "This field is required"
+  type "default-1:name" "Ada"
+  type "default-1:drink" "Tea"
+  tap "default-1:agree"
+  clock data
+  expect tree missing "default-1:name/error"
+  tap "default-1:send"
+  clock data
+  expect text "demo-event-1" == "Sent: Order sent"
+  expect state ui.events.0.formName == "order"
+  expect state ui.events.0.formState == "{\"order\":{\"Name\":{\"value\":\"Ada\",\"componentType\":\"input\"},\"Quantity\":{\"value\":2,\"componentType\":\"input\"},\"Note\":{\"value\":\"\",\"componentType\":\"textarea\"},\"size\":{\"value\":\"m\",\"componentType\":\"segmentedcontrol\"},\"Drink\":{\"value\":\"Tea\",\"componentType\":\"select\"},\"Volume\":{\"value\":40,\"componentType\":\"slider\"},\"I agree to the terms\":{\"value\":true,\"componentType\":\"checkbox\"},\"Plan\":{\"value\":\"basic\",\"componentType\":\"radiogroup\"},\"Day\":{\"value\":\"2026-12-20\",\"componentType\":\"datepicker\"}}}"
+
+// Catches: a Timer that does not count down on the clock, keeps counting while
+// paused, or does not go back to its declared seconds on reset.
+test "a Timer counts down while it runs, holds while paused, and resets"
+  tap "demo-library-default"
+  clock +400
+  expect text "default-1:timer/time" == "1:30"
+  expect text "default-1:timer/toggle" == "Start"
+  tap "default-1:timer/toggle"
+  clock data
+  expect text "default-1:timer/toggle" == "Pause"
+  clock +3000
+  expect text "default-1:timer/time" == "1:27"
+  expect state ui.state.3.value == "87"
+  tap "default-1:timer/toggle"
+  clock data
+  expect text "default-1:timer/toggle" == "Start"
+  clock +3000
+  expect text "default-1:timer/time" == "1:27"
+  tap "default-1:timer/reset"
+  clock data
+  expect text "default-1:timer/time" == "1:30"
+  expect state ui.state.3.value == "90"
+
+// Catches: a rule error that never shows, that shows before the person typed,
+// or that stays after the value passes.
+test "a field shows its rule error once typed into, and clears it when the value passes"
+  tap "demo-library-default"
+  clock +400
+  expect tree missing "default-1:name/error"
+  type "default-1:name" "A"
+  clock data
+  expect text "default-1:name/error" == "Must be at least 2 characters"
+  type "default-1:name" "Al"
+  clock data
+  expect tree missing "default-1:name/error"
+
+// Catches: a lost focus, value or view while the store re-renders sibling
+// views and a second reply streams on the same screen (keyed reuse).
+test "typing into a finished reply's Input keeps focus, value and its nodes while the next reply streams"
+  tap "demo-library-default"
+  clock +400
+  tap "demo-stream"
+  clock data
+  type "default-1:name" "Gr"
+  clock data
+  expect focused "default-1:name"
+  expect state last.nodes.2.label == "Hello Gr"
+  clock +100
+  type "default-1:name" "Grace"
+  clock +100
+  expect focused "default-1:name"
+  expect state last.nodes.2.label == "Hello Grace"
+  expect state last.perf.retired == 0
+  expect state last.perf.created == 0
+  clock +200
+  expect text "demo-status" == "4 chunks, 18 nodes, done"
+  expect focused "default-1:name"
+  expect state last.state.5.value == "\"Grace\""
+
+// spec/fixtures/1.0 state/002-binding-two-way on the fixtures views. Catches: a
+// typed value that does not reach the bound $variable or the views that read it.
+test "fixtures state/002: typing into a bound Input writes its $variable"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "$query = \"\"\n" }
+    event { "t": "root = Stack([search, Text(\"You typed: \" + $query)])\n" } after 100
+    event { "t": "search = Input(\"search\", \"Search\", $query)\n" } after 200
+    event "" name "end" after 300
+  tap "demo-stream"
+  clock +200
+  expect disabled "demo-1:search"
+  clock +100
+  expect enabled "demo-1:search"
+  type "demo-1:search" "late"
+  clock data
+  expect text "demo-1:root.0" == "You typed: late"
+  expect state ui.state.0.value == "\"late\""
+  expect state ui.events == []
+
+// spec/fixtures/1.0 actions/001-several-actions. Catches: steps of one press
+// run out of order, or @Reset going back to a value other than the declared one.
+test "fixtures actions/001: a press runs its steps in order"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "$n = 1\n" }
+    event { "t": "$m = 7\n" } after 100
+    event { "t": "root = Stack([bump, go])\n" } after 200
+    event { "t": "bump = Button(\"Bump\", Action([@Set($m, 9)]))\n" } after 300
+    event { "t": "go = Button(\"Go\", Action([@Set($n, 5), @Reset($m), @ToAssistant(\"done\")]))\n" } after 400
+    event "" name "end" after 500
+  tap "demo-stream"
+  clock +500
+  tap "demo-1:bump"
+  clock data
+  expect state ui.state.0.value == "9"
+  tap "demo-1:go"
+  clock data
+  expect state ui.state.0.value == "7"
+  expect state ui.state.1.value == "5"
+  expect text "demo-event-1" == "Sent: done"
+
+// spec/fixtures/1.0 state/005-validation-rules on the fixtures views. Catches:
+// a rule error that does not show on the field, or a send that its rules should block.
+test "fixtures state/005: an Input's rules show their error and block its Form's send"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "root = Stack([Form(\"f\", [email, send])])\n" }
+    event { "t": "email = Input(\"email\", \"Email\", null, {required: true, email: true})\n" } after 100
+    event { "t": "send = Button(\"Send\", Action([@ToAssistant(\"Send\")]))\n" } after 200
+    event "" name "end" after 300
+  tap "demo-stream"
+  clock +300
+  type "demo-1:email" "a b@c.d"
+  clock data
+  expect text "demo-1:email/error" == "Please enter a valid email"
+  tap "demo-1:send"
+  clock data
+  expect tree missing "demo-event-1"
+  type "demo-1:email" "a@b.co"
+  clock data
+  expect tree missing "demo-1:email/error"
+  tap "demo-1:send"
+  clock data
+  expect text "demo-event-1" == "Sent: Send"
+
+// spec/fixtures/1.0 state/003-form-scope. Catches: a field's value sent outside
+// its form's scope, or without its componentType (language.md §6.3).
+test "fixtures state/003: a send carries its form's name and fields"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "root = Stack([Form(\"contact\", [email, send])])\n" }
+    event { "t": "email = Input(\"email\", \"Email\")\n" } after 100
+    event { "t": "send = Button(\"Send\", Action([@ToAssistant(\"Send\")]))\n" } after 200
+    event "" name "end" after 300
+  tap "demo-stream"
+  clock +300
+  type "demo-1:email" "a@b.co"
+  tap "demo-1:send"
+  clock data
+  expect text "demo-event-1" == "Sent: Send"
+  expect state ui.events.0.formName == "contact"
+  expect state ui.events.0.formState == "{\"contact\":{\"email\":{\"value\":\"a@b.co\",\"componentType\":\"input\"}}}"
+
+// spec/fixtures/1.0 state/004-form-page-level. Catches: a page-level field
+// sent under a form name, or left out of the event.
+test "fixtures state/004: a send outside a form carries the page-level fields"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "root = Stack([note, send])\n" }
+    event { "t": "note = Input(\"note\", \"Note\")\n" } after 100
+    event { "t": "send = Button(\"Send\", Action([@ToAssistant(\"Send\")]))\n" } after 200
+    event "" name "end" after 300
+  tap "demo-stream"
+  clock +300
+  type "demo-1:note" "rush"
+  tap "demo-1:send"
+  clock data
+  expect state ui.events.0.formName == ""
+  expect state ui.events.0.formState == "{\"note\":{\"value\":\"rush\",\"componentType\":\"input\"}}"
+
+// spec/fixtures/1.0 actions/004-event-form-state-per-action. Catches: an
+// event that carries the state from before the press's earlier steps.
+test "fixtures actions/004: an event carries the state its earlier steps wrote"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "$note = \"old\"\n" }
+    event { "t": "root = Stack([send])\n" } after 100
+    event { "t": "send = Button(\"Send\", Action([@Set($note, \"new\"), @ToAssistant(\"Send\")]))\n" } after 200
+    event "" name "end" after 300
+  tap "demo-stream"
+  clock +300
+  tap "demo-1:send"
+  clock data
+  expect state ui.events.0.formState == "{\"$note\":\"new\"}"
+  expect state ui.state.0.value == "\"new\""

@@ -2,9 +2,20 @@
 // 12 levels; each container hands its children to the next level.
 use UINode, OpenUIView from "./shapes.contract"
 use UnknownNode from "./components/core/Unknown.contract"
+use DefaultButtonView from "./components/forms/DefaultButton.contract"
 use DefaultChartView from "./components/data/DefaultChart.contract"
+use DefaultCheckboxView from "./components/forms/DefaultCheckbox.contract"
+use DefaultDatePickerView from "./components/forms/DefaultDatePicker.contract"
+use DefaultIconButtonView from "./components/forms/DefaultIconButton.contract"
+use DefaultInputView from "./components/forms/DefaultInput.contract"
+use DefaultRadioGroupView from "./components/forms/DefaultRadioGroup.contract"
+use DefaultSegmentedControlView from "./components/forms/DefaultSegmentedControl.contract"
+use DefaultSelectView from "./components/forms/DefaultSelect.contract"
+use DefaultSliderView from "./components/forms/DefaultSlider.contract"
 use DefaultSvgView from "./components/drawing/DefaultSvg.contract"
 use DefaultTableView from "./components/data/DefaultTable.contract"
+use DefaultTextAreaView from "./components/forms/DefaultTextArea.contract"
+use DefaultTimerView from "./components/forms/DefaultTimer.contract"
 use FixturesButtonView from "./components/forms/FixturesButton.contract"
 use FixturesColView from "./components/data/FixturesCol.contract"
 use FixturesInputView from "./components/forms/FixturesInput.contract"
@@ -66,19 +77,19 @@ component Level0
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -88,11 +99,11 @@ component Level0
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -112,15 +123,15 @@ component Level0
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -132,9 +143,9 @@ component Level0
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"
@@ -186,19 +197,19 @@ component Level1
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -208,11 +219,11 @@ component Level1
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -232,15 +243,15 @@ component Level1
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -252,9 +263,9 @@ component Level1
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"
@@ -306,19 +317,19 @@ component Level2
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -328,11 +339,11 @@ component Level2
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -352,15 +363,15 @@ component Level2
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -372,9 +383,9 @@ component Level2
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"
@@ -426,19 +437,19 @@ component Level3
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -448,11 +459,11 @@ component Level3
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -472,15 +483,15 @@ component Level3
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -492,9 +503,9 @@ component Level3
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"
@@ -546,19 +557,19 @@ component Level4
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -568,11 +579,11 @@ component Level4
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -592,15 +603,15 @@ component Level4
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -612,9 +623,9 @@ component Level4
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"
@@ -666,19 +677,19 @@ component Level5
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -688,11 +699,11 @@ component Level5
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -712,15 +723,15 @@ component Level5
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -732,9 +743,9 @@ component Level5
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"
@@ -786,19 +797,19 @@ component Level6
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -808,11 +819,11 @@ component Level6
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -832,15 +843,15 @@ component Level6
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -852,9 +863,9 @@ component Level6
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"
@@ -906,19 +917,19 @@ component Level7
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -928,11 +939,11 @@ component Level7
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -952,15 +963,15 @@ component Level7
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -972,9 +983,9 @@ component Level7
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"
@@ -1026,19 +1037,19 @@ component Level8
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -1048,11 +1059,11 @@ component Level8
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -1072,15 +1083,15 @@ component Level8
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -1092,9 +1103,9 @@ component Level8
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"
@@ -1146,19 +1157,19 @@ component Level9
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -1168,11 +1179,11 @@ component Level9
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -1192,15 +1203,15 @@ component Level9
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -1212,9 +1223,9 @@ component Level9
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"
@@ -1266,19 +1277,19 @@ component Level10
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -1288,11 +1299,11 @@ component Level10
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -1312,15 +1323,15 @@ component Level10
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -1332,9 +1343,9 @@ component Level10
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"
@@ -1386,19 +1397,19 @@ component Level11
         case "DefaultBadge"
           UnknownNode(n=n)
         case "DefaultButton"
-          UnknownNode(n=n)
+          DefaultButtonView(n=n, press=press)
         case "DefaultCaption"
           UnknownNode(n=n)
         case "DefaultChart"
           DefaultChartView(n=n, ui=ui)
         case "DefaultCheckbox"
-          UnknownNode(n=n)
+          DefaultCheckboxView(n=n, ui=ui, edit=edit)
         case "DefaultCircle"
           UnknownNode(n=n)
         case "DefaultCode"
           UnknownNode(n=n)
         case "DefaultDatePicker"
-          UnknownNode(n=n)
+          DefaultDatePickerView(n=n, ui=ui, edit=edit)
         case "DefaultDivider"
           UnknownNode(n=n)
         case "DefaultEllipse"
@@ -1408,11 +1419,11 @@ component Level11
         case "DefaultIcon"
           UnknownNode(n=n)
         case "DefaultIconButton"
-          UnknownNode(n=n)
+          DefaultIconButtonView(n=n, press=press)
         case "DefaultImage"
           UnknownNode(n=n)
         case "DefaultInput"
-          UnknownNode(n=n)
+          DefaultInputView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           UnknownNode(n=n)
         case "DefaultLine"
@@ -1432,15 +1443,15 @@ component Level11
         case "DefaultQuote"
           UnknownNode(n=n)
         case "DefaultRadioGroup"
-          UnknownNode(n=n)
+          DefaultRadioGroupView(n=n, ui=ui, edit=edit)
         case "DefaultRect"
           UnknownNode(n=n)
         case "DefaultSegmentedControl"
-          UnknownNode(n=n)
+          DefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
-          UnknownNode(n=n)
+          DefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
-          UnknownNode(n=n)
+          DefaultSliderView(n=n, ui=ui, edit=edit)
         case "DefaultSpacer"
           UnknownNode(n=n)
         case "DefaultSvg"
@@ -1452,9 +1463,9 @@ component Level11
         case "DefaultText"
           UnknownNode(n=n)
         case "DefaultTextArea"
-          UnknownNode(n=n)
+          DefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
-          UnknownNode(n=n)
+          DefaultTimerView(n=n, ui=ui, edit=edit)
         case "DefaultTitle"
           UnknownNode(n=n)
         case "FixturesButton"

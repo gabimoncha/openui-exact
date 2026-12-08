@@ -1,19 +1,33 @@
-// A text field. Each keystroke goes to the bridge as an edit of this node.
+// A text field. Each keystroke goes to the bridge as an edit of this node; the
+// rules' error shows once the person typed or left the field.
 use UINode, OpenUIView from "../../shapes.contract"
+use FieldError, showsError from "./field.contract"
 
 component FixturesInputView
   props
     n: UINode
     ui: OpenUIView
     edit: action
+  state touched = false
+  action typed(id: string, value: string)
+    touched = true
+    edit(id, value)
+  action left
+    touched = true
   view
     match ui.form.at(n.props)
       case some(f)
-        input value=f.value
-          placeholder=f.placeholder
-          aria-label=(f.placeholder == "" ? f.name : f.placeholder)
-          input=edit(n.id)
-          disabled=n.disabled
-          testId=n.testId
+        column display="flex" flex-direction="column" gap=4
+          input value=f.value
+            placeholder=f.placeholder
+            aria-label=(f.placeholder == "" ? f.name : f.placeholder)
+            aria-required=f.required
+            aria-invalid=showsError(f, touched)
+            aria-describedby=(showsError(f, touched) ? `${n.testId}/error` : "")
+            input=typed(n.id)
+            blur=left
+            disabled=n.disabled
+            testId=n.testId
+          FieldError(n=n, f=f, shown=showsError(f, touched))
       case none
         text n.label testId=n.testId

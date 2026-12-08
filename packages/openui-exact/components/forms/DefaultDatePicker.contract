@@ -1,0 +1,33 @@
+// A date field under its label: the platform's date picker, between `minDate` and `maxDate`.
+use UINode, OpenUIView from "../../shapes.contract"
+use FieldLabel, FieldError, showsError from "./field.contract"
+
+component DefaultDatePickerView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  state touched = false
+  action picked(id: string, value: string)
+    touched = true
+    edit(id, value)
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        column display="flex" flex-direction="column" gap=4 align-items="flex-start"
+          FieldLabel(n=n, f=f)
+          input type="date"
+            value=f.value
+            min=f.minDate
+            max=f.maxDate
+            max-width="100%"
+            change=picked(n.id)
+            aria-label=(f.label != "" ? f.label : f.name)
+            aria-required=f.required
+            aria-invalid=showsError(f, touched)
+            aria-describedby=(showsError(f, touched) ? `${n.testId}/error` : "")
+            disabled=n.disabled
+            testId=n.testId
+          FieldError(n=n, f=f, shown=showsError(f, touched))
+      case none
+        text n.label testId=n.testId
