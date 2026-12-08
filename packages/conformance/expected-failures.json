@@ -14,21 +14,6 @@
     "owner": "W2 runtime",
     "match": "^bridge at (106[345] …\".*\": streamed vs fresh \\.nodes\\.16|1142 \\(end\\) …\".*\": streamed vs fresh \\.nodes\\.18)\\.label: \"0 \" ≠ \"400 g spaghetti\"$"
   },
-  "iui-prompt:default/cli": {
-    "reason": "`bun run prompt default` prints the fixtures prompt: without --tools, toolsAt is -1, so the library name at argv index 0 is skipped as the tools file and the name falls back to fixtures (src/cli/prompt.ts:17).",
-    "owner": "W0 contracts",
-    "match": "^bun run prompt default : first difference at byte 333: expected \"Col\\(\\.\\.\\.\\)`"
-  },
-  "iui-prompt:default.edit/cli": {
-    "reason": "Same as default/cli: the CLI drops the library name and prints the fixtures prompt (src/cli/prompt.ts:17).",
-    "owner": "W0 contracts",
-    "match": "^bun run prompt default --edit: first difference at byte 333: expected \"Col\\(\\.\\.\\.\\)`"
-  },
-  "iui-prompt:default.inline/cli": {
-    "reason": "Same as default/cli: the CLI drops the library name and prints the fixtures prompt (src/cli/prompt.ts:17).",
-    "owner": "W0 contracts",
-    "match": "^bun run prompt default --inline: first difference at byte 333: expected \"Col\\(\\.\\.\\.\\)`"
-  },
   "level1:editing/002-delete-and-gc": {
     "reason": "The edit merge passes the root component name (Stack) to mergeStatements as the root statement id, so garbage collection never starts at `root` and keeps the orphan `c` (bridge/bridge.ts:268).",
     "owner": "W2 runtime",

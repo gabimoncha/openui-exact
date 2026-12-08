@@ -14,7 +14,8 @@ const libraries: Record<string, OpenUILibrary> = registered;
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(`--${name}`);
 const toolsAt = args.indexOf('--tools');
-const name = args.find((arg, i) => !arg.startsWith('--') && i !== toolsAt + 1) ?? 'fixtures';
+// The argument after --tools is its file, never the library's name.
+const name = args.find((arg, i) => !arg.startsWith('--') && (toolsAt < 0 || i !== toolsAt + 1)) ?? 'fixtures';
 const library = libraries[name];
 if (!library) {
   console.error(`unknown library ${name}; one of: ${Object.keys(libraries).join(', ')}`);
