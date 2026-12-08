@@ -1,0 +1,16 @@
+// The W5 data gallery: a Table with component cells, every Chart type
+// (grouped and stacked bar, line, stacked area, scatter, pie, donut) and a
+// chart still waiting for its data, as the default library draws them.
+// w5-data.fixture.mts answers `openuiView` with frames/w5-programs.ts's page.
+use OpenUIRenderer, OpenUIView from "openui-exact"
+
+component W5Data
+  state pressed = ""
+  resource ui = openuiView("default-w5-data", "", true, "") as shape OpenUIView
+  action press(id: string)
+    pressed = id
+  action edit(id: string, value: string)
+    pressed = `${id}=${value}`
+  view
+    scroll testId="w5-data" width="100%" height="100%" box-sizing="border-box" padding=16
+      OpenUIRenderer(ui=ui, press=press, edit=edit)
