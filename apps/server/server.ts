@@ -9,24 +9,31 @@
 //
 // A recording is JSON Lines: a header `{"name", "source", "library", …}`,
 // then one `{"t": <ms since start>, "text": "<chunk>"}` per chunk.
+//
+// Each recording is checked against openui-exact's `RecordingHeader` and
+// `RecordingChunk` schemas when it is read; a bad one is refused with its
+// file and line.
 import { Glob } from 'bun';
-import { basename, resolve } from 'node:path';
+import { basename, relative, resolve } from 'node:path';
+import { parseRecording, sseText, StreamList, type Recording } from '../../packages/openui-exact/src/wire/index.ts';
 
 export const STREAMS = resolve(import.meta.dir, '../../fixtures/streams');
 
-export type Chunk = { t: number; text: string };
-export type Recording = { header: Record<string, unknown>; chunks: Chunk[] };
+export type { Recording };
 
 export async function readRecording(file: string): Promise<Recording> {
-  const lines = (await Bun.file(file).text()).split('\n').filter((line) => line.trim() !== '');
-  const [head, ...rest] = lines.map((line) => JSON.parse(line) as Record<string, unknown>);
-  return { header: head ?? {}, chunks: rest as Chunk[] };
+  const { recording, issues } = parseRecording(await Bun.file(file).text(), basename(file, '.jsonl'));
+  if (!recording) {
+    const where = relative(process.cwd(), file);
+    throw new Error(issues.map((issue) => `${where}:${issue.line}: ${issue.message}`).join('\n'));
+  }
+  return recording;
 }
 
 export async function recordings(): Promise<string[]> {
   const names: string[] = [];
   for await (const file of new Glob('*.jsonl').scan({ cwd: STREAMS })) names.push(basename(file, '.jsonl'));
-  return names.sort();
+  return StreamList.parse(names.sort());
 }
 
 const cors = { 'access-control-allow-origin': '*' };
@@ -56,9 +63,9 @@ export function serve(port: number) {
             const wait = (chunk.t - at) / speed;
             if (wait > 0) await Bun.sleep(wait);
             at = chunk.t;
-            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ t: chunk.text })}\n\n`));
+            controller.enqueue(encoder.encode(sseText({ event: 'message', data: { t: chunk.text } })));
           }
-          controller.enqueue(encoder.encode('event: end\ndata: ""\n\n'));
+          controller.enqueue(encoder.encode(sseText({ event: 'end', data: '' })));
           controller.close();
         },
       });
@@ -72,6 +79,8 @@ export function serve(port: number) {
 if (import.meta.main) {
   const at = process.argv.indexOf('--port');
   const port = Number(at >= 0 ? process.argv[at + 1] : (process.env.OPENUI_STREAM_PORT ?? 4350));
+  // Refuse to start on a bad recording, naming its file and line.
+  for (const name of await recordings()) await readRecording(resolve(STREAMS, `${name}.jsonl`));
   const server = serve(port);
   console.log(
     `openui stream server ready: http://127.0.0.1:${server.port}/stream (${(await recordings()).join(', ')})`,
