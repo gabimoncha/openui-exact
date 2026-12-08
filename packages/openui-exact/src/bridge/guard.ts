@@ -16,8 +16,13 @@ import type { OpenUIError } from '../schema.ts';
 export const MAX_NESTING = 256;
 /** Operators (`+`, `!`, `.member`, …) one statement may chain. */
 export const MAX_CHAIN = 2048;
-/** Component calls one evaluation may make. */
-export const MAX_EVALUATIONS = 50_000;
+/**
+ * Component calls one evaluation may make. Release Hermes makes about 70 a
+ * millisecond, and Exact refuses a data-module turn over 100 ms (a stream
+ * message so refused is never retried), so the cap keeps a fan-out's turn
+ * well under that. A page of nested `@Each`s a model writes makes a few hundred.
+ */
+export const MAX_EVALUATIONS = 3_000;
 /** Element uses one page may expand to, counting each use of a shared statement. */
 export const MAX_USES = 50_000;
 
