@@ -27,13 +27,24 @@ describe('validate', () => {
 });
 
 describe('coerce', () => {
-  test('a number field holds a number, or null when empty or unfinished', () => {
+  test('a number field holds a number, null when empty, and nothing while unfinished', () => {
     expect(coerce('1,250.5', 'number')).toBe(1250.5);
     expect(coerce('', 'number')).toBeNull();
-    expect(coerce('-', 'number')).toBeNull();
     expect(coerce('true', 'boolean')).toBe(true);
     expect(coerce('false', 'boolean')).toBe(false);
     expect(coerce('7', 'string')).toBe('7');
+  });
+
+  test('number text parses only when it means one number', () => {
+    // Bug: commas were dropped, so "1,5" became 15, and "-" or "1e" emptied the binding.
+    expect(coerce('1,5', 'number')).toBe(1.5);
+    expect(coerce('-0,25', 'number')).toBe(-0.25);
+    expect(coerce('12,500', 'number')).toBe(12500);
+    expect(coerce('1.', 'number')).toBe(1);
+    expect(coerce('-', 'number')).toBeUndefined();
+    expect(coerce('1e', 'number')).toBeUndefined();
+    expect(coerce('1,2,3', 'number')).toBeUndefined();
+    expect(coerce('1.2.3', 'number')).toBeUndefined();
   });
 });
 
