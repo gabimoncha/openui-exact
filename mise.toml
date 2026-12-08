@@ -1,20 +1,16 @@
 [tools]
 # Exact needs Bun 1.4.2 or later; keep `packageManager` in package.json the same.
 bun = "1.4.5"
-# Runs the git hooks and the checks of hk.pkl.
-hk = "latest"
-# hk.pkl runs it on the GitHub Actions workflows.
-actionlint = "1.7.12"
 # Copies the files of .worktreeinclude into a new worktree. t3.json runs it.
 worktrunk = "0.83.0"
 
 [env]
+# The package binaries (poly, tsc, e2e) on PATH, so the git hooks find poly.
+_.path = ["{{config_root}}/node_modules/.bin"]
 # lang-core's install-time telemetry stays off; its runtime telemetry is opt-in.
 OPENUI_TELEMETRY_DISABLED = "1"
-
-# `mise install` also installs the git hooks.
-[hooks]
-postinstall = { task = "hooks" }
+# e2e's CLI sends no usage data.
+E2E_TELEMETRY_DISABLED = "1"
 
 # The tasks call the same tools/ scripts as the package.json scripts, so a
 # clone without mise runs `bun run <task>`.
@@ -31,8 +27,8 @@ description = "Ready the iOS simulator host on top of the web setup"
 run = "bun tools/setup.ts ios"
 
 [tasks.hooks]
-description = "Install the git hooks of hk.pkl"
-run = "hk install --mise"
+description = "Install the git hooks of poly.toml (setup runs it too)"
+run = "poly hooks install"
 
 [tasks.dev]
 description = "Serve the demo on the web with the replay server; prints `openui-exact dev ready: <url>`"
@@ -42,13 +38,17 @@ run = "bun tools/dev.ts"
 description = "Run bun test, then the demo's Exact tests on the web (`mise run test -- macos` for macOS)"
 run = "bun tools/test.ts"
 
+[tasks."test:e2e"]
+description = "Run the demo's user journeys in a browser with e2e, which starts `bun run dev` itself"
+run = "e2e run"
+
 [tasks.check]
-description = "Lint, format, generated levels, package build, Contract build, type checks and no-tells"
-run = ["bun tools/check.ts", "hk check --all"]
+description = "Generated files, poly lint and format, Contract build and format, tsc, no-tells, OpenUI Lang, wire formats, pack"
+run = "bun tools/check.ts"
 
 [tasks.fix]
-description = "Fix the format and what hk can fix"
-run = "hk fix --all"
+description = "Fix what poly lint can fix, format every file with poly, and run contract fmt on each .contract file"
+run = "bun tools/fix.ts"
 
 [tasks.prompt]
 description = "Print a library's system prompt (`mise run prompt -- fixtures --edit`)"

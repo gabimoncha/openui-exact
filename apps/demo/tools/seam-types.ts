@@ -1,4 +1,4 @@
-// A type-only check, run by `bun run check` through tsrs: what Exact generates
+// A type-only check, run by `bun run check` through tsc: what Exact generates
 // from the demo's Contract (app.contract.d.ts) must equal openui-exact's
 // TypeScript, which tools/gen-seam.ts generates from the same shapes.contract.
 // For each source, the answer (`Result`) and the arguments (`Args`); and each

@@ -5,7 +5,8 @@
 //   bun run setup:macos             adds the macOS host
 //   bun run setup:ios               adds the iOS simulator host
 //
-// 1. Install this repo's packages.
+// 1. Install this repo's packages, poly's engine components and the git hooks
+//    of poly.toml.
 // 2. Reuse or clone the pinned Exact (tools/pin-exact.ts), and point the
 //    demo's `.exact/checkout` link at it, so a pin change retargets it.
 // 3. Build openui-exact's dist/.
@@ -37,6 +38,13 @@ const step = (name: string) => console.log(`\n== ${name} (${((performance.now() 
 
 step('packages');
 run([process.execPath, 'install', ...(existsSync(resolve(ROOT, 'bun.lock')) ? ['--frozen-lockfile'] : [])]);
+
+step("poly's engine components and the git hooks");
+// The poly package downloads its signed engine components into the user cache
+// on first use; sync them now, then install the hooks of poly.toml.
+const poly = resolve(ROOT, 'node_modules/.bin/poly');
+run([poly, 'components', 'sync', '.']);
+run([poly, 'hooks', 'install']);
 
 step('Exact at the pinned commit');
 const exact = ensureExact();

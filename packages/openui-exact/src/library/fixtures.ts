@@ -14,7 +14,7 @@ const control = <P>(adapt: Adapter<P>['adapt']): Adapter<P> => ({ control: true,
 
 export const fixturesAdapters: AdapterMap<FixturesProps> = {
   Stack: container(({ props }) => ({
-    node: { direction: oneOf(props.direction, ['row', 'column'], 'column'), gap: 'm' },
+    node: { direction: oneOf(props.direction, ['row', 'column'] as const, 'column'), gap: 'm' },
     children: list(props.children),
   })),
   Card: container(({ props }) => ({

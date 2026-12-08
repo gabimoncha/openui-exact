@@ -1,0 +1,82 @@
+#:schema https://polylint.github.io/polylint/poly-v2.schema.json
+#
+# polylint lints and formats every file but Contract. `.oxlintrc.json` and
+# `.oxfmtrc.json` hold the JS/TS lint rules and the format; poly's oxc engine
+# reads them. Contract stays on Exact's `contract fmt` and `contract build`.
+#
+# After an edit to [hooks], run `poly trust`: the hooks refuse a changed
+# [hooks] table until then.
+
+# The release package.json pins; components follow it.
+required_version = "=0.36.1"
+
+[discovery]
+# Vendored and recorded files keep their bytes; a generated prompt keeps
+# lang-core's bytes, with no final newline.
+exclude = [
+  "**/*.contract",
+  "/vendor/",
+  "/fixtures/spec/**",
+  "/fixtures/streams/**",
+  "/fixtures/upstream/**",
+  "/packages/conformance/fixtures/prompts/**",
+  "/packages/openui-exact/vendor/**",
+  "/packages/openui-exact/src/library/generated/*.prompt.txt",
+  "/apps/demo/exact.mjs",
+  "/apps/demo/.vscode/**",
+  "/apps/demo/AGENTS.md",
+]
+
+# `poly hooks install` (in `bun run setup`) installs these git hooks:
+# pre-commit checks the staged files, commit-msg the message, pre-push runs
+# `bun run check`.
+[hooks]
+stages = ["pre-commit"]
+# The contract-fmt job runs Exact's launcher, which needs the packages and
+# Exact's checkout; the staged snapshot holds neither.
+snapshot_include = ["node_modules", "vendor/exact"]
+
+# lint, fmt and file_safety inherit [discovery] exclude.
+[hooks.builtin]
+lint = true
+fmt = true
+file_safety = true
+commit = { stages = ["commit-msg"] }
+
+[commit]
+preset = "conventional"
+
+# `contract fmt` takes one file per call.
+[hooks.pre-commit.commands.contract-fmt]
+run = 'for f in "$@"; do bun apps/demo/exact.mjs contract fmt --check "$f" || exit 1; done'
+files = ["packages/openui-exact/**/*.contract", "apps/demo/**/*.contract"]
+
+# No trailing whitespace and one final newline, also in the files poly does
+# not format; vendored and recorded files keep their bytes.
+[hooks.pre-commit.commands.hygiene]
+run = '''
+bad=0
+for f in "$@"; do
+  grep -Iq . "$f" || continue
+  if grep -nE '[[:space:]]+$' "$f"; then echo "$f: trailing whitespace"; bad=1; fi
+  if [ -n "$(tail -c 1 "$f")" ]; then echo "$f: no final newline"; bad=1; fi
+done
+exit $bad
+'''
+exclude = [
+  "vendor/**",
+  "fixtures/spec/**",
+  "fixtures/streams/**",
+  "fixtures/upstream/**",
+  "packages/conformance/fixtures/prompts/**",
+  "packages/openui-exact/vendor/**",
+  "packages/openui-exact/src/library/generated/*.prompt.txt",
+  "apps/demo/exact.mjs",
+  "apps/demo/.vscode/**",
+  "apps/demo/AGENTS.md",
+]
+
+[hooks.pre-push.commands.check]
+run = "bun run check"
+workspace = true
+timeout = "45m"
