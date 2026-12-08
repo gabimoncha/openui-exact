@@ -31,13 +31,19 @@ export type RecordingIssue = { line: number; message: string };
 /**
  * Reads a recording, checking each line against its schema, that chunk times
  * never go back, and that the header's name is the file's. Throws nothing:
- * `issues` lists every problem with its line.
+ * `issues` lists every problem with its line. `chunkLines` holds the file line
+ * of each chunk, and `headerLine` the header's, for tools that point into the file.
  */
-export function parseRecording(text: string, name?: string): { recording: Recording | null; issues: RecordingIssue[] } {
+export function parseRecording(
+  text: string,
+  name?: string,
+): { recording: Recording | null; issues: RecordingIssue[]; chunkLines: number[]; headerLine: number } {
   const issues: RecordingIssue[] = [];
   const lines = text.split('\n');
   let header: RecordingHeader | null = null;
   const chunks: RecordingChunk[] = [];
+  const chunkLines: number[] = [];
+  let headerLine = 1;
   let last = 0;
   lines.forEach((raw, i) => {
     const line = i + 1;
@@ -58,6 +64,7 @@ export function parseRecording(text: string, name?: string): { recording: Record
     }
     if (schema === RecordingHeader) {
       header = parsed.data as RecordingHeader;
+      headerLine = line;
       if (name !== undefined && header.name !== name)
         issues.push({ line, message: `header: name is ${header.name}, the file is ${name}.jsonl` });
       return;
@@ -66,7 +73,8 @@ export function parseRecording(text: string, name?: string): { recording: Record
     if (chunk.t < last) issues.push({ line, message: `chunk: t ${chunk.t} is before the previous chunk's ${last}` });
     last = chunk.t;
     chunks.push(chunk);
+    chunkLines.push(line);
   });
   if (header === null && issues.length === 0) issues.push({ line: 1, message: 'no header line' });
-  return { recording: header && issues.length === 0 ? { header, chunks } : null, issues };
+  return { recording: header && issues.length === 0 ? { header, chunks } : null, issues, chunkLines, headerLine };
 }

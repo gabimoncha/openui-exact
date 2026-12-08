@@ -1,17 +1,23 @@
 // Lints OpenUI Lang offline: parses each file with lang-core against a
 // library's spec and prints each problem at its place.
 //
-//   bun run oui:lint [--library fixtures|default] [--json] <file|glob>...
+//   bun run oui:lint [--library <name>] [--json] <file|glob>...
 //
 // A `.oui` file is a program, with or without message-protocol marker lines.
 // A `.jsonl` file is a recorded stream: its lines are checked against the
 // recording schema, then its chunks are joined into the program; its header's
-// `library` picks the library unless `--library` is given. Without either,
-// the library is `fixtures`.
+// `library` (`<id>@<version>`, or a name of src/library/libraries.ts) picks the
+// library unless `--library` is given. Without either, the library is
+// `fixtures`. `--library` takes a name or a library id.
+//
+// A file is complete, as a finished reply is: a statement the file ends inside
+// (an unclosed bracket or string) and a line that is no statement, which the
+// parser skips, are errors.
 //
 // lang-core's errors name a statement, not a place, so a problem points at the
-// start of the statement it names (`1:1` when it names none); in a recording,
-// the line and column count in the joined program. Output: one
+// start of the statement it names (the file's first line when it names none).
+// In a recording, a place is the JSONL line of the chunk that holds it, and the
+// column inside that line's `text` string. Output: one
 // `file:line:col [code] message` per problem, or with `--json` an array shaped
 // like `contract build --json`. Exits 1 when any problem is an error.
 import { Glob } from 'bun';
@@ -33,6 +39,9 @@ export type Problem = {
   related: unknown[];
 };
 
+/** Where an offset of the linted text sits in the file. */
+type Locate = (offset: number) => { line: number; col: number; note?: string };
+
 const MARKER = ']]>openui:';
 
 /** Line and column (from 1) of an offset in `text`. */
@@ -42,67 +51,177 @@ function place(text: string, offset: number): { line: number; col: number } {
   return { line, col: offset - (before.lastIndexOf('\n') + 1) + 1 };
 }
 
-/** Problems in one program, placed in `file` from `base` (the program's offset in the file's text). */
-export function lintProgram(source: string, library: OpenUILibrary, file: string): Problem[] {
-  // A program in the message protocol: lint the winning content section, placed where it sits.
-  let program = source;
-  let shift = 0;
-  if (source.includes(MARKER)) {
-    program = parseMessage(source).content;
-    shift = Math.max(0, source.indexOf(program));
+/**
+ * Where the program sits in a message-protocol text: the body of the last
+ * `content` section, as lang-core's `parseMessage` picks it.
+ */
+function programOffset(source: string, program: string): number {
+  if (!source.includes(MARKER)) return 0;
+  const markers = [...source.matchAll(/^\]\]>openui:content[^\n]*\n/gm)];
+  const last = markers.at(-1);
+  if (last) {
+    const start = last.index + last[0].length;
+    if (source.startsWith(program, start)) return start;
   }
+  return Math.max(0, source.lastIndexOf(program));
+}
+
+const blank = (s: string) => s.replace(/[^\n]/g, ' ');
+
+/**
+ * The program with what lang-core's parser leaves out blanked, offsets kept:
+ * prose outside ``` fences when the program has fences, the fence lines, and
+ * `//` and `#` comments.
+ */
+function codeOnly(program: string): string {
+  const lines = program.split('\n');
+  const fenced = lines.some((line) => /^\s*```/.test(line));
+  let inFence = false;
+  return lines
+    .map((line) => {
+      if (fenced && /^\s*```/.test(line)) {
+        inFence = !inFence;
+        return blank(line);
+      }
+      if (fenced && !inFence) return blank(line);
+      let quote = '';
+      for (let i = 0; i < line.length; i++) {
+        const c = line[i]!;
+        if (quote) {
+          if (c === '\\') i++;
+          else if (c === quote) quote = '';
+        } else if (c === '"' || c === "'") quote = c;
+        else if ((c === '/' && line[i + 1] === '/') || c === '#') return line.slice(0, i) + blank(line.slice(i));
+      }
+      return line;
+    })
+    .join('\n');
+}
+
+/** Problems in one complete program; `locate` places an offset of `source` in the file. */
+export function lintProgram(source: string, library: OpenUILibrary, file: string, locate: Locate): Problem[] {
+  const program = source.includes(MARKER) ? parseMessage(source).content : source;
+  const shift = programOffset(source, program);
+  const code = codeOnly(program);
+  const stmts = split(tokenize(code));
+  // The last definition of a name wins, as in the language.
   const starts = new Map<string, number>();
-  for (const stmt of split(tokenize(program))) if (stmt.start !== undefined) starts.set(stmt.id, stmt.start);
-  const at = (statementId: string | undefined, length: number) => {
-    const start = statementId !== undefined ? starts.get(statementId) : undefined;
-    const { line, col } = start === undefined ? { line: 1, col: 1 } : place(source, start + shift);
-    return { line, col, end_col: col + (start === undefined ? 0 : length) };
+  for (const stmt of stmts) if (stmt.start !== undefined) starts.set(stmt.id, stmt.start);
+  const problem = (
+    id: string,
+    message: string,
+    offset?: number,
+    length = 0,
+    severity: Problem['severity'] = 'error',
+  ) => {
+    const at = locate(offset === undefined ? 0 : offset + shift);
+    return {
+      id,
+      severity,
+      message: at.note ? `${message} (${at.note})` : message,
+      file,
+      line: at.line,
+      col: at.col,
+      end_col: at.col + length,
+      related: [],
+    } satisfies Problem;
   };
+
   const result = createParser(library.spec.schema, library.spec.root).parse(program);
-  const problems: Problem[] = result.meta.errors.map((e) => ({
-    id: `openui-${e.code}`,
-    severity: e.severity ?? 'error',
-    message: `${e.component ? `${e.component}${e.path}: ` : ''}${e.message}`,
-    file,
-    ...at(e.statementId, e.statementId?.length ?? 0),
-    related: [],
-  }));
-  for (const name of result.meta.unresolved) {
-    problems.push({
-      // The spec evaluates an undefined name to null, so the program still renders.
-      id: 'openui-unresolved',
-      severity: 'warning',
-      message: `${name} is used but never defined; it evaluates to null`,
-      file,
-      ...at(undefined, 0),
-      related: [],
-    });
+  const problems: Problem[] = result.meta.errors.map((e) =>
+    problem(
+      `openui-${e.code}`,
+      `${e.component ? `${e.component}${e.path}: ` : ''}${e.message}`,
+      e.statementId === undefined ? undefined : starts.get(e.statementId),
+      e.statementId?.length ?? 0,
+      e.severity ?? 'error',
+    ),
+  );
+  // The spec evaluates an undefined name to null, so the program still renders.
+  for (const name of result.meta.unresolved)
+    problems.push(
+      problem('openui-unresolved', `${name} is used but never defined; it evaluates to null`, undefined, 0, 'warning'),
+    );
+
+  // A line no statement covers holds words the parser skips, such as `b Text("y")` without its `=`.
+  const spans = stmts.filter((s) => s.start !== undefined).map((s) => [s.start!, s.end ?? code.length] as const);
+  const skipped = new Set<number>();
+  for (const token of tokenize(code)) {
+    const at = token.start;
+    if (at === undefined || at >= code.length || code[at] === '\n') continue;
+    if (spans.some(([from, to]) => at >= from && at <= to)) continue;
+    const lineStart = code.lastIndexOf('\n', at - 1) + 1;
+    if (skipped.has(lineStart)) continue;
+    skipped.add(lineStart);
+    const lineEnd = code.indexOf('\n', at);
+    const text = code.slice(lineStart, lineEnd < 0 ? undefined : lineEnd).trim();
+    problems.push(
+      problem(
+        'openui-skipped-statement',
+        `\`${text}\` is not a statement (name = expression); the parser skips it`,
+        lineStart + (code.slice(lineStart).length - code.slice(lineStart).trimStart().length),
+        text.length,
+      ),
+    );
   }
-  if (!result.root && !result.rootExpression && !problems.some((p) => p.severity === 'error')) {
-    problems.push({
-      id: 'openui-no-root',
-      severity: 'error',
-      message: 'the program has no root component',
-      file,
-      ...at(undefined, 0),
-      related: [],
-    });
+
+  if (result.meta.incomplete) {
+    const last = stmts.at(-1);
+    problems.push(
+      problem(
+        'openui-incomplete',
+        `the program ends inside ${last ? `statement ${last.id}` : 'a statement'}: an unclosed bracket or string`,
+        last?.start,
+        last?.id.length ?? 0,
+      ),
+    );
   }
+  if (!result.root && !result.rootExpression && !problems.some((p) => p.severity === 'error'))
+    problems.push(problem('openui-no-root', 'the program has no root component'));
   return problems;
 }
 
-const libraryOf = (name: string): OpenUILibrary => {
-  const library = (libraries as Record<string, OpenUILibrary>)[name];
-  if (!library) throw new Error(`unknown library ${name}; one of: ${Object.keys(libraries).join(', ')}`);
-  return library;
-};
+/** A library by its name in src/library/libraries.ts, its spec id, or `<id>@<version>`. */
+export function findLibrary(wanted: string): OpenUILibrary | null {
+  const all = libraries as Record<string, OpenUILibrary>;
+  const [id, version] = wanted.split('@');
+  for (const [name, library] of Object.entries(all)) {
+    const ids = [name, library.spec.id].filter(Boolean);
+    if (ids.includes(id) && (version === undefined || version === library.spec.version)) return library;
+  }
+  return null;
+}
+
+const known = () =>
+  Object.entries(libraries as Record<string, OpenUILibrary>)
+    .map(([name, l]) =>
+      l.spec.id && l.spec.id !== name ? `${name} (${l.spec.id}@${l.spec.version})` : `${name}@${l.spec.version}`,
+    )
+    .join(', ');
 
 /** Problems in one `.oui` or `.jsonl` file. */
 export async function lintFile(path: string, libraryName?: string): Promise<Problem[]> {
   const file = relative(ROOT, path);
   const text = await Bun.file(path).text();
-  if (!path.endsWith('.jsonl')) return lintProgram(text, libraryOf(libraryName ?? 'fixtures'), file);
-  const { recording, issues } = parseRecording(text, basename(path, '.jsonl'));
+  const unknown = (name: string, line: number): Problem[] => [
+    {
+      id: 'openui-unknown-library',
+      severity: 'error',
+      message: `no library ${name}; one of: ${known()}`,
+      file,
+      line,
+      col: 1,
+      end_col: 1,
+      related: [],
+    },
+  ];
+  if (!path.endsWith('.jsonl')) {
+    const library = findLibrary(libraryName ?? 'fixtures');
+    if (!library) return unknown(libraryName ?? 'fixtures', 1);
+    return lintProgram(text, library, file, (offset) => place(text, offset));
+  }
+
+  const { recording, issues, chunkLines, headerLine } = parseRecording(text, basename(path, '.jsonl'));
   if (!recording) {
     return issues.map((issue) => ({
       id: 'openui-recording',
@@ -115,8 +234,37 @@ export async function lintFile(path: string, libraryName?: string): Promise<Prob
       related: [],
     }));
   }
-  const name = libraryName ?? recording.header.library.split('@')[0]!;
-  return lintProgram(recording.chunks.map((c) => c.text).join(''), libraryOf(name), file);
+  const wanted = libraryName ?? recording.header.library;
+  const library = findLibrary(wanted);
+  if (!library) return unknown(wanted, libraryName ? 1 : headerLine);
+
+  // Each chunk's offset in the joined program, and where its text starts in its JSONL line.
+  const lines = text.split('\n');
+  const offsets: number[] = [];
+  let at = 0;
+  for (const chunk of recording.chunks) {
+    offsets.push(at);
+    at += chunk.text.length;
+  }
+  const program = recording.chunks.map((c) => c.text).join('');
+  const locate: Locate = (offset) => {
+    let i = offsets.length - 1;
+    while (i > 0 && offsets[i]! > offset) i--;
+    const chunk = recording.chunks[i];
+    const line = chunkLines[i] ?? headerLine;
+    if (!chunk) return { line, col: 1 };
+    const raw = lines[line - 1] ?? '';
+    const opening = /"text"\s*:\s*"/.exec(raw);
+    const inChunk = offset - offsets[i]!;
+    const escaped = JSON.stringify(chunk.text.slice(0, inChunk)).length - 2;
+    const where = place(program, offset);
+    return {
+      line,
+      col: opening ? opening.index + opening[0].length + escaped + 1 : 1,
+      note: `chunk ${i + 1}, program ${where.line}:${where.col}`,
+    };
+  };
+  return lintProgram(program, library, file, locate);
 }
 
 /** The files the arguments name: paths, or globs from the current folder. */
@@ -140,7 +288,7 @@ if (import.meta.main) {
   const library = libraryAt >= 0 ? args[libraryAt + 1] : undefined;
   const patterns = args.filter((arg, i) => !arg.startsWith('--') && (libraryAt < 0 || i !== libraryAt + 1));
   if (patterns.length === 0) {
-    console.error('usage: bun run oui:lint [--library fixtures|default] [--json] <file|glob>...');
+    console.error('usage: bun run oui:lint [--library <name>] [--json] <file|glob>...');
     process.exit(2);
   }
   const problems: Problem[] = [];
