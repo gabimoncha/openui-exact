@@ -45,6 +45,13 @@ export type BridgeOptions = {
     message: string,
     render: { result: ParseResult; root: ElementNode | null; ctx: EvaluationContext },
   ) => void;
+  /**
+   * Sees each `unknown-component` error of a message once, by component and
+   * statement: a component the library's spec lacks (the parser drops it), or
+   * one with no adapter (drawn by `UnknownNode`, a placeholder). An app can
+   * log it or tell the model.
+   */
+  onUnknownComponent?: (message: string, error: OpenUIError) => void;
 };
 
 /** What a press or an edit asks of `act`. */
@@ -119,6 +126,8 @@ type Session = {
   submitted: Set<string>;
   /** Each unbound Timer's starting seconds, by field key, for its reset. */
   timers: Map<string, number>;
+  /** The `unknown-component` errors `onUnknownComponent` saw, by component and statement. */
+  unknown: Set<string>;
 };
 
 const toError = (e: ValidationError | LangError, source: ErrorSource): OpenUIError => ({
@@ -197,6 +206,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         rendered: -1,
         submitted: new Set(),
         timers: new Map(),
+        unknown: new Set(),
       };
       sessions.set(message, s);
     }
@@ -289,11 +299,23 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     const before = new Set(s.flat?.nodes.map((n) => n.id));
     let created = 0;
     for (const node of flat.nodes) if (!before.delete(node.id)) created += 1;
+    for (const error of errors) {
+      const key = `${error.component}\u0000${error.statementId}`;
+      if (error.code !== 'unknown-component' || s.unknown.has(key)) continue;
+      s.unknown.add(key);
+      options.onUnknownComponent?.(message, error);
+    }
     const prev = s.snapshot;
     s.flat = flat;
     s.memo = flat.memo;
     s.revision += 1;
-    s.snapshot = {
+    const ticking =
+      s.done &&
+      (s.runtime.refreshing ||
+        flat.tables.form.some(
+          (r) => r.kind === 'timer' && s.runtime.field(r.form, timerRunningKey(r.name)) === 'true',
+        ));
+    const snapshot: OpenUIView = {
       message,
       revision: s.revision,
       streaming: !s.done,
@@ -313,9 +335,11 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         evalMs: t1 - t0,
         flattenMs: t2 - t1,
       },
+      ticking,
     };
+    s.snapshot = snapshot;
     s.rendered = s.runtime.version;
-    return s.snapshot;
+    return snapshot;
   }
 
   function update(message: string, content: string, done: boolean): OpenUIView {

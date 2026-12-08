@@ -87,6 +87,21 @@ describe('fields', () => {
   });
 });
 
+describe('unknown components', () => {
+  test('onUnknownComponent sees each unknown component once per message', () => {
+    // Bug: an app had no hook for a component its library lacks; it only showed as a placeholder.
+    const seen: string[] = [];
+    const bridge = createOpenUIBridge({
+      library: fixturesLibrary,
+      onUnknownComponent: (message, error) => seen.push(`${message}:${error.component}`),
+    });
+    const text = 'root = Stack([Text("a"), Chart("x")])\n';
+    bridge.view('m', text.slice(0, -2), false);
+    bridge.view('m', text, true);
+    expect(seen).toEqual(['m:Chart']);
+  });
+});
+
 describe("the host's clock", () => {
   test('a Timer starts, counts down one second per tick, and resets to its declared seconds', async () => {
     // Bug: a Timer's "start" was written into its binding as text.
@@ -99,10 +114,13 @@ describe("the host's clock", () => {
     const running = bridge.view('m', text, true);
     expect(state(running)).toEqual({ $t: 1 });
     expect(running.form[0]?.checked).toBe(true);
+    // The renderer's clock task runs only while the view says so.
+    expect(running.ticking).toBe(true);
     await bridge.act('m', id, 'edit', 'reset');
     const reset = bridge.view('m', text, true);
     expect(state(reset)).toEqual({ $t: 3 });
     expect(reset.form[0]?.checked).toBe(false);
+    expect(reset.ticking).toBe(false);
   });
 
   test('a query refreshes after its interval of ticks, and the view waits for its fetch', async () => {
@@ -115,6 +133,7 @@ describe("the host's clock", () => {
     const text = 'root = Stack([Text("" + q.n)])\nq = Query("count", {}, {n: 0}, 2)\n';
     const first = await bridge.sources.openuiView(['m', text, true, '']);
     expect(first.nodes[1]?.label).toBe('1');
+    expect(first.ticking).toBe(true);
     await bridge.act('m', '', 'edit', 'tick');
     expect(calls).toBe(1);
     await bridge.act('m', '', 'edit', 'tick');
