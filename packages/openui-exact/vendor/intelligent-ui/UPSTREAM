@@ -1,0 +1,25 @@
+https://github.com/thesysdev/openui
+7ac2af23a1428129bc1a2973c0e571424a3d886e
+packages/libraries/intelligent-ui/src/lib (MIT, see LICENSE)
+
+The schema and function modules of Intelligent UI, without its React
+renderers, so they load on Hermes and in a web worker:
+
+- Kept: every component but YouTube, HtmlView, Math, Flashcard and
+  Celebration; `functions/` whole.
+- `<Component>/index.tsx` and `Svg/*.tsx` became `.ts`: each
+  `defineComponent` keeps its `name`, `props` and `description`, with
+  `component: null`; JSX, renderers and their helpers are gone.
+- `@openuidev/react-lang` imports read `lang.ts` instead: lang-core's
+  `defineComponent`, `defineFunction`, `action`, `tagSchemaId`, and a
+  `reactive` over lang-core's `markReactive`.
+- `schemas.ts`, `controls.ts` and `Svg/helpers.ts` keep only their schemas
+  and pure helpers (no Markdown renderer, no hooks, no `fg` colour mapping).
+- `library.ts` joins `defineComponents.ts` and `library.ts` without the cut
+  components, and exports the parts; src/library/default.ts makes the library.
+- Strict-index fixes for this repo's `noUncheckedIndexedAccess`:
+  `functions/colors.ts` (`m[1]!`, `b[i]!`), `functions/numbers.ts`
+  (`parts[i]!`); `Svg/G.ts` loses its renderer's `transform` helper.
+
+Refresh: check out the commit above, copy the files again with the same
+changes, run `bun run gen`, and compare src/library/generated/default.spec.json.

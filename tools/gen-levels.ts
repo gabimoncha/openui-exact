@@ -4,19 +4,23 @@
 //   bun tools/gen-levels.ts           write the file
 //   bun tools/gen-levels.ts --check   exit 1 when the file is out of date
 //
-// Level k draws a range of rows of the node table. A container (its adapter
-// says `container`) draws its chrome and hands its children's range to Level
-// k+1, at the one call site of Level k+1, so the inlined view grows linearly
-// with the depth. Any other type draws through the component registered for it.
+// Level k draws a range of rows of the node table and matches each node's
+// `view` (the `ViewType` enum tools/gen-library.ts writes), with a case for
+// every member. `Container` draws its chrome and hands its children's range to
+// Level k+1, at the one call site of Level k+1, so the inlined view grows
+// linearly with the depth. A leaf type draws through the component registered
+// for it, or through `UnknownNode` until one is.
 //
 // The registry is the files under packages/openui-exact/components/<group>/:
-// a file that declares `component <Type>View` draws OpenUI type <Type>. The
-// generated call passes the props the component declares, from `n` (the node),
-// `ui` (the snapshot), `press` and `edit`.
+// a file that declares `component <Type>View` draws OpenUI type <Type>, which
+// must be a leaf of some library. The generated call passes the props the
+// component declares, from `n` (the node), `ui` (the snapshot), `press` and `edit`.
 import { Glob } from 'bun';
-import { relative, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import { MAX_DEPTH } from '../packages/openui-exact/src/bridge/flatten.ts';
 import { PACKAGE } from './exact.ts';
+import { emit, finish, header } from './gen-util.ts';
+import { enumsOf } from './gen-seam.ts';
 
 const OUT = resolve(PACKAGE, 'levels.contract');
 const PASSED = ['n', 'ui', 'press', 'edit'] as const;
@@ -47,12 +51,28 @@ export async function registry(): Promise<View[]> {
 
 const call = (view: View) => `${view.component}(${view.props.map((p) => `${p}=${p}`).join(', ')})`;
 
-function level(k: number, views: View[]): string {
+/** The members of `ViewType`, which tools/gen-library.ts writes from the libraries. */
+async function viewTypes(): Promise<string[]> {
+  const [viewType] = await enumsOf(resolve(PACKAGE, 'components/generated/views.contract'), ['ViewType']);
+  if (!viewType) throw new Error('components/generated/views.contract declares no ViewType: run bun run gen');
+  return viewType.members;
+}
+
+function level(k: number, views: View[], members: string[]): string {
   const last = k === MAX_DEPTH - 1;
   const children = last
-    ? '          text "…" testId=`${n.testId}/more` color="-exact-secondary-label"'
-    : `          Level${k + 1}(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)`;
-  const dispatch = views.map((view) => `      else if n.type == "${view.type}"\n        ${call(view)}`).join('\n');
+    ? '            text "…" testId=`${n.testId}/more` color="-exact-secondary-label"'
+    : `            Level${k + 1}(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)`;
+  const byType = new Map(views.map((view) => [view.type, view]));
+  // Every member has a case, so the match needs no `else`: a member added to
+  // ViewType without a case here fails the Contract build.
+  const dispatch = members
+    .filter((member) => member !== 'Container')
+    .map((member) => {
+      const view = byType.get(member);
+      return `        case "${member}"\n          ${view ? call(view) : 'UnknownNode(n=n)'}`;
+    })
+    .join('\n');
   return `
 component Level${k}
   props
@@ -63,26 +83,31 @@ component Level${k}
     edit: action
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
-      if n.container
-        column testId=n.testId display="flex" flex-direction=(n.direction == "row" ? "row" : "column")
-          flex-wrap=(n.wrap ? "wrap" : "nowrap") gap=gap(n.gap) align-items=align(n.align, n.direction)
-          justify-content=justify(n.justify) padding=(n.surface == "card" ? 12 : 0)
-          border-radius=(n.surface == "card" ? 12 : 0)
-          background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
-          aria-label=n.label
-          if n.surface == "card" and n.label != ""
-            text n.label role="heading" aria-level=3 font="-exact-headline"
+      match n.view
+        case "Container"
+          column testId=n.testId display="flex" flex-direction=(n.direction == "row" ? "row" : "column")
+            flex-wrap=(n.wrap ? "wrap" : "nowrap") gap=gap(n.gap) align-items=align(n.align, n.direction)
+            justify-content=justify(n.justify) padding=(n.surface == "card" ? 12 : 0)
+            border-radius=(n.surface == "card" ? 12 : 0)
+            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            aria-label=n.label
+            if n.surface == "card" and n.label != ""
+              text n.label role="heading" aria-level=3 font="-exact-headline"
 ${children}
 ${dispatch}
-      else
-        UnknownNode(n=n)
 `;
 }
 
 export async function generate(): Promise<string> {
   const views = await registry();
+  const members = await viewTypes();
+  const orphans = views.filter((view) => !members.includes(view.type));
+  if (orphans.length)
+    throw new Error(
+      `${orphans.map((v) => v.file).join(', ')}: no library has a leaf component ${orphans.map((v) => v.type).join(', ')}`,
+    );
   const uses = views.map((view) => `use ${view.component} from "./${view.file}"`).join('\n');
-  return `// Generated by tools/gen-levels.ts from components/*/*.contract; do not edit.
+  return `${header('gen-levels.ts', 'packages/openui-exact/components/*/*.contract')}
 // ${MAX_DEPTH} levels; each container hands its children to the next level.
 use UINode, OpenUIView from "./shapes.contract"
 use UnknownNode from "./components/core/Unknown.contract"
@@ -108,22 +133,10 @@ fn justify(j: string): string = match j {
   case "between" => "space-between",
   else => "flex-start"
 }
-${Array.from({ length: MAX_DEPTH }, (_, k) => level(k, views)).join('')}`;
+${Array.from({ length: MAX_DEPTH }, (_, k) => level(k, views, members)).join('')}`;
 }
 
 if (import.meta.main) {
-  const body = await generate();
-  const current = await Bun.file(OUT)
-    .text()
-    .catch(() => '');
-  if (process.argv.includes('--check')) {
-    if (current !== body) {
-      console.error(`${relative(process.cwd(), OUT)} is out of date: run bun run gen`);
-      process.exit(1);
-    }
-    console.log('levels.contract is up to date');
-  } else {
-    await Bun.write(OUT, body);
-    console.log(`wrote ${relative(process.cwd(), OUT)}: ${MAX_DEPTH} levels, ${body.split('\n').length} lines`);
-  }
+  const outputs = new Map([[OUT, await generate()]]);
+  finish('gen-levels', outputs, await emit(outputs));
 }

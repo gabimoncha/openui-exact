@@ -1,0 +1,13 @@
+// Vendored from intelligent-ui/src/lib/DatePicker/schema.ts; see UPSTREAM for the changes.
+import { reactive } from "../../lang";
+import { z } from "zod/v4";
+import { rulesSchema } from "../schemas";
+
+export const DatePickerSchema = z.object({
+  value: reactive(z.string()),
+  label: z.string().optional(),
+  min: z.string().optional(),
+  max: z.string().optional(),
+  rules: rulesSchema.optional(),
+});
+export type DatePickerProps = z.infer<typeof DatePickerSchema>;

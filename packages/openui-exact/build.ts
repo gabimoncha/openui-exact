@@ -22,4 +22,4 @@ const tsrs = Bun.spawnSync([resolve(dir, '../../node_modules/.bin/tsrs'), '-p', 
   stdio: ['inherit', 'inherit', 'inherit'],
 });
 if (tsrs.exitCode !== 0) process.exit(tsrs.exitCode ?? 1);
-console.log('built dist/index.js and dist/index.d.ts');
+console.log('built dist/index.js and dist/src/index.d.ts');

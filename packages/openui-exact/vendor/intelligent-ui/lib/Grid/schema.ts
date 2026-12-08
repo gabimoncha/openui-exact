@@ -1,0 +1,12 @@
+// Vendored from intelligent-ui/src/lib/Grid/schema.ts; see UPSTREAM for the changes.
+import { z } from "zod/v4";
+import { children } from "../schemas";
+
+export const GridSchema = z.object({
+  children,
+  columns: z.number().optional(),
+  minChildWidth: z.number().optional(),
+  gap: z.number().optional(),
+});
+
+export type GridProps = z.infer<typeof GridSchema>;

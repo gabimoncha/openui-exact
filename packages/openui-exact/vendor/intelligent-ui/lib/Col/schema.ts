@@ -1,0 +1,11 @@
+// Vendored from intelligent-ui/src/lib/Col/schema.ts; see UPSTREAM for the changes.
+import { z } from "zod/v4";
+import { align, children } from "../schemas";
+
+export const ColSchema = z.object({
+  children,
+  gap: z.number().optional(),
+  align: align.optional(),
+});
+
+export type ColProps = z.infer<typeof ColSchema>;

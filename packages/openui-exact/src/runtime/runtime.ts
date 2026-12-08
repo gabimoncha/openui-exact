@@ -75,7 +75,7 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
         path: '',
         message,
         hint: '',
-        severity: '',
+        severity: 'error',
       }),
   });
 
@@ -128,7 +128,7 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
             path: '',
             message: `no tool provider for ${s.statementId}`,
             hint: '',
-            severity: '',
+            severity: 'error',
           });
           return false;
         }

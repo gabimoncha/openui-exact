@@ -1,17 +1,18 @@
 // The conformance library: the twelve components of spec/fixtures/1.0
 // (root `Stack`), its function `@Upper` and its action `@CopyToClipboard`.
-// The spec is the vendored library.json, unchanged. The adapters read untyped
-// props; W0 (Contracts) types them from the library's schema.
+// The spec is the vendored library.json, unchanged; each adapter reads its
+// component's props as the generated `FixturesProps` types them.
 import spec from '../../../../fixtures/spec/1.0/library.json';
+import type { FixturesProps } from './generated/fixtures.ts';
 import { defineLibrary } from './library.ts';
 import { elements, isNumeric, list, oneOf, text } from './props.ts';
-import type { Adapter, OpenUISpec } from './types.ts';
+import type { Adapter, AdapterMap, OpenUISpec } from './types.ts';
 
-const container = (adapt: Adapter['adapt']): Adapter => ({ container: true, adapt });
-const leaf = (adapt: Adapter['adapt']): Adapter => ({ adapt });
-const control = (adapt: Adapter['adapt']): Adapter => ({ control: true, adapt });
+const container = <P>(adapt: Adapter<P>['adapt']): Adapter<P> => ({ container: true, adapt });
+const leaf = <P>(adapt: Adapter<P>['adapt']): Adapter<P> => ({ adapt });
+const control = <P>(adapt: Adapter<P>['adapt']): Adapter<P> => ({ control: true, adapt });
 
-export const fixturesAdapters: Record<string, Adapter> = {
+export const fixturesAdapters: AdapterMap<FixturesProps> = {
   Stack: container(({ props }) => ({
     node: { direction: oneOf(props.direction, ['row', 'column'], 'column'), gap: 'm' },
     children: list(props.children),
@@ -99,6 +100,6 @@ export const fixturesAdapters: Record<string, Adapter> = {
   Col: leaf(({ props }) => ({ node: { label: text(props.label) } })),
 };
 
-export const fixturesLibrary = defineLibrary(spec as unknown as OpenUISpec, fixturesAdapters, {
+export const fixturesLibrary = defineLibrary<FixturesProps>(spec as unknown as OpenUISpec, fixturesAdapters, {
   Upper: ({ text: value }) => (typeof value === 'string' ? value.toUpperCase() : null),
 });

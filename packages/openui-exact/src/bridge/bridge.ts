@@ -14,7 +14,7 @@ import {
 } from '@openuidev/lang-core';
 import type { OpenUILibrary } from '../library/types.ts';
 import { createRuntime, type OpenUIRuntime, type ToolProvider } from '../runtime/runtime.ts';
-import type { OpenUIAck, OpenUIError, OpenUIStream, OpenUIView } from '../schema.ts';
+import type { ActionKind, ErrorSource, OpenUIAck, OpenUIError, OpenUIStream, OpenUIView } from '../schema.ts';
 import { flatten, type AdapterMemo, type Flat } from './flatten.ts';
 import { Framer } from './framing.ts';
 
@@ -32,7 +32,18 @@ export type BridgeOptions = {
 };
 
 /** What a press or an edit asks of `act`. */
-export type ActKind = 'press' | 'edit';
+export type ActKind = ActionKind;
+
+/**
+ * The arguments of each source, as the Contract calls `OpenUIRenderer`'s docs
+ * declare pass them. apps/demo/tools/seam-types.ts checks them against the
+ * `Args` Exact generates for the demo.
+ */
+export type OpenUISourceArgs = {
+  openuiStream: [url: string, run: number];
+  openuiView: [message: string, text: string, done: boolean, base: string];
+  openuiAct: [message: string, node: string, kind: ActionKind, value: string];
+};
 
 export type OpenUIBridge = {
   /**
@@ -53,9 +64,9 @@ export type OpenUIBridge = {
    * resources and mutation that `OpenUIRenderer`'s docs declare.
    */
   sources: {
-    openuiStream(args: [url: string, run: number]): Promise<OpenUIStream> | OpenUIStream;
-    openuiView(args: [message: string, text: string, done: boolean, base: string]): OpenUIView;
-    openuiAct(args: [message: string, node: string, kind: string, value: string]): Promise<OpenUIAck>;
+    openuiStream(args: OpenUISourceArgs['openuiStream']): Promise<OpenUIStream> | OpenUIStream;
+    openuiView(args: OpenUISourceArgs['openuiView']): OpenUIView;
+    openuiAct(args: OpenUISourceArgs['openuiAct']): Promise<OpenUIAck>;
   };
 };
 
@@ -77,7 +88,7 @@ type Session = {
   merged: string | null;
 };
 
-const toError = (e: ValidationError | LangError, source: string): OpenUIError => ({
+const toError = (e: ValidationError | LangError, source: ErrorSource): OpenUIError => ({
   source: 'source' in e ? e.source : source,
   code: e.code,
   statementId: e.statementId ?? '',
@@ -85,7 +96,7 @@ const toError = (e: ValidationError | LangError, source: string): OpenUIError =>
   path: e.path ?? '',
   message: e.message,
   hint: 'hint' in e ? (e.hint ?? '') : '',
-  severity: e.severity ?? '',
+  severity: e.severity ?? 'error',
 });
 
 /** The schema context lang-core's evaluator reads: which props are `$binding<T>`. */

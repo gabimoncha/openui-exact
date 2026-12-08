@@ -12,7 +12,7 @@
   "exports": {
     ".": {
       "contract": "./index.contract",
-      "types": "./dist/index.d.ts",
+      "types": "./dist/src/index.d.ts",
       "default": "./dist/index.js"
     }
   },

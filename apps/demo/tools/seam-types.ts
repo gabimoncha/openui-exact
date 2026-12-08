@@ -1,16 +1,42 @@
-// A type-only check, run by `bun run check` through tsrs: the shapes Exact
-// generates from openui-exact's Contract (app.contract.d.ts) must equal the
-// package's TypeScript twins, field for field. TypeScript lets an object with
-// an extra field pass as its shape, and Exact refuses that answer at run time,
-// so each pair is compared in both directions.
-import type { OpenUIAck, OpenUIStream, OpenUIView } from 'openui-exact';
-import type { Result } from '../app.contract.d.ts';
+// A type-only check, run by `bun run check` through tsrs: what Exact generates
+// from the demo's Contract (app.contract.d.ts) must equal openui-exact's
+// TypeScript, which tools/gen-seam.ts generates from the same shapes.contract.
+// For each source, the answer (`Result`) and the arguments (`Args`); and each
+// named enum of the seam. TypeScript lets an object with an extra field pass as
+// its shape, and Exact refuses that answer at run time, so each pair is
+// compared in both directions.
+import type {
+  ActionKind,
+  Direction,
+  ErrorSeverity,
+  ErrorSource,
+  Family,
+  Gap,
+  NodeSurface,
+  OpenUIAck,
+  OpenUISourceArgs,
+  OpenUIStream,
+  OpenUIView,
+  ViewType,
+} from 'openui-exact';
+import type * as App from '../app.contract.d.ts';
 
 type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 const ok = <T extends true>(): T => true as T;
 
 export const seam = [
-  ok<Same<Result<'openuiView'>, OpenUIView>>(),
-  ok<Same<Result<'openuiStream'>, OpenUIStream>>(),
-  ok<Same<Result<'openuiAct'>, OpenUIAck>>(),
+  ok<Same<App.Result<'openuiView'>, OpenUIView>>(),
+  ok<Same<App.Result<'openuiStream'>, OpenUIStream>>(),
+  ok<Same<App.Result<'openuiAct'>, OpenUIAck>>(),
+  ok<Same<App.Args<'openuiView'>, OpenUISourceArgs['openuiView']>>(),
+  ok<Same<App.Args<'openuiStream'>, OpenUISourceArgs['openuiStream']>>(),
+  ok<Same<App.Args<'openuiAct'>, OpenUISourceArgs['openuiAct']>>(),
+  ok<Same<App.ActionKind, ActionKind>>(),
+  ok<Same<App.Direction, Direction>>(),
+  ok<Same<App.ErrorSeverity, ErrorSeverity>>(),
+  ok<Same<App.ErrorSource, ErrorSource>>(),
+  ok<Same<App.Family, Family>>(),
+  ok<Same<App.Gap, Gap>>(),
+  ok<Same<App.NodeSurface, NodeSurface>>(),
+  ok<Same<App.ViewType, ViewType>>(),
 ];

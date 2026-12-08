@@ -5,10 +5,10 @@
     "declaration": true,
     "emitDeclarationOnly": true,
     "rewriteRelativeImportExtensions": true,
-    "rootDir": "src",
+    "rootDir": ".",
     "outDir": "dist",
     "types": []
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "vendor/**/*.ts"],
   "exclude": ["src/cli/**"]
 }

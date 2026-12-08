@@ -9,6 +9,8 @@
     "apps/demo/.vscode/**",
     "apps/demo/AGENTS.md",
     "vendor/**",
+    "packages/openui-exact/vendor/**",
+    "packages/openui-exact/src/library/generated/*.prompt.txt",
     "**/dist/**"
   ]
 }

@@ -1,41 +1,100 @@
-// Provisional, hand-written: W0 (Contracts) replaces these shapes with ones
-// generated from each library's schema. Until then, extend them only as much as
-// a workstream's slice needs.
-//
-// The view snapshot the bridge (src/bridge) hands to Contract for one message.
-// Its TypeScript twin is src/schema.ts: change both together, and add fields
-// only at the end of a shape. `bun run check` type-checks the twin against the
-// declarations the compiler generates from this file.
+// The seam between the bridge (src/bridge) and the Contract views: the
+// snapshot the bridge hands to Contract for one message, and the closed sets
+// of words its fields take. This file is the source: `bun run gen` writes its
+// TypeScript twin, src/schema.ts (tools/gen-seam.ts). Add a field only at the
+// end of a shape.
 //
 // `nodes` is the OpenUI tree in breadth-first order. The children of a node
 // are the `childCount` rows from `childStart`, so a level renders a parent's
 // children with one slice. A node's family props (`family`, `props`) index
 // one of the companion tables below.
+use ViewType from "./components/generated/views.contract"
+
+// The companion table that holds a node's other props; "" for none.
+enum Family
+  ""
+  "text"
+  "form"
+  "table"
+  "chart"
+  "svg"
+
+// How a container lays out its children; "" for a leaf.
+enum Direction
+  ""
+  "row"
+  "column"
+
+// The space between a container's children; "" for the default.
+enum Gap
+  ""
+  "none"
+  "s"
+  "m"
+  "l"
+
+// A container's chrome: "" (plain), a card, or a form. (Exact's own
+// declarations take the name `Surface`.)
+enum NodeSurface
+  ""
+  "card"
+  "form"
+
+// Where an error came from, as lang-core names it.
+enum ErrorSource
+  "parser"
+  "runtime"
+  "query"
+  "mutation"
+
+// "warning" when the program still renders.
+enum ErrorSeverity
+  "error"
+  "warning"
+
+// What a person did to a node: pressed it, or edited its value.
+enum ActionKind
+  "press"
+  "edit"
 
 shape UINode
+  // lang-core's component id: the statement name, or `name.n` for the nth inline call.
   id: string
+  // `<message>:<id>`, unique across the messages on one screen.
   testId: string
+  // The parent's id, or "" for the root.
   parent: string
   depth: number
+  // The OpenUI component name, such as `Card`.
   type: string
+  // Drawn by the generic container of a level, which renders its children.
   container: bool
+  // Index in `nodes` of the first child; children are contiguous.
   childStart: number
   childCount: number
+  // True for a control while its message streams, or when the program disables it.
   disabled: bool
+  // lang-core's flag: the node's statement has not fully arrived.
   partial: bool
+  // The node's main text: a title, a label, a button's caption.
   label: string
+  // Text under or beside the label: a subtitle, a metric's value.
   secondary: string
   variant: string
   tone: string
-  direction: string
-  gap: string
+  direction: Direction
+  gap: Gap
   align: string
   justify: string
   wrap: bool
-  surface: string
+  surface: NodeSurface
+  // The node has an action a press runs.
   action: bool
-  family: string
+  family: Family
+  // Index into the family's table, or -1.
   props: number
+  // The view that draws the node: `Container`, a leaf's type, or `Unknown`.
+  view: ViewType
 
 shape TextProps
   node: string
@@ -48,16 +107,20 @@ shape FieldOption
 
 shape FormProps
   node: string
+  // The enclosing form's name, or "" for page-level fields.
   form: string
   name: string
+  // "text", "select", "checkbox", "textarea", …
   kind: string
   value: string
   placeholder: string
   options: FieldOption[]
   checked: bool
   required: bool
+  // The first failed validation rule's message, or "".
   error: string
 
+// `key` is unique within its table, for keyed rendering.
 shape TableColumn
   key: string
   label: string
@@ -99,16 +162,18 @@ shape SvgProps
   height: number
   shapes: SvgShape[]
 
+// The spec's error object (language.md §8.3), with "" for an absent field.
 shape OpenUIError
-  source: string
+  source: ErrorSource
   code: string
   statementId: string
   component: string
   path: string
   message: string
   hint: string
-  severity: string
+  severity: ErrorSeverity
 
+// An action event for the host (language.md §6.3); `params` and `formState` are JSON.
 shape HostEvent
   seq: number
   node: string
@@ -118,21 +183,26 @@ shape HostEvent
   formName: string
   formState: string
 
+// One `$variable` of the store; `value` is JSON.
 shape StateEntry
   name: string
   value: string
 
 shape OpenUIPerf
+  // Calls of `view` that saw new text for this message.
   chunks: number
   nodeCount: number
+  // Node ids that appeared, and that went away, in the last update.
   created: number
   retired: number
+  // Zero unless the bridge was given a clock.
   parseMs: number
   evalMs: number
   flattenMs: number
 
 shape OpenUIView
   message: string
+  // Grows by one each time the snapshot changes.
   revision: number
   streaming: bool
   incomplete: bool

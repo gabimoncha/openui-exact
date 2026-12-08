@@ -1,21 +1,68 @@
-import { generateSystemPrompt, type SystemPromptOptions } from '@openuidev/lang-core';
-import type { Adapter, LibraryExtension, LibraryFunction, OpenUILibrary, OpenUISpec } from './types.ts';
+import {
+  createLibrary,
+  generateSystemPrompt,
+  type DefinedComponent,
+  type Library,
+  type SystemPromptOptions,
+} from '@openuidev/lang-core';
+import type {
+  Adapter,
+  AdapterMap,
+  JsonComponentDefinition,
+  LibraryExtension,
+  LibraryFunction,
+  OpenUILibrary,
+  OpenUISpec,
+  ZodComponentDefinition,
+} from './types.ts';
 
 type Json = Record<string, unknown>;
 
-/** Makes a library from its spec, its adapters and its function implementations. */
-export function defineLibrary(
+/**
+ * Makes a library from its spec, its adapters and its function implementations.
+ * `Props` is the library's generated prop map (`src/library/generated/<library>.ts`),
+ * so each adapter reads its own component's props.
+ */
+export function defineLibrary<Props = Record<string, Json>>(
   spec: OpenUISpec,
-  adapters: Record<string, Adapter>,
+  adapters: AdapterMap<Props>,
   functions: Record<string, LibraryFunction> = {},
+  source?: Library,
 ): OpenUILibrary {
+  const byName = adapters as Record<string, Adapter>;
   for (const name of Object.keys(spec.components)) {
-    if (!adapters[name]) throw new Error(`library ${spec.id}: component ${name} has no adapter`);
+    if (!byName[name]) throw new Error(`library ${spec.id}: component ${name} has no adapter`);
   }
   for (const name of Object.keys(spec.functions ?? {})) {
     if (!functions[name]) throw new Error(`library ${spec.id}: function @${name} has no implementation`);
   }
-  return Object.freeze({ spec, adapters: Object.freeze({ ...adapters }), functions: Object.freeze({ ...functions }) });
+  return Object.freeze({
+    spec,
+    adapters: Object.freeze({ ...byName }),
+    functions: Object.freeze({ ...functions }),
+    ...(source ? { source } : {}),
+  });
+}
+
+/** The LibrarySpec of a lang-core library: its `toSpec()` with its JSON Schema, as lang-core's parser reads it. */
+export function specOf(library: Library, id: string, version: string): OpenUISpec {
+  return { id, version, ...library.toSpec(), schema: library.toJSONSchema() } as OpenUISpec;
+}
+
+/**
+ * Makes a library from a lang-core library defined with zod (`createLibrary`):
+ * the spec is the one lang-core derives, and the function implementations are
+ * the library's own.
+ */
+export function fromLangCore<Props = Record<string, Json>>(
+  library: Library,
+  meta: { id: string; version: string },
+  adapters: AdapterMap<Props>,
+): OpenUILibrary {
+  const functions = Object.fromEntries(
+    Object.entries(library.functions ?? {}).map(([name, def]) => [name, def.fn as LibraryFunction]),
+  );
+  return defineLibrary(specOf(library, meta.id, meta.version), adapters, functions, library);
 }
 
 /** The system prompt for a library, byte-identical to lang-core's `generateSystemPrompt`. */
@@ -25,6 +72,28 @@ export function generatePrompt(library: OpenUILibrary, promptOptions?: SystemPro
 
 const ref = (name: string) => ({ $ref: `#/$defs/${name}` });
 const isRef = (value: unknown, name: string) => (value as Json | null)?.$ref === `#/$defs/${name}`;
+const isZod = (c: JsonComponentDefinition | ZodComponentDefinition): c is ZodComponentDefinition => 'component' in c;
+
+/** A zod component as JSON: its signature, its schema, and the shared `$defs` it refers to. */
+function toJson(definition: ZodComponentDefinition): { json: JsonComponentDefinition; defs: Record<string, Json> } {
+  const { component } = definition;
+  const one = createLibrary({ components: [component as DefinedComponent] });
+  const spec = one.toSpec();
+  const defs = { ...(one.toJSONSchema() as { $defs?: Record<string, Json> }).$defs };
+  const schema = defs[component.name] ?? {};
+  delete defs[component.name];
+  return {
+    json: {
+      name: component.name,
+      signature: spec.components[component.name]!.signature,
+      description: component.description,
+      schema,
+      adapter: definition.adapter,
+      ...(definition.slots ? { slots: definition.slots } : {}),
+    },
+    defs,
+  };
+}
 
 /** The slot props of a parent: array items or values whose schema lists component refs. */
 function slotUnion(prop: Json): Json[] | null {
@@ -63,16 +132,52 @@ function joinSlots(defs: Record<string, Json>, name: string, slots: string[]): v
   }
 }
 
+/** Extends a lang-core library with lang-core's `extend`; null when the extension holds JSON definitions. */
+function extendSource(base: OpenUILibrary, extension: LibraryExtension): Library | null {
+  const { source } = base;
+  const components = extension.components;
+  const all = [...(components?.add ?? []), ...(components?.override ?? [])];
+  if (!source?.extend || !all.every(isZod) || extension.functions?.add?.length || extension.actions?.add?.length)
+    return null;
+  const add = (components?.add ?? []) as ZodComponentDefinition[];
+  const override = (components?.override ?? []) as ZodComponentDefinition[];
+  return source.extend({
+    components: {
+      add: add.map((c) => (c.slots ? { component: c.component, slots: c.slots } : c.component)),
+      override: override.map((c) => c.component),
+      remove: components?.remove,
+    },
+  });
+}
+
 /**
  * Derives a library (prompt.md §2.8): adds, overrides and removes components,
  * adds functions and actions. The base stays as it was. As the spec says, the
  * result drops the base's `id`; `extension.id` names it.
+ *
+ * A component comes as JSON (`signature` and `schema`) or as a lang-core
+ * `defineComponent` (zod). A library made with `fromLangCore` extended with
+ * zod components only goes through lang-core's own `extend`, so its spec and
+ * prompt stay the ones lang-core writes; any other extension edits the JSON
+ * spec, which works the same for every library.
  */
 export function extendLibrary(base: OpenUILibrary, extension: LibraryExtension): OpenUILibrary {
+  const adapters: Record<string, Adapter> = { ...base.adapters };
+  for (const name of extension.components?.remove ?? []) delete adapters[name];
+  for (const c of [...(extension.components?.override ?? []), ...(extension.components?.add ?? [])])
+    adapters[isZod(c) ? c.component.name : c.name] = c.adapter;
+
+  const source = extendSource(base, extension);
+  if (source) {
+    const spec = specOf(source, extension.id ?? '', base.spec.version);
+    if (!extension.id) delete spec.id;
+    for (const name of Object.keys(adapters)) if (!spec.components[name]) delete adapters[name];
+    return defineLibrary(spec, adapters, { ...base.functions }, source);
+  }
+
   const spec = structuredClone(base.spec) as OpenUISpec;
   const defs = (spec.schema.$defs ??= {}) as Record<string, Json>;
   const properties = (spec.schema.properties ??= {}) as Record<string, unknown>;
-  const adapters: Record<string, Adapter> = { ...base.adapters };
   const functions: Record<string, LibraryFunction> = { ...base.functions };
 
   for (const name of extension.components?.remove ?? []) {
@@ -80,7 +185,6 @@ export function extendLibrary(base: OpenUILibrary, extension: LibraryExtension):
     delete spec.components[name];
     delete defs[name];
     delete properties[name];
-    delete adapters[name];
     dropRefs(defs, name);
     spec.componentGroups = spec.componentGroups
       ?.map((group) => ({ ...group, components: group.components.filter((c) => c !== name) }))
@@ -90,14 +194,19 @@ export function extendLibrary(base: OpenUILibrary, extension: LibraryExtension):
     ['override', extension.components?.override ?? []],
     ['add', extension.components?.add ?? []],
   ] as const) {
-    for (const component of list) {
+    for (const definition of list) {
+      let component: JsonComponentDefinition;
+      if (isZod(definition)) {
+        const converted = toJson(definition);
+        for (const [name, def] of Object.entries(converted.defs)) defs[name] ??= def;
+        component = converted.json;
+      } else component = definition;
       const exists = !!spec.components[component.name];
       if (verb === 'override' && !exists) throw new Error(`cannot override ${component.name}: not in ${base.spec.id}`);
       if (verb === 'add' && exists) throw new Error(`cannot add ${component.name}: already in ${base.spec.id}`);
       spec.components[component.name] = { signature: component.signature, description: component.description };
       defs[component.name] = component.schema;
       properties[component.name] = ref(component.name);
-      adapters[component.name] = component.adapter;
       if (component.slots) joinSlots(defs, component.name, component.slots);
     }
   }

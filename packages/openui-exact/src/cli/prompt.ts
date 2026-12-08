@@ -1,15 +1,15 @@
 // Prints a library's system prompt, as lang-core's generateSystemPrompt writes it.
 //
-//   bun run prompt [library=fixtures] [--edit] [--inline] [--tools tools.json]
+//   bun run prompt [fixtures|default] [--edit] [--inline] [--tools tools.json]
 //
 // `--tools` reads a JSON list of tool names or ToolSpecs; tools turn on Query,
 // Mutation and the bindings section.
 import type { SystemPromptOptions, ToolSpec } from '@openuidev/lang-core';
-import { fixturesLibrary } from '../library/fixtures.ts';
+import { libraries as registered } from '../library/libraries.ts';
 import { generatePrompt } from '../library/library.ts';
 import type { OpenUILibrary } from '../library/types.ts';
 
-const libraries: Record<string, OpenUILibrary> = { fixtures: fixturesLibrary };
+const libraries: Record<string, OpenUILibrary> = registered;
 
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(`--${name}`);
