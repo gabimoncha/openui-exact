@@ -11,6 +11,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { jsonToOpenUI, type ElementNode } from '@openuidev/lang-core';
 import { fixturesLibrary } from '../../openui-exact/src/library/fixtures.ts';
+import { createRuntime, type OpenUIRuntime } from '../../openui-exact/src/runtime/runtime.ts';
 import {
   canonical,
   dirs,
@@ -25,7 +26,7 @@ import {
   streamChunks,
   type Dict,
 } from '../src/drive.ts';
-import { ratchetCase, ratchetEntriesExist } from '../src/ratchet.ts';
+import { ratchetCase } from '../src/ratchet.ts';
 
 const SUITE = 'level1';
 const library = fixturesLibrary;
@@ -111,38 +112,58 @@ function runProgram(id: string, files: Record<string, string>): string[] {
 }
 
 /**
- * Validation rules, through the bridge: each value is typed into an Input of a
- * Form that carries the rules, and the field's `error` must be set exactly
- * when the value is invalid. A value an Input cannot hold (a list) is typed as
- * its JSON text, which keeps the case's string semantics for numbers.
+ * Validation rules, in two parts:
+ * - rules: every case's original value (string, number or list) goes through
+ *   the runtime's `validate(value, rules)`, which answers the first failed
+ *   rule's message or "" (the meaning of FormProps.error);
+ * - field: each string value is typed into an Input of a Form that carries the
+ *   rules, and the Input's own form row must show an error exactly when the
+ *   value is invalid.
  */
 async function runValidation(files: Record<string, string>): Promise<string[]> {
   const { cases } = JSON.parse(files['validation.json']!) as {
     cases: { rules: Dict; value: unknown; valid: boolean }[];
   };
   const diffs: string[] = [];
+  // The rules themselves, on the original values (strings, numbers, lists).
+  const runtime = createRuntime(library) as OpenUIRuntime & { validate?: (value: unknown, rules: unknown) => string };
+  if (typeof runtime.validate !== 'function') {
+    diffs.push('rules: the runtime has no validate(value, rules) returning the first failed rule\'s message or ""');
+  } else {
+    for (const [i, { rules, value, valid }] of cases.entries()) {
+      const error = runtime.validate(value, rules);
+      if ((error === '') !== valid)
+        diffs.push(
+          `rules: case ${i} ${str(rules)} ${str(value)}: expected ${valid ? 'valid' : 'invalid'}, got ${str(error)}`,
+        );
+    }
+  }
+  // The field the person sees: only string values can be typed into an Input.
   for (const [i, { rules, value, valid }] of cases.entries()) {
+    if (typeof value !== 'string') continue;
     const { bridge } = inspectedBridge(library);
     const message = nextMessage();
     const program = `root = Stack([f])\nf = Form("f", [x])\nx = Input("x", null, null, ${JSON.stringify(rules)})\n`;
-    const view = bridge.view(message, program, true);
-    const node = nodeOf(view, 'x');
+    const node = nodeOf(bridge.view(message, program, true), 'x');
     if (!node) {
-      diffs.push(`case ${i}: the Input did not render`);
+      diffs.push(`field: case ${i}: the Input did not render`);
       continue;
     }
-    const typed = typeof value === 'string' ? value : JSON.stringify(value);
-    const ack = await bridge.act(message, node.id, 'edit', typed);
+    const ack = await bridge.act(message, node.id, 'edit', value);
     if (!ack.ok) {
-      diffs.push(`case ${i}: edit refused: ${ack.error}`);
+      diffs.push(`field: case ${i}: edit refused: ${ack.error}`);
       continue;
     }
     const after = bridge.view(message, program, true);
-    const row = after.form[nodeOf(after, 'x')!.props];
-    const error = row?.error ?? '';
-    if ((error === '') !== valid) {
+    const field = nodeOf(after, 'x');
+    const row = field?.family === 'form' ? after.form[field.props] : undefined;
+    if (!row || row.node !== field?.id) {
+      diffs.push(`field: case ${i}: the Input has no form row`);
+      continue;
+    }
+    if ((row.error === '') !== valid) {
       diffs.push(
-        `case ${i} ${str(rules)} ${str(value)}: expected ${valid ? 'valid' : 'invalid'}, field error ${str(error)}`,
+        `field: case ${i} ${str(rules)} ${str(value)}: expected ${valid ? 'valid' : 'invalid'}, field error ${str(row.error)}`,
       );
     }
   }
@@ -164,5 +185,4 @@ describe('spec/fixtures/1.0 level 1, through the bridge', () => {
     }
   }
   test('finds all 59 level 1 cases', () => expect(ids.length).toBe(59));
-  ratchetEntriesExist(SUITE, ids);
 });

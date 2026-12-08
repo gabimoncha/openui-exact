@@ -2,7 +2,8 @@
 // wrong in the bridge: fence extraction, maths over lists, expression defaults,
 // query cycles and query ordering, named prop types; (hostile) a hostile
 // program at the 256 KB cap hanging the bridge, overflowing its stack, drawing
-// deeper than the Contract levels, or passing silently where it must report.
+// deeper than the Contract levels, or missing the guard wenod reports for it
+// (`too-deep` for nesting, `too-large` for size; another error does not count).
 //
 // Data transcribed from wenod/openui-lang tests/spec_1_1.rs and tests/hostile.rs
 // (MIT, ae21983c) into fixtures/upstream/wenod/. Hostile cases each run in their
@@ -24,7 +25,7 @@ import {
   type Dict,
 } from '../src/drive.ts';
 import { hostile, type HostileResult } from '../src/hostile-case.ts';
-import { ratchetCase, ratchetEntriesExist } from '../src/ratchet.ts';
+import { ratchetCase } from '../src/ratchet.ts';
 
 type SpecCase = {
   id: string;
@@ -116,15 +117,15 @@ function runHostile(id: string, wenodCodes: string[]): string[] {
   if (r.ms > hostile.budgetMs) diffs.push(`took ${Math.round(r.ms)} ms, budget ${hostile.budgetMs} ms`);
   if (r.maxDepth >= MAX_DEPTH)
     diffs.push(`a node at depth ${r.maxDepth}; the Contract levels stop at ${MAX_DEPTH - 1}`);
-  if (wenodCodes.length && r.codes.length === 0)
-    diffs.push(`no error reported (wenod reports ${wenodCodes.join(', ')}); ${r.nodes} nodes`);
+  // The guard that matches the case: `too-deep` for nesting, `too-large` for size. Another error does not count.
+  for (const code of wenodCodes) {
+    if (!r.codes.includes(code)) diffs.push(`no ${code} guard: reported ${JSON.stringify(r.codes)}; ${r.nodes} nodes`);
+  }
   return diffs;
 }
 
-const specIds = spec11.cases.map((c) => c.id);
 describe('wenod spec_1_1, through the bridge', () => {
   for (const c of spec11.cases) ratchetCase('wenod-spec_1_1', c.id, () => runSpecCase(c));
-  ratchetEntriesExist('wenod-spec_1_1', specIds);
 });
 
 describe('wenod hostile, through the bridge', () => {
@@ -132,8 +133,4 @@ describe('wenod hostile, through the bridge', () => {
   for (const c of hostile.cases) {
     ratchetCase('wenod-hostile', c.id, () => runHostile(c.id, c.wenodCodes), { timeout: hostile.budgetMs * 3 });
   }
-  ratchetEntriesExist(
-    'wenod-hostile',
-    hostile.cases.map((c) => c.id),
-  );
 });

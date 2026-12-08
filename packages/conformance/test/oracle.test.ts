@@ -22,7 +22,7 @@ import { readRecording } from '../../../apps/server/server.ts';
 import { fixturesLibrary } from '../../openui-exact/src/library/fixtures.ts';
 import { dirs, genericLibrary, readJson, readText, ROOT, SPEC_DIR, UPSTREAM, type Dict } from '../src/drive.ts';
 import { characters, oracle } from '../src/oracle.ts';
-import { ratchetCase, ratchetEntriesExist } from '../src/ratchet.ts';
+import { ratchetCase } from '../src/ratchet.ts';
 
 const SUITE_FIXTURES = 'oracle-fixtures';
 const SUITE_KOTLIN = 'oracle-kotlin';
@@ -60,7 +60,6 @@ describe('differential oracle, fixtures library', () => {
       return oracle(fixturesLibrary, characters(chunks.map((c) => c.text).join(''))).diffs;
     });
   }
-  ratchetEntriesExist(SUITE_FIXTURES, fixturesIds);
 });
 
 // ─── Kotlin's programs.json on react-ui's library ───
@@ -98,8 +97,4 @@ describe("differential oracle, Kotlin's programs.json", () => {
   for (const p of programs) {
     ratchetCase(SUITE_KOTLIN, p.name, () => oracle(reactUi, characters(p.source)).diffs, { timeout: 60_000 });
   }
-  ratchetEntriesExist(
-    SUITE_KOTLIN,
-    programs.map((p) => p.name),
-  );
 });

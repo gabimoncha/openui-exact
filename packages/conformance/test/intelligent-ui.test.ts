@@ -12,16 +12,30 @@
 // fixtures/upstream/openui/intelligent-ui/. The pattern follows Swift's
 // SpecParityTests, FunctionReplayTests and ExamplesTests.
 //
-// Until W0a lands the default library, every case here is skipped by one
-// explicit check, DEFAULT_LIBRARY below, and counted as skipped in the table.
+// Without the default library (DEFAULT_LIBRARY below), every case here is
+// skipped by that one check and counted as skipped in the table.
+// - default prompt: a byte differing from lang-core's generateSystemPrompt over
+//   the library lang-core builds from the zod schemas, through the library or
+//   through `bun run prompt default`.
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
-import { extendLibrary } from '../../openui-exact/src/library/library.ts';
+import { generateSystemPrompt, type SystemPromptOptions } from '@openuidev/lang-core';
+import { extendLibrary, generatePrompt } from '../../openui-exact/src/library/library.ts';
 import type { OpenUILibrary } from '../../openui-exact/src/library/types.ts';
-import { inspectedBridge, readJson, readText, same, str, UPSTREAM, whereDiffers, type Dict } from '../src/drive.ts';
+import {
+  inspectedBridge,
+  readJson,
+  readText,
+  ROOT,
+  same,
+  str,
+  UPSTREAM,
+  whereDiffers,
+  type Dict,
+} from '../src/drive.ts';
 import { characters, oracle } from '../src/oracle.ts';
-import { ratchetCase, ratchetEntriesExist, skippedCase } from '../src/ratchet.ts';
+import { ratchetCase, skippedCase } from '../src/ratchet.ts';
 
 const IUI = join(UPSTREAM, 'openui/intelligent-ui');
 
@@ -39,13 +53,15 @@ const CUT = ['Math', 'Flashcard', 'Celebration'];
 /** Components the default library adds on Exact's native tags. */
 const ADDED = ['Tabs', 'TabItem', 'Accordion', 'AccordionItem'];
 /**
- * Examples whose errors are deliberate, by file: upstream's own (Swift
- * ExamplesTests `beyondUpstream`, `refusedByTheRuntime`) and the cut components.
+ * The error codes each finished example reports, exactly; unlisted examples
+ * report none. Upstream's deliberate ones (Swift ExamplesTests `beyondUpstream`)
+ * and the cut components.
  */
 const EXAMPLE_ERRORS: Record<string, string[]> = {
   'Chart-8': ['type-mismatch'],
   'Chart-9': ['type-mismatch'],
-  'Popover-1': ['type-mismatch'],
+  // Swift and Kotlin refuse its lone-component trigger (`refusedByTheRuntime`); lang-core 1.2.1 accepts it.
+  'Popover-1': [],
   'Math-1': ['unknown-component'],
   'Flashcard-1': ['unknown-component'],
   'Flashcard-2': ['unknown-component'],
@@ -242,7 +258,6 @@ describe('Intelligent UI: vendored data', () => {
 describe('Intelligent UI: spec parity', () => {
   if (!library) skippedCase('iui-spec', 'expected-spec.json', WAITING);
   else ratchetCase('iui-spec', 'expected-spec.json', () => specParity(library.spec as unknown as Spec));
-  ratchetEntriesExist('iui-spec', ['expected-spec.json']);
 });
 
 describe('Intelligent UI: function replay', () => {
@@ -252,10 +267,6 @@ describe('Intelligent UI: function replay', () => {
     else if (!library.functions[fn]) skippedCase('iui-replay', id, `the default library has no @${fn}`);
     else ratchetCase('iui-replay', id, () => replayFunction(library, replay, cases), { timeout: 60_000 });
   }
-  ratchetEntriesExist(
-    'iui-replay',
-    [...byFunction].map(([fn, cases]) => `@${fn} (${cases.length} cases)`),
-  );
 });
 
 describe('Intelligent UI: examples', () => {
@@ -266,20 +277,60 @@ describe('Intelligent UI: examples', () => {
       continue;
     }
     ratchetCase('iui-examples', id, () => {
-      const { diffs, view } = oracle(library, characters(readText(IUI, 'Examples', `${id}.oui`)));
-      const codes = [...new Set((view?.errors ?? []).map((e) => e.code))].sort();
-      const allowed = EXAMPLE_ERRORS[id] ?? [];
-      // An example may report fewer errors than upstream's: lang-core 1.2.1 accepts Popover-1's
-      // trigger, which the Swift and Kotlin renderers refuse as a type mismatch.
-      if (!codes.every((c) => allowed.includes(c))) diffs.push(`errors at end ${str(codes)}, allowed ${str(allowed)}`);
+      const source = readText(IUI, 'Examples', `${id}.oui`);
+      const { diffs } = oracle(library, characters(source));
+      // The finished program, checked on its own: a root draws and the error codes are exactly the expected ones.
+      const final = inspectedBridge(library).bridge.view('m', source, true);
+      if (final.nodes.length === 0) diffs.push('final: nothing drawn');
+      const codes = [...new Set(final.errors.map((e) => e.code))].sort();
+      const want = EXAMPLE_ERRORS[id] ?? [];
+      if (!same(codes, want)) diffs.push(`final: error codes ${str(codes)}, expected exactly ${str(want)}`);
       return diffs;
     });
   }
-  ratchetEntriesExist('iui-examples', ids);
 });
 
+/**
+ * Default prompt byte parity. fixtures/prompts/default*.prompt.txt were written
+ * once by lang-core 1.2.1's generateSystemPrompt over the spec lang-core builds
+ * from the zod schemas (buildDefaultLibrary), not from the generated spec
+ * file. Upstream's expected-prompt.txt cannot be the reference: it is written
+ * with Intelligent UI's prompt options and lists the cut components.
+ */
+const PROMPTS = resolve(import.meta.dir, '../fixtures/prompts');
+const promptVariants: [string, string[], SystemPromptOptions][] = [
+  ['default', [], {}],
+  ['default.edit', ['--edit'], { editMode: true }],
+  ['default.inline', ['--inline'], { inlineMode: true }],
+];
+const firstDiff = (want: string, got: string) => {
+  let i = 0;
+  while (i < want.length && want[i] === got[i]) i++;
+  return want === got
+    ? []
+    : [`first difference at byte ${i}: expected ${str(want.slice(i, i + 40))}, got ${str(got.slice(i, i + 40))}`];
+};
 describe('Intelligent UI: default prompt', () => {
-  // Byte parity needs the library's prompt options and an expected prompt with the cut components removed (phase 2).
-  skippedCase('iui-prompt', 'expected-prompt.txt', library ? 'no expected default prompt is committed yet' : WAITING);
+  for (const [name, flags, options] of promptVariants) {
+    if (!library) {
+      for (const how of ['lang-core', 'library', 'cli']) skippedCase('iui-prompt', `${name}/${how}`, WAITING);
+      continue;
+    }
+    const want = readText(join(PROMPTS, `${name}.prompt.txt`));
+    ratchetCase('iui-prompt', `${name}/lang-core`, async () => {
+      const { buildDefaultLibrary } = (await import(DEFAULT_LIBRARY)) as { buildDefaultLibrary: () => OpenUILibrary };
+      return firstDiff(want, generateSystemPrompt({ library: buildDefaultLibrary().spec, promptOptions: options }));
+    });
+    ratchetCase('iui-prompt', `${name}/library`, () => firstDiff(want, generatePrompt(library, options)));
+    ratchetCase('iui-prompt', `${name}/cli`, () => {
+      const proc = Bun.spawnSync([process.execPath, 'run', 'prompt', 'default', ...flags], {
+        cwd: ROOT,
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
+      if (proc.exitCode !== 0) return [`bun run prompt exited ${proc.exitCode}: ${proc.stderr.toString()}`];
+      return firstDiff(want, proc.stdout.toString()).map((d) => `bun run prompt default ${flags.join(' ')}: ${d}`);
+    });
+  }
   test('the upstream prompt is vendored', () => expect(readText(IUI, 'expected-prompt.txt').length).toBeGreaterThan(0));
 });
