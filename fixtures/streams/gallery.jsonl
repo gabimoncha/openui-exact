@@ -1,0 +1,109 @@
+{"name":"gallery","source":"synthetic: the W3 layout and text gallery split into 24-character chunks 40 ms apart; not a model recording","library":"openui-exact@0.1.0"}
+{"t":40,"text":"root = Col([Title(\"Lisbo"}
+{"t":80,"text":"n in three days\", \"xl\"),"}
+{"t":120,"text":" intro, facts, tabs, day"}
+{"t":160,"text":"s, plan, packing, faq, s"}
+{"t":200,"text":"tory, notes], 3)\nintro ="}
+{"t":240,"text":" Text([Icon(\"clock\", \"sm"}
+{"t":280,"text":"\"), \" 3 days · \", Badge("}
+{"t":320,"text":"\"Easy\", \"success\"), \" · "}
+{"t":360,"text":"\", Icon(\"map-pin\", \"sm\")"}
+{"t":400,"text":", \" Lisbon\"], \"sm\", \"mut"}
+{"t":440,"text":"ed\")\nfacts = Row([Badge("}
+{"t":480,"text":"\"Best in April to June\")"}
+{"t":520,"text":", Badge(\"Tram 28\", \"info"}
+{"t":560,"text":"\", \"star\"), Spacer(), Po"}
+{"t":600,"text":"pover(\"Budget\", [Title(\""}
+{"t":640,"text":"About €120 a day\", \"sm\")"}
+{"t":680,"text":", Caption(\"Hotel, meals "}
+{"t":720,"text":"and transport for one pe"}
+{"t":760,"text":"rson.\")]), Popover(Icon("}
+{"t":800,"text":"\"info\", \"sm\"), [Caption("}
+{"t":840,"text":"\"Prices from the city's "}
+{"t":880,"text":"tourism office.\")])], 2,"}
+{"t":920,"text":" \"center\", \"start\", true"}
+{"t":960,"text":")\ntabs = Tabs([TabItem(\""}
+{"t":1000,"text":"Overview\", [Text(\"Hills,"}
+{"t":1040,"text":" tiled facades and the T"}
+{"t":1080,"text":"agus: start in **Alfama*"}
+{"t":1120,"text":"*, give a day to *Belém*"}
+{"t":1160,"text":", then take the train to"}
+{"t":1200,"text":" Sintra.\")]), TabItem(\"G"}
+{"t":1240,"text":"etting there\", [Text(\"Th"}
+{"t":1280,"text":"e metro's red line runs "}
+{"t":1320,"text":"from the airport to the "}
+{"t":1360,"text":"centre in 20 minutes.\", "}
+{"t":1400,"text":"\"sm\")])])\ndays = Carouse"}
+{"t":1440,"text":"l([Card([Badge(\"Day 1\", "}
+{"t":1480,"text":"\"info\"), Text(\"Alfama\", "}
+{"t":1520,"text":"\"md\", null, \"semibold\"),"}
+{"t":1560,"text":" Caption(\"São Jorge Cast"}
+{"t":1600,"text":"le\")], \"soft\"), Card([Ba"}
+{"t":1640,"text":"dge(\"Day 2\", \"info\"), Te"}
+{"t":1680,"text":"xt(\"Belém\", \"md\", null, "}
+{"t":1720,"text":"\"semibold\"), Caption(\"Je"}
+{"t":1760,"text":"rónimos Monastery\")], \"s"}
+{"t":1800,"text":"oft\"), Card([Badge(\"Day "}
+{"t":1840,"text":"3\", \"info\"), Text(\"Sintr"}
+{"t":1880,"text":"a\", \"md\", null, \"semibol"}
+{"t":1920,"text":"d\"), Caption(\"Pena Palac"}
+{"t":1960,"text":"e\")], \"soft\"), Card([Bad"}
+{"t":2000,"text":"ge(\"Day 4\", \"info\"), Tex"}
+{"t":2040,"text":"t(\"Cascais\", \"md\", null,"}
+{"t":2080,"text":" \"semibold\"), Caption(\"B"}
+{"t":2120,"text":"oca do Inferno\")], \"soft"}
+{"t":2160,"text":"\")], 200, 2)\nplan = Card"}
+{"t":2200,"text":"([Title(\"Saturday\", \"md\""}
+{"t":2240,"text":"), List([ListItem(\"Break"}
+{"t":2280,"text":"fast at the market\", \"Fr"}
+{"t":2320,"text":"esh bread and coffee\", \""}
+{"t":2360,"text":"8:00\"), ListItem(\"Castle"}
+{"t":2400,"text":"\", \"Tickets at the gate\""}
+{"t":2440,"text":", \"10:30\"), ListItem(\"Fa"}
+{"t":2480,"text":"do\", \"Book ahead\", \"21:0"}
+{"t":2520,"text":"0\")], \"none\", true)])\npa"}
+{"t":2560,"text":"cking = Grid([Box([Label"}
+{"t":2600,"text":"(\"Wear\"), List([\"Walking"}
+{"t":2640,"text":" shoes\", \"A light jacket"}
+{"t":2680,"text":"\"])], \"col\", 1, 3, \"surf"}
+{"t":2720,"text":"ace\", \"md\"), Box([Label("}
+{"t":2760,"text":"\"Carry\"), List([\"Sunscre"}
+{"t":2800,"text":"en\", \"A water bottle\"], "}
+{"t":2840,"text":"\"number\")], \"col\", 1, 3,"}
+{"t":2880,"text":" \"info\", \"md\", true)], 2"}
+{"t":2920,"text":", 160, 2)\nfaq = Accordio"}
+{"t":2960,"text":"n([AccordionItem(\"Is Lis"}
+{"t":3000,"text":"bon walkable?\", [Text(\"Y"}
+{"t":3040,"text":"es, but it is hilly: tak"}
+{"t":3080,"text":"e the trams up and walk "}
+{"t":3120,"text":"down.\", \"sm\")], true), A"}
+{"t":3160,"text":"ccordionItem(\"Do I need "}
+{"t":3200,"text":"cash?\", [Text(\"Cards wor"}
+{"t":3240,"text":"k almost everywhere.\", \""}
+{"t":3280,"text":"sm\")])])\nstory = Col([Di"}
+{"t":3320,"text":"vider(), Quote(\"The best"}
+{"t":3360,"text":" time to plant a tree wa"}
+{"t":3400,"text":"s twenty years ago.\", \"P"}
+{"t":3440,"text":"roverb\"), Markdown(\"## D"}
+{"t":3480,"text":"ay trips\\n\\n- **Sintra**"}
+{"t":3520,"text":": palaces in the fog\\n- "}
+{"t":3560,"text":"**Cascais**: beaches and"}
+{"t":3600,"text":" cliffs\\n\\n> Book Pena P"}
+{"t":3640,"text":"alace for 9 AM.\"), Code("}
+{"t":3680,"text":"\"let total = days * 120\""}
+{"t":3720,"text":", \"swift\")], 2)\nnotes = "}
+{"t":3760,"text":"Box([Image(\"https://uplo"}
+{"t":3800,"text":"ad.wikimedia.org/wikiped"}
+{"t":3840,"text":"ia/commons/thumb/7/7b/Li"}
+{"t":3880,"text":"sbon_%2836831596786%29_%"}
+{"t":3920,"text":"28cropped%29.jpg/640px-L"}
+{"t":3960,"text":"isbon_%2836831596786%29_"}
+{"t":4000,"text":"%28cropped%29.jpg\", \"Lis"}
+{"t":4040,"text":"bon's rooftops above the"}
+{"t":4080,"text":" Tagus\", 1.6, \"lg\", \"cov"}
+{"t":4120,"text":"er\"), Row([Caption(\"Phot"}
+{"t":4160,"text":"o: Wikimedia Commons\"), "}
+{"t":4200,"text":"Spacer(), Link(\"Visit Li"}
+{"t":4240,"text":"sbon\", \"https://www.visi"}
+{"t":4280,"text":"tlisboa.com\")], 2)], \"co"}
+{"t":4320,"text":"l\", 2)\n"}

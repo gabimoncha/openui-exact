@@ -1,0 +1,32 @@
+// A trigger, text or a symbol, that opens a small native panel: a popover on
+// the web and the desktop, the system's on iOS. Escape or a tap outside closes it.
+use UINode, OpenUIView from "../../shapes.contract"
+use TextRuns from "../text/Runs.contract"
+
+component DefaultPopoverView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    row testId=n.testId
+      button popovertarget=`${n.testId}/panel`
+        testId=`${n.testId}/trigger`
+        aria-label=(n.label != "" ? n.label : "More")
+        if n.icon != ""
+          image n.icon alt=""
+        if n.label != ""
+          text n.label
+      column id=`${n.testId}/panel`
+        popover="auto"
+        testId=`${n.testId}/panel`
+        padding=12
+        gap=4
+        max-width="20rem"
+        match (n.family == "text" ? ui.text.at(n.props) : none)
+          case some(t)
+            if t.runs.length > 0
+              TextRuns(runs=t.runs, size="md", color="-exact-label")
+            else
+              text t.text
+          case none
+            text n.label

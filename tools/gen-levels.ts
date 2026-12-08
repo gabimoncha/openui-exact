@@ -6,10 +6,12 @@
 //
 // Level k draws a range of rows of the node table and matches each node's
 // `view` (the `ViewType` enum tools/gen-library.ts writes), with a case for
-// every member. `Container` draws its chrome and hands its children's range to
-// Level k+1, at the one call site of Level k+1, so the inlined view grows
-// linearly with the depth. A leaf type draws through the component registered
-// for it, or through `UnknownNode` until one is.
+// every member. `Container` draws its box and chrome (components/layout/
+// Container.contract) and hands its children's range to Level k+1, at the one
+// call site of Level k+1, so the inlined view grows linearly with the depth.
+// Tabs narrow that range to the open tab, a closed accordion item to none;
+// both keep what a person picked in the level's state. A leaf type draws
+// through the component registered for it, or through `UnknownNode` until one is.
 //
 // The registry is the files under packages/openui-exact/components/<group>/:
 // a file `<Library><Type>.contract` that declares `component <Library><Type>View`
@@ -25,6 +27,28 @@ import { enumsOf } from './gen-seam.ts';
 
 const OUT = resolve(PACKAGE, 'levels.contract');
 const PASSED = ['n', 'ui', 'press', 'edit'] as const;
+/** What each level reads from components/layout/Container.contract, which draws a container's box and chrome. */
+const CONTAINER_USES = [
+  'ContainerChrome',
+  'hasChrome',
+  'tabOf',
+  'isOpen',
+  'bodyStart',
+  'bodyCount',
+  'boxGap',
+  'boxAlign',
+  'boxJustify',
+  'boxPadding',
+  'boxRadius',
+  'boxBorder',
+  'boxBorderColor',
+  'boxBackground',
+  'boxColumns',
+  'boxWidth',
+  'boxHeight',
+  'boxFlex',
+  'boxRole',
+].join(', ');
 
 type View = { type: string; component: string; props: string[]; file: string };
 
@@ -63,7 +87,13 @@ function level(k: number, views: View[], members: string[]): string {
   const last = k === MAX_DEPTH - 1;
   const children = last
     ? '            text "…" testId=`${n.testId}/more` color="-exact-secondary-label"'
-    : `            Level${k + 1}(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)`;
+    : `            Level${k + 1}(
+              ui=ui,
+              start=bodyStart(picked, n),
+              count=bodyCount(ui, picked, flipped, n),
+              press=press,
+              edit=edit
+            )`;
   const byType = new Map(views.map((view) => [view.type, view]));
   // Every member has a case, so the match needs no `else`: a member added to
   // ViewType without a case here fails the Contract build.
@@ -82,23 +112,49 @@ component Level${k}
     count: number
     press: action
     edit: action
+  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
+  // items whose open state a person flipped. Both outlive the stream's chunks.
+  state picked: string[] = []
+  state flipped: string[] = []
+  action pick(id: string, i: number)
+    picked = picked.filter(p => not p.startsWith(\`\${id}=\`)).concat([\`\${id}=\${i}\`])
+  action toggle(id: string)
+    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
   view
     for n in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
           column testId=n.testId
-            display="flex"
+            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
+            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
             flex-direction=(n.direction == "row" ? "row" : "column")
             flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=gap(n.gap)
-            align-items=align(n.align, n.direction)
-            justify-content=justify(n.justify)
-            padding=(n.surface == "card" ? 12 : 0)
-            border-radius=(n.surface == "card" ? 12 : 0)
-            background-color=(n.surface == "card" ? "-exact-secondary-background" : "transparent")
+            gap=boxGap(n.gap)
+            align-items=boxAlign(n.align, n.direction)
+            justify-content=boxJustify(n.justify)
+            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+            position="relative"
+            padding=boxPadding(ui, n)
+            border-radius=boxRadius(ui, n)
+            border-width=boxBorder(ui, n)
+            border-style="solid"
+            border-color=boxBorderColor(ui, n)
+            background-color=boxBackground(ui, n)
+            width=boxWidth(ui, n)
+            height=boxHeight(ui, n)
+            flex=boxFlex(ui, n)
+            role=boxRole(n)
             aria-label=n.label
-            if n.surface == "card" and n.label != ""
-              text n.label role="heading" aria-level=3 font="-exact-headline"
+            if hasChrome(n)
+              ContainerChrome(
+                n=n,
+                ui=ui,
+                tab=tabOf(picked, n),
+                open=isOpen(ui, flipped, n),
+                pick=pick,
+                toggle=toggle,
+                press=press
+              )
 ${children}
 ${dispatch}
 `;
@@ -117,28 +173,8 @@ export async function generate(): Promise<string> {
 // ${MAX_DEPTH} levels; each container hands its children to the next level.
 use UINode, OpenUIView from "./shapes.contract"
 use UnknownNode from "./components/core/Unknown.contract"
+use ${CONTAINER_USES} from "./components/layout/Container.contract"
 ${uses}
-
-fn gap(g: string): number = match g {
-  case "none" => 0,
-  case "s" => 4,
-  case "l" => 16,
-  else => 8
-}
-
-fn align(a: string, direction: string): string = match a {
-  case "start" => "flex-start",
-  case "center" => "center",
-  case "end" => "flex-end",
-  else => direction == "row" ? "center" : "stretch"
-}
-
-fn justify(j: string): string = match j {
-  case "center" => "center",
-  case "end" => "flex-end",
-  case "between" => "space-between",
-  else => "flex-start"
-}
 ${Array.from({ length: MAX_DEPTH }, (_, k) => level(k, views, members)).join('')}`;
   // Exact inlines each call of a level, so a second call site of Level k+1
   // doubles the code under it at every level. Containers share the one site.

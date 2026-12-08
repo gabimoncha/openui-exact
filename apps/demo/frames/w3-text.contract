@@ -1,0 +1,18 @@
+// Gallery of the default library's text, list and media components, drawn
+// through the real bridge: w3-text.fixture.mts answers the stream with a
+// finished program. Open /__dev/frames/w3-text/ on `bun run dev`'s page.
+use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, ActionKind from "openui-exact"
+
+fn kind(k: ActionKind): ActionKind = k
+
+component W3TextFrame
+  resource program = openuiStream("/frames/w3-text", 1) as shape OpenUIStream
+  resource ui = openuiView("default-w3-text", program.text, program.done, "") as shape OpenUIView
+  mutation acted as shape OpenUIAck queue refreshes ui
+  action press(id: string)
+    send acted = openuiAct("default-w3-text", id, kind("press"), "")
+  action edit(id: string, value: string)
+    send acted = openuiAct("default-w3-text", id, kind("edit"), value)
+  view
+    column testId="w3-text" padding=16
+      OpenUIRenderer(ui=ui, press=press, edit=edit)

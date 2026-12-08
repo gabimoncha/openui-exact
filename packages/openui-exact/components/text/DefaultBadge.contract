@@ -1,0 +1,13 @@
+// A status pill: the Badge part, with its optional symbol before it.
+use UINode from "../../shapes.contract"
+use Badge from "exact:content"
+use badgeTint from "./Tokens.contract"
+
+component DefaultBadgeView
+  props
+    n: UINode
+  view
+    row testId=n.testId gap=4 align-items="center" aria-label=n.label
+      if n.icon != ""
+        image n.icon alt="" font="-exact-footnote" color="-exact-secondary-label"
+      Badge(label=n.label, tint=badgeTint(n.tone))

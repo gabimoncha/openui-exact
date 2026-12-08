@@ -1,0 +1,10 @@
+// A field's or a group's label.
+use UINode from "../../shapes.contract"
+
+component DefaultLabelView
+  props
+    n: UINode
+  view
+    text n.label testId=n.testId
+      font="-exact-subheadline"
+      color="-exact-secondary-label"

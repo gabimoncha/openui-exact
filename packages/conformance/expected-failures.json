@@ -2,7 +2,7 @@
   "iui-examples:Carousel-1": {
     "reason": "A label inside @Each stays \" \" where a fresh parse shows \" São Jorge Castle\": at prefixes 483-485 (node 9) and still on the finished page (node 12). The evaluated tree equals the fresh one, so the stale value comes from flattening; likely the flatten memo (bridge/flatten.ts) reusing an entry whose props lang-core changed in place, not proved.",
     "owner": "W2 runtime",
-    "match": "^bridge at (48[345] …\".*\": streamed vs fresh \\.nodes\\.9|904 \\(end\\) …\".*\": streamed vs fresh \\.nodes\\.12)\\.label: \"\\[\\{.*map-pin.*\\},\\\\\" \\\\\"\\]\" ≠ \"\\[\\{.*map-pin.*\\},\\\\\" São Jorge Castle\\\\\"\\]\"$"
+    "match": "^bridge at (48[345] …\".*\": streamed vs fresh \\.nodes\\.9|904 \\(end\\) …\".*\": streamed vs fresh \\.nodes\\.12)\\.label: \" \" ≠ \" São Jorge Castle\"$"
   },
   "iui-examples:Grid-1": {
     "reason": "The first card's Title inside @Each stays \"\" where a fresh parse shows \"World\": at prefixes 336-338 (node 7) and still on the finished page (node 11). The evaluated tree matches, so it is the same stale flatten entry as Carousel-1, not proved.",
