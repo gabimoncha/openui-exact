@@ -3,6 +3,6 @@
 // the package; the generated enums of each library's props are in
 // components/generated/<library>.contract.
 use OpenUIRenderer from "./renderer.contract"
-use UINode, TextProps, FieldOption, FormProps, TableColumn, TableProps, ChartSeries, ChartProps, SvgShape, SvgProps, OpenUIError, HostEvent, StateEntry, OpenUIPerf, OpenUIView, OpenUIStream, OpenUIAck from "./shapes.contract"
+use UINode, TextProps, FieldOption, FormProps, TableColumn, TableProps, ChartSeries, ChartProps, SvgShape, SvgProps, LayoutProps, OpenUIError, HostEvent, StateEntry, OpenUIPerf, OpenUIView, OpenUIStream, OpenUIAck from "./shapes.contract"
 use Family, Direction, Gap, NodeSurface, ErrorSource, ErrorSeverity, ActionKind from "./shapes.contract"
 use ViewType from "./components/generated/views.contract"

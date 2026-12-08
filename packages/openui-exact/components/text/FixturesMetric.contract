@@ -1,7 +1,7 @@
 // A labelled number: the label small, the value large in tabular digits.
 use UINode from "../../shapes.contract"
 
-component MetricView
+component FixturesMetricView
   props
     n: UINode
   view

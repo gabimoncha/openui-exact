@@ -21,13 +21,15 @@ type Json = Record<string, unknown>;
 /**
  * Makes a library from its spec, its adapters and its function implementations.
  * `Props` is the library's generated prop map (`src/library/generated/<library>.ts`),
- * so each adapter reads its own component's props.
+ * so each adapter reads its own component's props. `views` names the prefix of
+ * its leaf views in `ViewType` (`OpenUILibrary.views`); `source` is the
+ * lang-core library a zod spec came from.
  */
 export function defineLibrary<Props = Record<string, Json>>(
   spec: OpenUISpec,
   adapters: AdapterMap<Props>,
   functions: Record<string, LibraryFunction> = {},
-  source?: Library,
+  { source, views }: { source?: Library; views?: string } = {},
 ): OpenUILibrary {
   const byName = adapters as Record<string, Adapter>;
   for (const name of Object.keys(spec.components)) {
@@ -41,6 +43,7 @@ export function defineLibrary<Props = Record<string, Json>>(
     adapters: Object.freeze({ ...byName }),
     functions: Object.freeze({ ...functions }),
     ...(source ? { source } : {}),
+    ...(views ? { views } : {}),
   });
 }
 
@@ -56,13 +59,16 @@ export function specOf(library: Library, id: string, version: string): OpenUISpe
  */
 export function fromLangCore<Props = Record<string, Json>>(
   library: Library,
-  meta: { id: string; version: string },
+  meta: { id: string; version: string; views?: string },
   adapters: AdapterMap<Props>,
 ): OpenUILibrary {
   const functions = Object.fromEntries(
     Object.entries(library.functions ?? {}).map(([name, def]) => [name, def.fn as LibraryFunction]),
   );
-  return defineLibrary(specOf(library, meta.id, meta.version), adapters, functions, library);
+  return defineLibrary(specOf(library, meta.id, meta.version), adapters, functions, {
+    source: library,
+    views: meta.views,
+  });
 }
 
 /** The system prompt for a library, byte-identical to lang-core's `generateSystemPrompt`. */
@@ -96,6 +102,9 @@ function lazyLibrary(make: () => OpenUILibrary): OpenUILibrary {
     },
     get source() {
       return get().source;
+    },
+    get views() {
+      return get().views;
     },
   });
 }
@@ -261,7 +270,7 @@ function extendNow(base: OpenUILibrary, extension: LibraryExtension): OpenUILibr
     const spec = specOf(source, extension.id ?? '', base.spec.version);
     if (!extension.id) delete spec.id;
     for (const name of Object.keys(adapters)) if (!spec.components[name]) delete adapters[name];
-    return defineLibrary(spec, adapters, { ...base.functions }, source);
+    return defineLibrary(spec, adapters, { ...base.functions }, { source, views: base.views });
   }
 
   const spec = structuredClone(base.spec) as OpenUISpec;
@@ -320,5 +329,5 @@ function extendNow(base: OpenUILibrary, extension: LibraryExtension): OpenUILibr
   }
   if (extension.id) spec.id = extension.id;
   else delete spec.id;
-  return defineLibrary(spec, adapters, functions);
+  return defineLibrary(spec, adapters, functions, { views: base.views });
 }

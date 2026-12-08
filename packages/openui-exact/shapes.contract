@@ -18,6 +18,7 @@ enum Family
   "table"
   "chart"
   "svg"
+  "layout"
 
 // How a container lays out its children; "" for a leaf.
 enum Direction
@@ -33,12 +34,24 @@ enum Gap
   "m"
   "l"
 
-// A container's chrome: "" (plain), a card, or a form. (Exact's own
-// declarations take the name `Surface`.)
+// A container's chrome, which the generic container of each level draws
+// around its children: "" (plain), or the container component it stands for.
+// (Exact's own declarations take the name `Surface`.)
 enum NodeSurface
   ""
   "card"
   "form"
+  "soft"
+  "box"
+  "grid"
+  "carousel"
+  "list"
+  "listItem"
+  "pressable"
+  "tabs"
+  "tab"
+  "accordion"
+  "accordionItem"
 
 // Where an error came from, as lang-core names it.
 enum ErrorSource
@@ -93,8 +106,13 @@ shape UINode
   family: Family
   // Index into the family's table, or -1.
   props: number
-  // The view that draws the node: `Container`, a leaf's type, or `Unknown`.
+  // The view that draws the node: `Container`, its library's leaf view
+  // (`FixturesText`), or `Unknown`.
   view: ViewType
+  // An icon name, such as a Button's or a Badge's; "" for none.
+  icon: string
+  // A size word, such as a Title's, a Text's or a Button's; "" for the default.
+  size: string
 
 shape TextProps
   node: string
@@ -162,6 +180,10 @@ shape SvgProps
   height: number
   shapes: SvgShape[]
 
+// A container's layout beyond `UINode`'s direction, gap, align and justify.
+shape LayoutProps
+  node: string
+
 // The spec's error object (language.md §8.3), with "" for an absent field.
 shape OpenUIError
   source: ErrorSource
@@ -216,6 +238,7 @@ shape OpenUIView
   events: HostEvent[]
   state: StateEntry[]
   perf: OpenUIPerf
+  layout: LayoutProps[]
 
 shape OpenUIStream
   text: string

@@ -2,15 +2,15 @@
 // 12 levels; each container hands its children to the next level.
 use UINode, OpenUIView from "./shapes.contract"
 use UnknownNode from "./components/core/Unknown.contract"
-use ButtonView from "./components/forms/Button.contract"
-use ColView from "./components/data/Col.contract"
-use InputView from "./components/forms/Input.contract"
-use MetricView from "./components/text/Metric.contract"
-use SelectView from "./components/forms/Select.contract"
-use SelectItemView from "./components/forms/SelectItem.contract"
-use TableView from "./components/data/Table.contract"
-use TagView from "./components/text/Tag.contract"
-use TextView from "./components/text/Text.contract"
+use FixturesButtonView from "./components/forms/FixturesButton.contract"
+use FixturesColView from "./components/data/FixturesCol.contract"
+use FixturesInputView from "./components/forms/FixturesInput.contract"
+use FixturesMetricView from "./components/text/FixturesMetric.contract"
+use FixturesSelectView from "./components/forms/FixturesSelect.contract"
+use FixturesSelectItemView from "./components/forms/FixturesSelectItem.contract"
+use FixturesTableView from "./components/data/FixturesTable.contract"
+use FixturesTagView from "./components/text/FixturesTag.contract"
+use FixturesTextView from "./components/text/FixturesText.contract"
 
 fn gap(g: string): number = match g {
   case "none" => 0,
@@ -60,84 +60,94 @@ component Level0
             Level1(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)
 
 component Level1
   props
@@ -166,84 +176,94 @@ component Level1
             Level2(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)
 
 component Level2
   props
@@ -272,84 +292,94 @@ component Level2
             Level3(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)
 
 component Level3
   props
@@ -378,84 +408,94 @@ component Level3
             Level4(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)
 
 component Level4
   props
@@ -484,84 +524,94 @@ component Level4
             Level5(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)
 
 component Level5
   props
@@ -590,84 +640,94 @@ component Level5
             Level6(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)
 
 component Level6
   props
@@ -696,84 +756,94 @@ component Level6
             Level7(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)
 
 component Level7
   props
@@ -802,84 +872,94 @@ component Level7
             Level8(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)
 
 component Level8
   props
@@ -908,84 +988,94 @@ component Level8
             Level9(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)
 
 component Level9
   props
@@ -1014,84 +1104,94 @@ component Level9
             Level10(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)
 
 component Level10
   props
@@ -1120,84 +1220,94 @@ component Level10
             Level11(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)
 
 component Level11
   props
@@ -1226,81 +1336,91 @@ component Level11
             text "…" testId=`${n.testId}/more` color="-exact-secondary-label"
         case "Unknown"
           UnknownNode(n=n)
-        case "Badge"
+        case "DefaultBadge"
           UnknownNode(n=n)
-        case "Button"
-          ButtonView(n=n, press=press)
-        case "Caption"
+        case "DefaultButton"
           UnknownNode(n=n)
-        case "Chart"
+        case "DefaultCaption"
           UnknownNode(n=n)
-        case "Checkbox"
+        case "DefaultChart"
           UnknownNode(n=n)
-        case "Circle"
+        case "DefaultCheckbox"
           UnknownNode(n=n)
-        case "Code"
+        case "DefaultCircle"
           UnknownNode(n=n)
-        case "Col"
-          ColView(n=n)
-        case "DatePicker"
+        case "DefaultCode"
           UnknownNode(n=n)
-        case "Divider"
+        case "DefaultDatePicker"
           UnknownNode(n=n)
-        case "Ellipse"
+        case "DefaultDivider"
           UnknownNode(n=n)
-        case "Icon"
+        case "DefaultEllipse"
           UnknownNode(n=n)
-        case "IconButton"
+        case "DefaultIcon"
           UnknownNode(n=n)
-        case "Image"
+        case "DefaultIconButton"
           UnknownNode(n=n)
-        case "Input"
-          InputView(n=n, ui=ui, edit=edit)
-        case "Label"
+        case "DefaultImage"
           UnknownNode(n=n)
-        case "Line"
+        case "DefaultInput"
           UnknownNode(n=n)
-        case "Link"
+        case "DefaultLabel"
           UnknownNode(n=n)
-        case "Markdown"
+        case "DefaultLine"
           UnknownNode(n=n)
-        case "Metric"
-          MetricView(n=n)
-        case "Path"
+        case "DefaultLink"
           UnknownNode(n=n)
-        case "Polygon"
+        case "DefaultMarkdown"
           UnknownNode(n=n)
-        case "Polyline"
+        case "DefaultPath"
           UnknownNode(n=n)
-        case "Popover"
+        case "DefaultPolygon"
           UnknownNode(n=n)
-        case "Quote"
+        case "DefaultPolyline"
           UnknownNode(n=n)
-        case "RadioGroup"
+        case "DefaultPopover"
           UnknownNode(n=n)
-        case "Rect"
+        case "DefaultQuote"
           UnknownNode(n=n)
-        case "SegmentedControl"
+        case "DefaultRadioGroup"
           UnknownNode(n=n)
-        case "Select"
-          SelectView(n=n, ui=ui, edit=edit)
-        case "SelectItem"
-          SelectItemView(n=n)
-        case "Slider"
+        case "DefaultRect"
           UnknownNode(n=n)
-        case "Spacer"
+        case "DefaultSegmentedControl"
           UnknownNode(n=n)
-        case "SvgText"
+        case "DefaultSelect"
           UnknownNode(n=n)
-        case "Table"
-          TableView(n=n, ui=ui)
-        case "Tag"
-          TagView(n=n)
-        case "Text"
-          TextView(n=n)
-        case "TextArea"
+        case "DefaultSlider"
           UnknownNode(n=n)
-        case "Timer"
+        case "DefaultSpacer"
           UnknownNode(n=n)
-        case "Title"
+        case "DefaultSvgText"
           UnknownNode(n=n)
+        case "DefaultTable"
+          UnknownNode(n=n)
+        case "DefaultText"
+          UnknownNode(n=n)
+        case "DefaultTextArea"
+          UnknownNode(n=n)
+        case "DefaultTimer"
+          UnknownNode(n=n)
+        case "DefaultTitle"
+          UnknownNode(n=n)
+        case "FixturesButton"
+          FixturesButtonView(n=n, press=press)
+        case "FixturesCol"
+          FixturesColView(n=n)
+        case "FixturesInput"
+          FixturesInputView(n=n, ui=ui, edit=edit)
+        case "FixturesMetric"
+          FixturesMetricView(n=n)
+        case "FixturesSelect"
+          FixturesSelectView(n=n, ui=ui, edit=edit)
+        case "FixturesSelectItem"
+          FixturesSelectItemView(n=n)
+        case "FixturesTable"
+          FixturesTableView(n=n, ui=ui)
+        case "FixturesTag"
+          FixturesTagView(n=n)
+        case "FixturesText"
+          FixturesTextView(n=n)

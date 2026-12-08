@@ -32,6 +32,8 @@ export type NodeFields = Partial<
     | 'wrap'
     | 'surface'
     | 'disabled'
+    | 'icon'
+    | 'size'
   >
 >;
 
@@ -88,6 +90,12 @@ export type OpenUILibrary = {
    * `extend`, so the derived spec and prompt are the ones lang-core writes.
    */
   readonly source?: Library;
+  /**
+   * The prefix of this library's leaf views in `ViewType`: a leaf `Text` of a
+   * library with `views: "Fixtures"` draws through `FixturesTextView`. A library
+   * without one draws its leaves as `Unknown`. `extendLibrary` keeps the base's.
+   */
+  readonly views?: string;
 };
 
 /** One component an extension adds or overrides, as JSON (prompt.md §2.8). */

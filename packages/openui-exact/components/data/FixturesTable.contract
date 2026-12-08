@@ -1,7 +1,7 @@
 // A table built from columns. A numeric column aligns its cells to the end.
 use UINode, OpenUIView from "../../shapes.contract"
 
-component TableView
+component FixturesTableView
   props
     n: UINode
     ui: OpenUIView

@@ -1,7 +1,7 @@
 // A text field. Each keystroke goes to the bridge as an edit of this node.
 use UINode, OpenUIView from "../../shapes.contract"
 
-component InputView
+component FixturesInputView
   props
     n: UINode
     ui: OpenUIView

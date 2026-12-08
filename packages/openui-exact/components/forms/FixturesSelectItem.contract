@@ -1,7 +1,7 @@
-// A table column outside a Table: its header as text.
+// An option outside a Select: its label as text.
 use UINode from "../../shapes.contract"
 
-component ColView
+component FixturesSelectItemView
   props
     n: UINode
   view

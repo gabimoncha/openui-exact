@@ -177,19 +177,28 @@ const blank = (id: string, parent: string, depth: number, type: string): UINode 
   family: '',
   props: -1,
   view: 'Unknown',
+  icon: '',
+  size: '',
 });
 
 const leafViews = new Set<string>(ViewTypeValues);
 
-/** The view that draws a node: the generic container, the leaf's own view, or the placeholder. */
-const viewOf = (type: string, container: boolean): ViewType =>
-  container ? 'Container' : leafViews.has(type) ? (type as ViewType) : 'Unknown';
+/**
+ * The view that draws a node: the generic container, the leaf's own view
+ * (`<library views><Type>`, such as `FixturesText`), or the placeholder.
+ */
+const viewOf = (library: OpenUILibrary, type: string, container: boolean): ViewType => {
+  if (container) return 'Container';
+  if (!library.views) return 'Unknown';
+  const view = `${library.views}${type}`;
+  return leafViews.has(view) ? (view as ViewType) : 'Unknown';
+};
 
 export function flatten(input: FlattenInput): Flat {
   const { library, message, streaming, ctx, memo } = input;
   const flat: Flat = {
     nodes: [],
-    tables: { text: [], form: [], table: [], chart: [], svg: [] },
+    tables: { text: [], form: [], table: [], chart: [], svg: [], layout: [] },
     pressables: new Map(),
     fields: new Map(),
     errors: [],
@@ -256,7 +265,7 @@ export function flatten(input: FlattenInput): Flat {
 
     Object.assign(node, adapted.node);
     node.container = !!adapter.container;
-    node.view = viewOf(el.typeName, node.container);
+    node.view = viewOf(library, el.typeName, node.container);
     if (adapter.control) node.disabled = streaming || node.disabled;
 
     if (adapted.family) {

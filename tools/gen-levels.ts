@@ -12,8 +12,9 @@
 // for it, or through `UnknownNode` until one is.
 //
 // The registry is the files under packages/openui-exact/components/<group>/:
-// a file that declares `component <Type>View` draws OpenUI type <Type>, which
-// must be a leaf of some library. The generated call passes the props the
+// a file `<Library><Type>.contract` that declares `component <Library><Type>View`
+// draws the leaf <Type> of the library whose `views` prefix is <Library>
+// (`FixturesTextView` draws the fixtures `Text`). The generated call passes the props the
 // component declares, from `n` (the node), `ui` (the snapshot), `press` and `edit`.
 import { Glob } from 'bun';
 import { resolve } from 'node:path';
@@ -109,10 +110,10 @@ export async function generate(): Promise<string> {
   const orphans = views.filter((view) => !members.includes(view.type));
   if (orphans.length)
     throw new Error(
-      `${orphans.map((v) => v.file).join(', ')}: no library has a leaf component ${orphans.map((v) => v.type).join(', ')}`,
+      `${orphans.map((v) => v.file).join(', ')}: ${orphans.map((v) => v.type).join(', ')} is not in ViewType; a view is named <Library><Type>View after a leaf of that library (FixturesTextView)`,
     );
   const uses = views.map((view) => `use ${view.component} from "./${view.file}"`).join('\n');
-  return `${header('gen-levels.ts', 'packages/openui-exact/components/*/*.contract')}
+  const text = `${header('gen-levels.ts', 'packages/openui-exact/components/*/*.contract')}
 // ${MAX_DEPTH} levels; each container hands its children to the next level.
 use UINode, OpenUIView from "./shapes.contract"
 use UnknownNode from "./components/core/Unknown.contract"
@@ -139,6 +140,13 @@ fn justify(j: string): string = match j {
   else => "flex-start"
 }
 ${Array.from({ length: MAX_DEPTH }, (_, k) => level(k, views, members)).join('')}`;
+  // Exact inlines each call of a level, so a second call site of Level k+1
+  // doubles the code under it at every level. Containers share the one site.
+  for (let k = 1; k < MAX_DEPTH; k++) {
+    const sites = text.split(`Level${k}(`).length - 1;
+    if (sites !== 1) throw new Error(`levels.contract calls Level${k} ${sites} times; each level has one call site`);
+  }
+  return text;
 }
 
 if (import.meta.main) {

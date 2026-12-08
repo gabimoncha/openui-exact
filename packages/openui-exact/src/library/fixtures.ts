@@ -100,6 +100,9 @@ export const fixturesAdapters: AdapterMap<FixturesProps> = {
   Col: leaf(({ props }) => ({ node: { label: text(props.label) } })),
 };
 
-export const fixturesLibrary = defineLibrary<FixturesProps>(spec as unknown as OpenUISpec, fixturesAdapters, {
-  Upper: ({ text: value }) => (typeof value === 'string' ? value.toUpperCase() : null),
-});
+export const fixturesLibrary = defineLibrary<FixturesProps>(
+  spec as unknown as OpenUISpec,
+  fixturesAdapters,
+  { Upper: ({ text: value }) => (typeof value === 'string' ? value.toUpperCase() : null) },
+  { views: 'Fixtures' },
+);

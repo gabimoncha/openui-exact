@@ -1,7 +1,7 @@
 // A run of text; `variant` "heading" draws it as a heading.
 use UINode from "../../shapes.contract"
 
-component TextView
+component FixturesTextView
   props
     n: UINode
   view

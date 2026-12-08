@@ -1,7 +1,7 @@
 // A dropdown of the node's options; a choice goes to the bridge as an edit.
 use UINode, OpenUIView from "../../shapes.contract"
 
-component SelectView
+component FixturesSelectView
   props
     n: UINode
     ui: OpenUIView

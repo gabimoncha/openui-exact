@@ -1,7 +1,7 @@
 // A button that runs the node's action. "primary" is the screen's main action.
 use UINode from "../../shapes.contract"
 
-component ButtonView
+component FixturesButtonView
   props
     n: UINode
     press: action

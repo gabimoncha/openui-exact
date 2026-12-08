@@ -14,7 +14,7 @@
 //   src/library/generated/<library>.prompt.txt lang-core's system prompt
 // and, across libraries:
 //   components/generated/views.contract       `enum ViewType`: `Container`, `Unknown`
-//                                             and each component a leaf view draws
+//                                             and `<Library><Type>` for each leaf
 //   docs/components.md                        each library's components
 //
 // Enum names start with the library's name (`FixturesTextVariant`), since two
@@ -234,8 +234,11 @@ function libraryOutputs(name: string, library: OpenUILibrary, outputs: Map<strin
 
 function viewsOutput(outputs: Map<string, string>): void {
   const leaves = new Set<string>();
-  for (const library of Object.values(libraries) as OpenUILibrary[]) {
-    for (const [component, adapter] of Object.entries(library.adapters)) if (!adapter.container) leaves.add(component);
+  for (const [name, library] of Object.entries(libraries as Record<string, OpenUILibrary>)) {
+    if (library.views !== pascal(name))
+      throw new Error(`library ${name}: views is ${JSON.stringify(library.views)}; it must be "${pascal(name)}"`);
+    for (const [component, adapter] of Object.entries(library.adapters))
+      if (!adapter.container) leaves.add(`${library.views}${component}`);
   }
   const members = ['Unknown', 'Container', ...[...leaves].sort()];
   checkVariants('ViewType', members);
@@ -245,7 +248,9 @@ function viewsOutput(outputs: Map<string, string>): void {
       header('gen-library.ts', 'every library in packages/openui-exact/src/library/libraries.ts'),
       '',
       '// The view that draws a node: the generic container of a level, a leaf',
-      "// component's own view, or the placeholder for a type no library has.",
+      "// component's own view, or the placeholder for a type with none. A leaf's",
+      "// member is its library's `views` prefix plus its type (`FixturesText`),",
+      '// drawn by `component <member>View`.',
       contractEnum({ name: 'ViewType', members, doc: 'UINode.view' }).replace('// UINode.view\n', ''),
     ].join('\n'),
   );

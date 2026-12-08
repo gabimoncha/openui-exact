@@ -4,54 +4,61 @@
 // field its shape lacks, so each type carries exactly its shape's fields.
 
 /** The view that draws a node: the generic container of a level, a leaf
- * component's own view, or the placeholder for a type no library has. */
+ * component's own view, or the placeholder for a type with none. A leaf's
+ * member is its library's `views` prefix plus its type (`FixturesText`),
+ * drawn by `component <member>View`. */
 export const ViewTypeValues = [
   'Unknown',
   'Container',
-  'Badge',
-  'Button',
-  'Caption',
-  'Chart',
-  'Checkbox',
-  'Circle',
-  'Code',
-  'Col',
-  'DatePicker',
-  'Divider',
-  'Ellipse',
-  'Icon',
-  'IconButton',
-  'Image',
-  'Input',
-  'Label',
-  'Line',
-  'Link',
-  'Markdown',
-  'Metric',
-  'Path',
-  'Polygon',
-  'Polyline',
-  'Popover',
-  'Quote',
-  'RadioGroup',
-  'Rect',
-  'SegmentedControl',
-  'Select',
-  'SelectItem',
-  'Slider',
-  'Spacer',
-  'SvgText',
-  'Table',
-  'Tag',
-  'Text',
-  'TextArea',
-  'Timer',
-  'Title',
+  'DefaultBadge',
+  'DefaultButton',
+  'DefaultCaption',
+  'DefaultChart',
+  'DefaultCheckbox',
+  'DefaultCircle',
+  'DefaultCode',
+  'DefaultDatePicker',
+  'DefaultDivider',
+  'DefaultEllipse',
+  'DefaultIcon',
+  'DefaultIconButton',
+  'DefaultImage',
+  'DefaultInput',
+  'DefaultLabel',
+  'DefaultLine',
+  'DefaultLink',
+  'DefaultMarkdown',
+  'DefaultPath',
+  'DefaultPolygon',
+  'DefaultPolyline',
+  'DefaultPopover',
+  'DefaultQuote',
+  'DefaultRadioGroup',
+  'DefaultRect',
+  'DefaultSegmentedControl',
+  'DefaultSelect',
+  'DefaultSlider',
+  'DefaultSpacer',
+  'DefaultSvgText',
+  'DefaultTable',
+  'DefaultText',
+  'DefaultTextArea',
+  'DefaultTimer',
+  'DefaultTitle',
+  'FixturesButton',
+  'FixturesCol',
+  'FixturesInput',
+  'FixturesMetric',
+  'FixturesSelect',
+  'FixturesSelectItem',
+  'FixturesTable',
+  'FixturesTag',
+  'FixturesText',
 ] as const;
 export type ViewType = (typeof ViewTypeValues)[number];
 
 /** The companion table that holds a node's other props; "" for none. */
-export const FamilyValues = ['', 'text', 'form', 'table', 'chart', 'svg'] as const;
+export const FamilyValues = ['', 'text', 'form', 'table', 'chart', 'svg', 'layout'] as const;
 export type Family = (typeof FamilyValues)[number];
 
 /** How a container lays out its children; "" for a leaf. */
@@ -62,9 +69,25 @@ export type Direction = (typeof DirectionValues)[number];
 export const GapValues = ['', 'none', 's', 'm', 'l'] as const;
 export type Gap = (typeof GapValues)[number];
 
-/** A container's chrome: "" (plain), a card, or a form. (Exact's own
- * declarations take the name `Surface`.) */
-export const NodeSurfaceValues = ['', 'card', 'form'] as const;
+/** A container's chrome, which the generic container of each level draws
+ * around its children: "" (plain), or the container component it stands for.
+ * (Exact's own declarations take the name `Surface`.) */
+export const NodeSurfaceValues = [
+  '',
+  'card',
+  'form',
+  'soft',
+  'box',
+  'grid',
+  'carousel',
+  'list',
+  'listItem',
+  'pressable',
+  'tabs',
+  'tab',
+  'accordion',
+  'accordionItem',
+] as const;
 export type NodeSurface = (typeof NodeSurfaceValues)[number];
 
 /** Where an error came from, as lang-core names it. */
@@ -115,8 +138,13 @@ export type UINode = {
   family: Family;
   /** Index into the family's table, or -1. */
   props: number;
-  /** The view that draws the node: `Container`, a leaf's type, or `Unknown`. */
+  /** The view that draws the node: `Container`, its library's leaf view
+   * (`FixturesText`), or `Unknown`. */
   view: ViewType;
+  /** An icon name, such as a Button's or a Badge's; "" for none. */
+  icon: string;
+  /** A size word, such as a Title's, a Text's or a Button's; "" for the default. */
+  size: string;
 };
 
 export type TextProps = {
@@ -194,6 +222,11 @@ export type SvgProps = {
   shapes: SvgShape[];
 };
 
+/** A container's layout beyond `UINode`'s direction, gap, align and justify. */
+export type LayoutProps = {
+  node: string;
+};
+
 /** The spec's error object (language.md §8.3), with "" for an absent field. */
 export type OpenUIError = {
   source: ErrorSource;
@@ -252,6 +285,7 @@ export type OpenUIView = {
   events: HostEvent[];
   state: StateEntry[];
   perf: OpenUIPerf;
+  layout: LayoutProps[];
 };
 
 export type OpenUIStream = {
