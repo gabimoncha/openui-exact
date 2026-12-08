@@ -1,0 +1,79 @@
+{
+  "source": "wenod/openui-lang tests/hostile.rs",
+  "note": "Hostile programs at the 256 KB cap (cap = 262144 bytes), as generators. Each must finish within budgetMs without a throw or a stack overflow. wenodCodes is what wenod reports (its own codes); a port only has to report some error for them. a_marker_cut_after_a_wide_character is in packages/conformance/test/message.test.ts.",
+  "cap": 262144,
+  "budgetMs": 5000,
+  "cases": [
+    {
+      "id": "deep-brackets",
+      "test": "deep_brackets",
+      "kind": "fill",
+      "head": "root = Stack(",
+      "unit": "[",
+      "tail": "]",
+      "end": ")",
+      "wenodCodes": ["too-deep"]
+    },
+    {
+      "id": "long-plus-chain",
+      "test": "long_operator_chains",
+      "kind": "repeat",
+      "before": "root = Stack([Text(\"\" + 1",
+      "unit": "+1",
+      "count": "cap/4",
+      "after": ")])",
+      "wenodCodes": ["too-deep"]
+    },
+    {
+      "id": "long-not-chain",
+      "test": "long_operator_chains",
+      "kind": "repeat",
+      "before": "root = Stack([Text(",
+      "unit": "!",
+      "count": "cap-40",
+      "after": "x)])",
+      "wenodCodes": ["too-deep"]
+    },
+    {
+      "id": "long-member-chain",
+      "test": "long_operator_chains",
+      "kind": "repeat",
+      "before": "root = Stack([Text(x",
+      "unit": ".b",
+      "count": "cap/4",
+      "after": ")])\nx = {}",
+      "wenodCodes": ["too-deep"]
+    },
+    {
+      "id": "long-reference-chain",
+      "test": "long_reference_chains",
+      "kind": "chain",
+      "wenodCodes": ["too-deep"]
+    },
+    {
+      "id": "doubling-references",
+      "test": "doubling_references",
+      "kind": "doubling",
+      "levels": 60,
+      "wenodCodes": ["too-large"]
+    },
+    {
+      "id": "fan-out",
+      "test": "fan_out",
+      "kind": "fanout",
+      "items": 1000,
+      "wenodCodes": ["too-large"]
+    },
+    {
+      "id": "streaming-a-deep-program",
+      "test": "streaming_a_deep_program",
+      "kind": "fill",
+      "head": "root = Stack(",
+      "unit": "[",
+      "tail": "]",
+      "end": ")",
+      "chunk": 8192,
+      "wenodCodes": []
+    }
+  ]
+}

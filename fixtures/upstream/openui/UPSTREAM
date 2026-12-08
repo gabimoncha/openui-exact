@@ -1,0 +1,11 @@
+https://github.com/thesysdev/openui
+3fc8310a284378ce19401d12e8a1ac746769f5e2
+
+Copied byte for byte (MIT, see LICENSE). Refresh a file whole, from the same path.
+
+intelligent-ui/expected-spec.json           packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/Fixtures/expected-spec.json
+intelligent-ui/intelligent-ui-functions.json packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/Fixtures/intelligent-ui-functions.json
+intelligent-ui/Examples/*.oui               packages/libraries/intelligent-ui-swift/Tests/OpenUIIntelligentUITests/Fixtures/Examples/
+intelligent-ui/expected-prompt.txt          packages/libraries/intelligent-ui-kotlin/openui-intelligent-ui/src/test/resources/fixtures/expected-prompt.txt
+kotlin-lang/programs.json                   packages/kotlin-lang/openui-lang/src/test/resources/lang-core/programs.json
+react-ui/playground.spec.json               docs/generated/playground-system-prompt.spec.json
