@@ -149,10 +149,31 @@ export type UINode = {
   size: string;
 };
 
+/** One piece of a line or a panel that mixes text and inline components. */
+export type TextRun = {
+  /** "text", "icon", "badge", "heading" or "caption". */
+  kind: string;
+  text: string;
+  /** A `symbol:<role>` image source, or "". */
+  icon: string;
+  tone: string;
+};
+
 export type TextProps = {
   node: string;
   text: string;
   format: string;
+  /** The pieces of a mixed line, or of a popover's panel; [] for plain text. */
+  runs: TextRun[];
+  /** At most this many lines, or 0 for no limit. */
+  lines: number;
+  /** A link's or an image's address. */
+  url: string;
+  italic: boolean;
+  strike: boolean;
+  tabular: boolean;
+  /** Width over height for an image, or 0 for its own. */
+  ratio: number;
 };
 
 export type FieldOption = {
@@ -172,8 +193,36 @@ export type FormProps = {
   options: FieldOption[];
   checked: boolean;
   required: boolean;
-  /** The first failed validation rule's message, or "". */
+  /** The first failed validation rule's message, or "". It holds before the
+   * person touches the field; a view shows it once they have, or once `submitted`. */
   error: string;
+  /** The visible label above the control; "" for none. */
+  label: string;
+  /** A press in this field's form was refused because a field failed its rules. */
+  submitted: boolean;
+  /** The numeric value: a Slider's, a number Input's, a Timer's seconds. */
+  number: number;
+  /** A Slider's range and step; `min` > `max` means no range. */
+  min: number;
+  max: number;
+  step: number;
+  /** A TextArea's visible lines. */
+  rows: number;
+  /** `value` (or `number`) as the control shows it, such as a Slider's "40 %". */
+  display: string;
+  /** A Slider's labelled marks, `value` as text. */
+  marks: FieldOption[];
+  /** A description per option, "" for none: RadioGroup's cards. */
+  notes: string[];
+  /** A Checkbox strikes its label when checked. */
+  lineThrough: boolean;
+  /** The control fills its row's width. */
+  block: boolean;
+  /** A DatePicker's earliest and latest days, "YYYY-MM-DD" or "". */
+  minDate: string;
+  maxDate: string;
+  /** A Timer counts down. */
+  running: boolean;
 };
 
 /** `key` is unique within its table, for keyed rendering. */
@@ -330,6 +379,26 @@ export type SvgProps = {
 /** A container's layout beyond `UINode`'s direction, gap, align and justify. */
 export type LayoutProps = {
   node: string;
+  /** Inner space in points. */
+  padding: number;
+  /** A corner radius in points. */
+  radius: number;
+  border: boolean;
+  /** A colour role for the background, or "" for none. */
+  background: string;
+  /** CSS lengths, or "" for the content's size. */
+  width: string;
+  height: string;
+  flex: number;
+  /** A grid's or a carousel's tracks, as CSS `grid-template-columns`; "" for flex layout. */
+  columns: string;
+  /** A list's plain string items, drawn before its ListItem children. */
+  items: string[];
+  /** A list's marker ("bullet", "number", "none"), or a list item's own marker. */
+  marker: string;
+  timeline: boolean;
+  /** An accordion item starts open. */
+  open: boolean;
 };
 
 /** The spec's error object (language.md §8.3), with "" for an absent field. */

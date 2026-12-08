@@ -1,0 +1,21 @@
+// Gallery of the default library's form controls (W4), as a finished reply:
+// w4-forms.fixture.mts answers the stream with the whole program, ended. The
+// controls act as in the demo: edits and presses go to the bridge.
+use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, ActionKind from "openui-exact"
+
+fn kind(k: ActionKind): ActionKind = k
+
+component W4FormsFrame
+  resource program = openuiStream("/frames/w4-forms", 1) as shape OpenUIStream
+  resource ui = openuiView("default-gallery", program.text, program.done, "") as shape OpenUIView
+  mutation acted as shape OpenUIAck queue refreshes ui
+  action press(id: string)
+    send acted = openuiAct("default-gallery", id, kind("press"), "")
+  action edit(id: string, value: string)
+    send acted = openuiAct("default-gallery", id, kind("edit"), value)
+  view
+    main testId="gallery" width="100%" height="100%"
+      scroll flex=1 min-height=0 padding=16 height="100%"
+        column gap=12
+          text "Forms and inputs" role="heading" aria-level=1
+          OpenUIRenderer(ui=ui, press=press, edit=edit)

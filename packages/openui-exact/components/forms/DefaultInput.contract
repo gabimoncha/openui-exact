@@ -1,0 +1,35 @@
+// A text or number field under its label. Each keystroke goes to the bridge
+// as an edit; the rules' error shows once the person typed or left the field.
+use UINode, OpenUIView from "../../shapes.contract"
+use FieldLabel, FieldError, showsError from "./field.contract"
+
+component DefaultInputView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  state touched = false
+  action typed(id: string, value: string)
+    touched = true
+    edit(id, value)
+  action left
+    touched = true
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        column display="flex" flex-direction="column" gap=4
+          FieldLabel(n=n, f=f)
+          input value=f.value
+            placeholder=f.placeholder
+            inputmode=(f.kind == "number" ? "decimal" : "text")
+            aria-label=(f.label != "" ? f.label : f.placeholder != "" ? f.placeholder : f.name)
+            aria-required=f.required
+            aria-invalid=showsError(f, touched)
+            aria-describedby=(showsError(f, touched) ? `${n.testId}/error` : "")
+            input=typed(n.id)
+            blur=left
+            disabled=n.disabled
+            testId=n.testId
+          FieldError(n=n, f=f, shown=showsError(f, touched))
+      case none
+        text n.label testId=n.testId

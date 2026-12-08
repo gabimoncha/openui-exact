@@ -1,0 +1,28 @@
+// A paragraph: Markdown's inline styles (bold, italic, code, links) in the
+// platform's text, or a line that mixes strings and inline components.
+use UINode, OpenUIView from "../../shapes.contract"
+use TextRuns from "./Runs.contract"
+use textWeight, ink from "./Tokens.contract"
+
+component DefaultTextView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    match (n.family == "text" ? ui.text.at(n.props) : none)
+      case some(t)
+        if t.runs.length > 0
+          column testId=n.testId aria-label=n.label
+            TextRuns(runs=t.runs, size=n.size, color=ink(n.tone))
+        else
+          text n.label testId=n.testId
+            markup="markdown"
+            font-weight=textWeight(n.variant) // no-tells: the weight a Text asks for; its size stays a text style
+            color=ink(n.tone)
+            font-style=(t.italic ? "italic" : "normal")
+            text-decoration-line=(t.strike ? "line-through" : "none")
+            font-variant-numeric=(t.tabular ? "tabular-nums" : "normal")
+            line-clamp=t.lines
+            font=(n.size == "xs" ? "-exact-caption1" : n.size == "sm" ? "-exact-subheadline" : n.size == "lg" ? "-exact-title3" : "-exact-body") // no-tells: each choice is a text style
+      case none
+        text n.label testId=n.testId markup="markdown" color=ink(n.tone)

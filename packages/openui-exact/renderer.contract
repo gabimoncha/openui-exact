@@ -23,12 +23,24 @@ component OpenUIRenderer
     press: action
     edit: action
   // One second of the clock for the whole message, while a Timer runs or a
-  // query refreshes on an interval (`ui.ticking`). A task is refused under a
-  // data-sized `for`: an app drawing OpenUIRenderer there runs this tick itself.
+  // query refreshes on an interval (`ui.ticking`).
   action tick
     edit("", "tick")
   task clock when ui.ticking
     every(1000, tick)
+  view
+    OpenUIReply(ui=ui, press=press, edit=edit)
+
+// The renderer without its clock, for a `for` over replies (a task is refused
+// under a `for`). The app runs each ticking reply's clock itself: every 1000 ms
+// while `ui.ticking`, it sends `edit("", "tick")` for that reply. Exact compiles
+// a component once per use, so one use in a loop costs one copy of the levels
+// where two OpenUIRenderer uses cost two.
+component OpenUIReply
+  props
+    ui: OpenUIView
+    press: action
+    edit: action
   view
     column testId=`${ui.message}:renderer` display="flex" flex-direction="column" gap=8
       Level0(ui=ui, start=0, count=min(1, ui.nodes.length), press=press, edit=edit)

@@ -28,6 +28,9 @@ component ChartLegend
         row align-items="center" gap=6
           column width=10 height=10 border-radius=3 background-color=s.color flex-shrink=0
           text s.name font="-exact-footnote"
+          text s.share font="-exact-footnote"
+            color="-exact-secondary-label"
+            font-variant-numeric="tabular-nums"
 
 component ChartData
   props
@@ -126,14 +129,7 @@ component ChartBody
                 opacity=(active < 0 or active == s.point ? 1 : 0.5)
                 hover=peek(s.point)
                 press=pick(s.point)
-          column gap=6 min-width=0 aria-hidden=true
-            for s in c.series key=s.key
-              row align-items="center" gap=8
-                column width=10 height=10 border-radius=3 background-color=s.color flex-shrink=0
-                text s.name font="-exact-subheadline" flex=1
-                text s.share font="-exact-subheadline"
-                  color="-exact-secondary-label"
-                  font-variant-numeric="tabular-nums"
+          ChartLegend(c=c)
       else
         row height=c.height gap=6
           svg width=40 height=c.height flex-shrink=0 overflow="visible" aria-hidden=true
@@ -151,16 +147,18 @@ component ChartBody
               height=c.height
               overflow="visible"
               aria-label=c.summary
-              match c.points.at(active)
-                case some(p)
-                  if p.width > 0
-                    rect x=pct(p.x)
-                      y=0
-                      width=pct(p.width)
-                      height="100%"
-                      fill="-exact-quaternary-fill"
-                case none
-                  g
+              // A column per category, under the marks, takes the pointer and shades the picked one;
+              // the marks above it let the pointer through.
+              for p, i in c.points key=p.key
+                if p.width > 0
+                  rect testId=`${n.testId}/${p.key}`
+                    x=pct(p.x)
+                    y=0
+                    width=pct(p.width)
+                    height="100%"
+                    fill=(active == i ? "-exact-quaternary-fill" : "transparent")
+                    hover=peek(i)
+                    press=pick(i)
               for t in c.yTicks key=t.key
                 line x1="0%"
                   x2="100%"
@@ -182,6 +180,7 @@ component ChartBody
                 viewBox="0 0 100 100"
                 preserveAspectRatio="none"
                 overflow="visible"
+                pointer-events="none"
                 for s in c.series key=s.key
                   path d=s.area fill=s.color fill-opacity=0.3 stroke="none"
                   path testId=`${n.testId}/${s.key}`
@@ -201,26 +200,19 @@ component ChartBody
                     height=pct(b.height)
                     rx=2
                     fill=s.color
+                    pointer-events="none"
                     opacity=(active < 0 or b.key == `${active}` ? 1 : 0.5)
+                // A dot picks its point: a scatter point, or a line's column.
                 for d in s.dots key=d.key
-                  if c.kind == "scatter"
-                    circle testId=`${n.testId}/${s.key}/${d.key}`
-                      cx=pct(d.x)
-                      cy=pct(d.y)
-                      r=(active == d.point ? 7 : 5)
-                      fill=s.color
-                      stroke="-exact-background"
-                      stroke-width=2
-                      hover=peek(d.point)
-                      press=pick(d.point)
-                  else
-                    circle testId=`${n.testId}/${s.key}/${d.key}`
-                      cx=pct(d.x)
-                      cy=pct(d.y)
-                      r=4
-                      fill=s.color
-                      stroke="-exact-background"
-                      stroke-width=2
+                  circle testId=`${n.testId}/${s.key}/${d.key}`
+                    cx=pct(d.x)
+                    cy=pct(d.y)
+                    r=(c.kind != "scatter" ? 4 : active == d.point ? 7 : 5)
+                    fill=s.color
+                    stroke="-exact-background"
+                    stroke-width=2
+                    hover=peek(d.point)
+                    press=pick(d.point)
               for t in c.xTicks key=t.key
                 text t.label x=pct(t.at)
                   y="100%"
@@ -228,17 +220,6 @@ component ChartBody
                   text-anchor="middle"
                   fill="-exact-secondary-label"
                   font-size="-exact-caption2"
-              // A column per category on top takes the pointer: hovering or pressing anywhere in it picks it.
-              for p, i in c.points key=p.key
-                if p.width > 0
-                  rect testId=`${n.testId}/${p.key}`
-                    x=pct(p.x)
-                    y=0
-                    width=pct(p.width)
-                    height="100%"
-                    fill="transparent"
-                    hover=peek(i)
-                    press=pick(i)
         if c.series.length > 1
           ChartLegend(c=c)
       if data

@@ -1,6 +1,6 @@
 # Architecture and its seams
 
-```
+```text
 SSE text ──▶ openuiStream ──▶ openuiView(message, text, done, base)        app.ts (bridge)
                                 │ parseMessage: strip ]]>openui: markers
                                 │ lang-core streaming parser, then evaluate
@@ -57,6 +57,6 @@ Register a library in `src/library/libraries.ts`; `bun run prompt <name>`, `bun 
 - The message protocol is stripped by lang-core's `parseMessage` (`bridge/framing.ts`), so the program equals lang-core's at every prefix.
 - Actions run in `runtime.step` at tap time, never while rendering: `@Set` evaluates its value then; `@ToAssistant`, `@OpenUrl` and custom actions append a host event whose `formState` follows language.md §6.3; `@Run` fires a mutation (a failure stops the plan) or refetches a query. Presses and edits are refused until the message's stream ends, and a press in a named form is refused while a row of that form has an `error` (the adapter then reads `submitted`).
 - `src/runtime/runtime.ts` (`OpenUIRuntime`) holds Level 2: the `$variable` store, typed values per form scope, `validate` and `coerce` from `forms.ts` (W4), and Query and Mutation through lang-core's query manager over the `ToolProvider`. Queries run only after the stream ends; `sources.openuiView` answers a promise while their fetches are in flight, and `act` waits for them before its ack.
-- Time comes from Exact's clock, never `setInterval`: `ui.ticking` is true while a Timer runs or a query has a refresh interval, and `OpenUIRenderer`'s `task clock` then sends `edit("", "tick")` once a second (`act(message, "", "edit", "tick")`). Exact refuses a task under a data-sized `for`, so an app drawing `OpenUIRenderer` there runs that task in its root itself.
+- Time comes from Exact's clock, never `setInterval`: `ui.ticking` is true while a Timer runs or a query has a refresh interval, and `OpenUIRenderer`'s `task clock` then sends `edit("", "tick")` once a second (`act(message, "", "edit", "tick")`). Exact refuses a task under any `for`, so an app that draws several replies in a loop uses `OpenUIReply` (the renderer without its clock) and runs that task in its root itself, as the demo does. Exact compiles a component once per use, so one `OpenUIReply` in a loop costs one copy of the levels where two `OpenUIRenderer` uses cost two; `bun run check`'s `size` step holds the web build to its byte budget.
 - `bridge/guard.ts` keeps hostile programs from hanging the bridge: a statement over the nesting or operator budget is cut before parsing (`too-deep`), a stack overflow is caught (`too-deep`), and evaluation or expansion past the budget draws nothing (`too-large`).
 - With `base`, `view` treats the text as an edit patch: base's page shows while it streams, and the merged program after it ends. The merge collects garbage from the `root` statement; a program without one keeps every statement.

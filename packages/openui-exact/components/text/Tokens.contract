@@ -1,0 +1,30 @@
+// The default library's words as Exact's roles, shared by its text and layout
+// views. A `font` takes only a choice of literals, so text styles are chosen
+// where they are drawn.
+
+fn titleLevel(size: string): number = match size {
+  case "sm" => 4,
+  case "md" => 3,
+  case "lg" => 2,
+  else => 1
+}
+
+fn textWeight(weight: string): number = match weight {
+  case "medium" => 500,
+  case "semibold" => 600,
+  else => 400
+}
+
+// A colour role, or the label's own colour for none.
+fn ink(role: string): string = role != "" ? role : "-exact-label"
+
+// A Badge's colour word as a system hue; neutral takes the part's own grey.
+fn badgeTint(tone: string): option<string> = match tone {
+  case "info" => some("-exact-system-blue"),
+  case "success" => some("-exact-system-green"),
+  case "warning" => some("-exact-system-orange"),
+  case "danger" => some("-exact-system-red"),
+  case "purple" => some("-exact-system-purple"),
+  case "pink" => some("-exact-system-pink"),
+  else => none
+}

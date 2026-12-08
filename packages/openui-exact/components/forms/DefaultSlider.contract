@@ -1,0 +1,35 @@
+// A range slider with its label and current value above it, and its marks under it.
+use UINode, OpenUIView from "../../shapes.contract"
+
+component DefaultSliderView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  action slid(id: string, value: number)
+    edit(id, `${value}`)
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        column display="flex" flex-direction="column" gap=4
+          row display="flex" justify-content="space-between" align-items="baseline" gap=8
+            text f.label font="-exact-subheadline" aria-hidden=true
+            text f.display font-variant-numeric="tabular-nums"
+              color="-exact-secondary-label"
+              testId=`${n.testId}/value`
+          input type="range"
+            value=f.value
+            min=`${f.min}`
+            max=`${f.max}`
+            step=`${f.step}`
+            aria-label=(f.label != "" ? f.label : f.name)
+            aria-valuetext=f.display
+            input=slid(n.id)
+            disabled=n.disabled
+            testId=n.testId
+          if f.marks.length > 0
+            row display="flex" justify-content="space-between" aria-hidden=true
+              for m in f.marks key=m.value
+                text m.label font="-exact-caption1" color="-exact-secondary-label"
+      case none
+        text n.label testId=n.testId
