@@ -140,7 +140,9 @@ component ContainerChrome
           text n.label flex=1 text-align="start" font="-exact-headline"
           image (open ? "symbol:minus" : "symbol:add") alt=""
       if n.surface == "listItem"
-        row gap=8 align-items="stretch" flex-wrap="wrap"
+        // The marker stays beside the title unless the text grows past the
+        // row's minimum, as at the largest text sizes, where it wraps above.
+        row gap=8 align-items="stretch" flex-wrap="wrap" min-width="6rem"
           if marker != "" or line
             column align-items="center" gap=2
               text marker color="-exact-secondary-label" font-variant-numeric="tabular-nums"
@@ -151,7 +153,8 @@ component ContainerChrome
                   min-height=8
                   background-color="-exact-separator"
                   aria-hidden=true
-          column flex=1 flex-basis="10rem" min-width=0 gap=2
-            text n.label font="-exact-headline"
+          column flex=1 flex-basis="4rem" min-width=0 gap=2
+            // A titled item (a description under it) is a heading; a plain one, body text.
+            text n.label font=(n.secondary != "" ? "-exact-headline" : "-exact-body") // no-tells: each choice is a text style
             if n.secondary != ""
               text n.secondary font="-exact-subheadline" color="-exact-secondary-label"
