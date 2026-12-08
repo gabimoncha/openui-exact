@@ -1,6 +1,7 @@
 // The conformance library: the twelve components of spec/fixtures/1.0
 // (root `Stack`), its function `@Upper` and its action `@CopyToClipboard`.
-// The spec is the vendored library.json, unchanged.
+// The spec is the vendored library.json, unchanged. The adapters read untyped
+// props; W0 (Contracts) types them from the library's schema.
 import spec from '../../../../fixtures/spec/1.0/library.json';
 import { defineLibrary } from './library.ts';
 import { elements, isNumeric, list, oneOf, text } from './props.ts';

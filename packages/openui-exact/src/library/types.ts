@@ -1,3 +1,6 @@
+// Provisional, hand-written: W0 (Contracts) generates the library types, the
+// adapters' prop types and the OpenUI Lang validator from one schema.
+//
 // A library is a LibrarySpec (prompt.md §2: JSON, the model's contract) plus,
 // for each component, an adapter that maps its evaluated props onto the node
 // table the Contract views read, and the implementations of its functions.

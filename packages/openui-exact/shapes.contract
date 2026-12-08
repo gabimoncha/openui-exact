@@ -1,3 +1,7 @@
+// Provisional, hand-written: W0 (Contracts) replaces these shapes with ones
+// generated from each library's schema. Until then, extend them only as much as
+// a workstream's slice needs.
+//
 // The view snapshot the bridge (src/bridge) hands to Contract for one message.
 // Its TypeScript twin is src/schema.ts: change both together, and add fields
 // only at the end of a shape. `bun run check` type-checks the twin against the

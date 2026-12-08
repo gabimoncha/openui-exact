@@ -12,6 +12,8 @@ press / edit ──▶ openuiAct (queued mutation) ──▶ runtime runs the ac
 
 ## The node table (`shapes.contract`, twin `src/schema.ts`)
 
+These shapes, the library types and the adapters' prop reading are provisional and hand-written. W0 (Contracts) replaces them with code generated from one schema per library, plus schemas for the SSE messages, the recorded streams and the bridge interface. The entry points stay: `createOpenUIBridge`, `bridge.sources`, and `OpenUIRenderer`.
+
 - `nodes` is breadth-first: node 0 is the root, and a node's children are the `childCount` rows from `childStart`. A level draws one parent's children with one slice.
 - `UINode` holds structure and the common scalars (`label`, `secondary`, `variant`, `tone`, layout fields). Everything else goes in a companion table, `text`, `form`, `table`, `chart` or `svg`, at index `props`, named by `family`.
 - Add a field at the end of a shape, in both files. `apps/demo/tools/seam-types.ts` fails `bun run check` when the two disagree.

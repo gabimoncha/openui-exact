@@ -1,3 +1,6 @@
+// Provisional, hand-written: W0 (Contracts) generates these types and the
+// Contract shapes from one schema per library.
+//
 // TypeScript twin of shapes.contract: the snapshot the bridge hands to Contract.
 // Exact refuses a resource whose answer has a field its shape lacks, so these
 // types carry exactly the shapes' fields. Add a field at the end of a shape, in
