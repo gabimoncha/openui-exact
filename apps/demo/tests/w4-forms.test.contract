@@ -288,3 +288,112 @@ test "a Pressable tile runs its action when pressed"
   tap "default-1:tile/press"
   clock data
   expect state ui.state.7.value == "\"pro\""
+
+// Catches: a number Input that rewrites the person's unfinished text ("-",
+// "1.") with the parsed number, or moves the caret, while they type key by key.
+test "a number Input keeps the typed draft and the caret, key by key"
+  tap "demo-library-default"
+  clock +400
+  type "default-1:qty" ""
+  clock data
+  type "default-1:qty" key "-"
+  clock data
+  expect text "default-1:qty" == "-"
+  type "default-1:qty" key "1"
+  clock data
+  type "default-1:qty" key "."
+  clock data
+  expect text "default-1:qty" == "-1."
+  type "default-1:qty" key "5"
+  clock data
+  expect text "default-1:qty" == "-1.5"
+  expect state ui.state.8.value == "-1.5"
+  type "default-1:qty" key "ArrowLeft"
+  type "default-1:qty" key "ArrowLeft"
+  type "default-1:qty" key "2"
+  clock data
+  expect text "default-1:qty" == "-12.5"
+  expect state ui.state.8.value == "-12.5"
+  type "default-1:qty" key "End"
+  type "default-1:qty" key "Backspace"
+  type "default-1:qty" key "Backspace"
+  type "default-1:qty" key "Backspace"
+  type "default-1:qty" key "Backspace"
+  clock data
+  expect text "default-1:qty" == "-"
+  expect state ui.state.8.value == "-1"
+  type "default-1:qty" key "7"
+  clock data
+  expect text "default-1:qty" == "-7"
+  expect state ui.state.8.value == "-7"
+  type "default-1:qty" key ","
+  clock data
+  type "default-1:qty" key "5"
+  clock data
+  expect text "default-1:qty" == "-7,5"
+  expect state ui.state.8.value == "-7.5"
+  expect focused "default-1:qty"
+
+// Catches: a Checkbox whose visible label takes no tap, or that is named apart
+// from its label (two controls to a screen reader).
+test "a Checkbox toggles from a tap on its label and is one named control"
+  tap "demo-library-default"
+  clock +400
+  expect name "default-1:agree" == "I agree to the terms"
+  tap "default-1:agree/label"
+  clock data
+  expect state ui.state.0.value == "true"
+  tap "default-1:agree/label"
+  clock data
+  expect state ui.state.0.value == "false"
+
+// Catches: a RadioGroup value that is none of its options, or a day that is not
+// on the calendar, passing its rules and going out with the Form's send.
+test "a choice outside its options and an unreal day block the send and say why"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "$plan = \"gold\"\n$day = \"2026-02-31\"\nroot = Col([f])\nf = Form([plan, day, send])\nplan = RadioGroup($plan, [\"basic\", \"pro\"], \"Plan\", \"list\", {required: true})\nday = DatePicker($day, \"Day\", \"2026-01-01\", \"2026-12-31\", {required: true})\nsend = Button(\"Send\", @ToAssistant(\"Booked\"))\n" }
+    event "" name "end" after 100
+  tap "demo-library-default"
+  clock +100
+  tap "default-1:send"
+  clock data
+  expect tree missing "demo-event-1"
+  expect text "default-1:plan/error" == "Choose one of the options"
+  expect text "default-1:day/error" == "Enter a real date"
+  tap "default-1:plan/pro"
+  type "default-1:day" "2026-02-28"
+  clock data
+  expect tree missing "default-1:plan/error"
+  expect tree missing "default-1:day/error"
+  tap "default-1:send"
+  clock data
+  expect text "demo-event-1" == "Sent: Booked"
+
+// Catches: Stream again turning a reply cut off mid-stream into an interactive
+// one, and a press in the previous reply whose result the demo never shows.
+test "Stream again keeps a cut-off reply disabled, and each reply shows its own status and sends"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "$sel = \"a\"\nroot = Stack([header, order, details])\nhead" }
+    event { "t": "er = Text(\"Order 1042\", \"heading\")\norder = Card(\"Order\", [row, Text($sel)])\nrow = Stack([pi" } after 100
+    event { "t": "ck, save], \"row\")\npick = Button(\"Pick B\", @Set($sel, \"b\"))\nsave = Button(\"Save\", @ToAssistant(\"Save order\"), \"primary\")\n" } after 200
+    event { "t": "details = Card(\"Details\", [Metric(\"Total\", 42.5), Tag(\"Paid\", \"green\")])\n" } after 300
+    event "" name "end" after 400
+  tap "demo-stream"
+  clock +200
+  expect disabled "demo-1:save"
+  tap "demo-stream"
+  clock +400
+  expect text "demo-status" == "4 chunks, 10 nodes, done"
+  expect text "demo-1:status" == "3 chunks, 7 nodes"
+  expect disabled "demo-1:save"
+  tap "demo-2:save"
+  clock data
+  expect text "demo-event-1" == "Sent: Save order"
+  tap "demo-stream"
+  clock +400
+  expect text "demo-2:status" == "4 chunks, 10 nodes, done"
+  expect text "demo-2:event-1" == "Sent: Save order"
+  tap "demo-2:save"
+  clock data
+  expect text "demo-2:event-2" == "Sent: Save order"
+  expect tree missing "demo-event-1"

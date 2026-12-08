@@ -18,7 +18,13 @@ component DefaultRadioGroupView
         column display="flex" flex-direction="column" gap=4
           FieldLabel(n=n, f=f)
           if n.variant == "pills"
-            row role="radiogroup" aria-label=f.name align-self="flex-start" testId=n.testId
+            row role="radiogroup"
+              aria-label=f.name
+              aria-required=f.required
+              aria-invalid=showsError(f, touched)
+              aria-describedby=(showsError(f, touched) ? `${n.testId}/error` : "")
+              align-self="flex-start"
+              testId=n.testId
               for o in f.options key=o.value
                 button role="radio"
                   aria-checked=(f.value == o.value)
@@ -29,6 +35,9 @@ component DefaultRadioGroupView
           else
             column role="radiogroup"
               aria-label=f.name
+              aria-required=f.required
+              aria-invalid=showsError(f, touched)
+              aria-describedby=(showsError(f, touched) ? `${n.testId}/error` : "")
               display="flex"
               flex-direction="column"
               gap=(n.variant == "cards" ? 8 : 0)

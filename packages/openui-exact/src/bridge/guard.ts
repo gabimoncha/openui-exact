@@ -48,6 +48,9 @@ export class NestingGuard {
   private escaped = false;
   private depth = 0;
   private chain = 0;
+  /** The chain of each enclosing expression, outermost first. */
+  private outer: number[] = [];
+  private comment = false;
   private start = 0;
   private bad = false;
   /** Cut statements: [start, end) and the reason; the last may still be open. */
@@ -82,6 +85,8 @@ export class NestingGuard {
     this.escaped = false;
     this.depth = 0;
     this.chain = 0;
+    this.outer = [];
+    this.comment = false;
     this.start = 0;
     this.bad = false;
     this.cuts = [];
@@ -94,10 +99,19 @@ export class NestingGuard {
     this.cuts.push({ start: this.start, end: -1, id, why });
   }
 
+  /**
+   * Counts operators per expression: a comma starts the next list item or
+   * argument, and a bracket opens an expression of its own, so a long list of
+   * negative numbers is many short chains, and `1+1+…` or `!!…x` one long one.
+   */
   private scan(): void {
     const text = this.text;
     for (; this.at < text.length; this.at++) {
       const c = text[this.at]!;
+      if (this.comment) {
+        if (c !== '\n') continue;
+        this.comment = false;
+      }
       if (this.quote) {
         if (this.escaped) this.escaped = false;
         else if (c === '\\') this.escaped = true;
@@ -105,14 +119,21 @@ export class NestingGuard {
         continue;
       }
       if (c === '"' || c === "'") this.quote = c;
+      else if (c === '/' && text[this.at + 1] === '/') this.comment = true;
       else if (c === '(' || c === '[' || c === '{') {
+        this.outer.push(this.chain);
+        this.chain = 0;
         if (++this.depth > MAX_NESTING) this.flag(`nests deeper than ${MAX_NESTING} levels`);
-      } else if (c === ')' || c === ']' || c === '}') this.depth = Math.max(0, this.depth - 1);
+      } else if (c === ')' || c === ']' || c === '}') {
+        this.depth = Math.max(0, this.depth - 1);
+        this.chain = this.outer.pop() ?? 0;
+      } else if (c === ',') this.chain = 0;
       else if (c === '\n' && this.depth === 0) {
         // A statement ends at a newline outside brackets.
         if (this.bad) this.cuts.at(-1)!.end = this.at + 1;
         this.bad = false;
         this.chain = 0;
+        this.outer = [];
         this.start = this.at + 1;
       } else if (OPERATORS.has(c) || (c === '.' && isWord(text[this.at + 1]) && !/\d/.test(text[this.at - 1] ?? ''))) {
         if (++this.chain > MAX_CHAIN) this.flag(`chains more than ${MAX_CHAIN} operators`);

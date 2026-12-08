@@ -2,7 +2,8 @@
 // the values typed into its fields, its queries and mutations, and the host
 // events its actions sent. An action runs here, at tap time, never while a
 // view renders. Time comes from the host: `tick` is one second of Exact's
-// clock, so nothing here calls `setInterval`.
+// clock, so nothing here calls `setInterval`. Nothing here waits for a query:
+// a fetch that settles bumps `version`, and the next view shows it.
 import {
   createQueryManager,
   createStore,
@@ -16,9 +17,7 @@ import {
 } from '@openuidev/lang-core';
 import type { OpenUILibrary } from '../library/types.ts';
 import type { HostEvent, OpenUIError, StateEntry } from '../schema.ts';
-import { coerce, timerRunningKey, validate, type FieldType } from './forms.ts';
-
-const TIMER_RUNNING = timerRunningKey('');
+import { coerce, validate, type FieldType } from './forms.ts';
 
 /** Where an action came from: the pressed node, its label, its enclosing form. */
 export type ActionSource = { node: string; label: string; form: string };
@@ -34,6 +33,17 @@ export type ToolProvider = (tool: string, args: Record<string, unknown>) => Prom
 /** How a field writes: the `$variable` it is bound to, its value's JSON type, its component's type. */
 export type FieldWrite = { binding?: string; type?: FieldType; componentType?: string };
 
+/** A field on the page, as the last flatten drew it: `value` is the text its row shows. */
+export type RenderedField = FieldWrite & { form: string; name: string; componentType: string; value: string };
+
+/** What an edit message carries over from the message it edits (language.md §7, §5.1). */
+export type RuntimeState = {
+  values: Record<string, unknown>;
+  written: string[];
+  typed: [form: string, name: string, field: Typed][];
+  drafts: [key: string, draft: Draft][];
+};
+
 export interface OpenUIRuntime {
   /** The `$variable` store the evaluator reads. A new parse can replace it (see `sync`). */
   readonly store: Store;
@@ -45,15 +55,22 @@ export interface OpenUIRuntime {
   sync(result: ParseResult, streaming: boolean): void;
   /** The evaluation context the evaluator reads state, query results and functions through. */
   context(): EvaluationContext;
-  /** The text typed into a field, by its form scope ("" for page-level) and name. */
-  field(form: string, name: string): string | undefined;
-  /** Records typed text; a bound field writes its `$variable` instead, as `type`. */
+  /**
+   * The text a field shows instead of its value: what was typed into an
+   * unbound field, or into a bound one while its `$variable` still holds what
+   * that text meant (an unfinished number, "1."). An action's write ends it.
+   */
+  field(form: string, name: string, binding?: string): string | undefined;
+  /**
+   * Records typed text. A bound field writes its `$variable`, as `type`, when
+   * the text means a value; otherwise the variable keeps its value.
+   */
   setField(form: string, name: string, raw: string, write?: FieldWrite): void;
-  /** The page's bound fields, as the last flatten found them; a form's event carries those in its form. */
-  bindFields(fields: Iterable<{ form: string; name: string; binding?: string; componentType: string }>): void;
+  /** The fields on the page, so an event carries the untouched ones too. */
+  indexFields(fields: Iterable<RenderedField>): void;
   /** A `$variable`'s declared default, or null. */
   declared(name: string): unknown;
-  /** Marks a change the runtime cannot see (a refused submit), so controls adapt again. */
+  /** Marks a change the runtime cannot see (a refused submit, a Timer), so controls adapt again. */
   touch(): void;
   /** The first failed rule's message for `value`, or "" (language.md §5.4). */
   validate(value: unknown, rules: unknown): string;
@@ -67,10 +84,8 @@ export interface OpenUIRuntime {
   tick(): void;
   /** Whether a query refreshes on a timer, so the host's clock must tick. */
   readonly refreshing: boolean;
-  /** Whether a tool call is in flight. */
-  readonly busy: boolean;
-  /** Resolves once no tool call is in flight, follow-up fetches included. */
-  settled(): Promise<void>;
+  /** Whether a query fetch is in flight, so the host should look again soon. */
+  readonly loading: boolean;
   /** Grows by one each time the store, a typed value, or a query or mutation result changes. */
   readonly version: number;
   /** Every host event so far, oldest first. */
@@ -81,23 +96,24 @@ export interface OpenUIRuntime {
   toolErrors(): OpenUIError[];
   /** The store as `{ name, value: JSON }` rows, in name order. */
   state(): StateEntry[];
+  /** A copy of the store and the typed values, for an edit message to start from. */
+  exportState(): RuntimeState;
+  /** Starts from another message's state; the two change apart afterwards. */
+  adopt(state: RuntimeState): void;
 }
 
 export type RuntimeOptions = { tools?: ToolProvider };
 
-/** A typed field: the text as typed, and the value it means. */
-type Field = { raw: string; value: unknown; componentType: string };
+/** An unbound field's typed text, and the value it means. */
+type Typed = { raw: string; value: unknown; componentType: string };
+/** A bound field's typed text, and the value its `$variable` held right after. */
+type Draft = { raw: string; value: unknown };
 
-/** The key of lang-core's query snapshot that lists query and mutation errors (language.md §6.1). */
+/** The keys of lang-core's query snapshot (language.md §6.1). */
 const TOOL_ERRORS = '__openui_errors';
+const LOADING = '__openui_loading';
 
-/** Fields as an event's form state holds them. A Timer's running flag is the runtime's, not a field. */
-const wrap = (fields: Map<string, Field> | undefined) =>
-  Object.fromEntries(
-    [...(fields ?? [])]
-      .filter(([name]) => !name.endsWith(TIMER_RUNNING))
-      .map(([name, f]) => [name, { value: f.value, componentType: f.componentType }]),
-  );
+const fieldKey = (form: string, name: string) => `${form}\u0000${name}`;
 
 const runtimeError = (message: string, more: Partial<OpenUIError> = {}): OpenUIError => ({
   source: 'runtime',
@@ -110,6 +126,15 @@ const runtimeError = (message: string, more: Partial<OpenUIError> = {}): OpenUIE
   severity: 'error',
   ...more,
 });
+
+const toolNotFound = (source: 'query' | 'mutation', statementId: string) =>
+  runtimeError(`no tool provider for ${statementId}`, {
+    source,
+    code: 'tool-not-found',
+    statementId,
+    component: source === 'query' ? 'Query' : 'Mutation',
+    hint: 'the host gave the renderer no tools',
+  });
 
 const fromLang = (e: LangError): OpenUIError => ({
   source: e.source,
@@ -124,10 +149,12 @@ const fromLang = (e: LangError): OpenUIError => ({
 
 export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = {}): OpenUIRuntime {
   let store = createStore();
-  /** Fields by form scope, then name; "" is the page-level scope. */
-  const forms = new Map<string, Map<string, Field>>();
-  /** Bound fields by form scope, then name: their `$variable` and component type. */
-  const bound = new Map<string, Map<string, { binding: string; componentType: string }>>();
+  /** Unbound fields' typed values by form scope, then name; "" is the page-level scope. */
+  const typed = new Map<string, Map<string, Typed>>();
+  /** Bound fields' drafts, by field key. */
+  const drafts = new Map<string, Draft>();
+  /** The fields the last flatten drew, by form scope. */
+  let rendered = new Map<string, RenderedField[]>();
   const events: HostEvent[] = [];
   let errors: OpenUIError[] = [];
   let version = 0;
@@ -140,22 +167,8 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
   const written = new Set<string>();
   let result: ParseResult | null = null;
 
-  // Tool calls in flight, so `settled` can wait for them.
-  const inFlight = new Set<Promise<unknown>>();
   const tools = options.tools;
-  const queries = createQueryManager(
-    tools
-      ? {
-          callTool(tool, args) {
-            const call = tools(tool, args);
-            inFlight.add(call);
-            const done = () => void inFlight.delete(call);
-            call.then(done, done);
-            return call;
-          },
-        }
-      : null,
-  );
+  const queries = createQueryManager(tools ? { callTool: tools } : null);
   queries.subscribe(bump);
   /** Each refreshing query's interval in seconds and the seconds since its last run. */
   const refresh = new Map<string, { every: number; since: number }>();
@@ -174,22 +187,33 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
     reportError: (message) => errors.push(runtimeError(message)),
   });
 
+  /** A field's value as an event carries it: the bound variable's, what was typed, or what its row shows. */
+  const valueOf = (f: RenderedField): unknown => {
+    if (f.binding) return store.get(f.binding) ?? null;
+    const own = typed.get(f.form)?.get(f.name);
+    return own ? own.value : (coerce(f.value, f.type ?? 'string') ?? null);
+  };
+
+  /** A scope's fields as `{ value, componentType }`: the drawn ones, then typed ones no longer drawn. */
+  const scope = (form: string, withBound: boolean): Record<string, unknown> => {
+    const out: Record<string, unknown> = {};
+    for (const f of rendered.get(form) ?? []) {
+      if (f.binding && !withBound) continue;
+      out[f.name] = { value: valueOf(f), componentType: f.componentType };
+    }
+    for (const [name, f] of typed.get(form) ?? []) {
+      if (!(name in out)) out[name] = { value: f.value, componentType: f.componentType };
+    }
+    return out;
+  };
+
   /**
    * The form state an event carries (language.md §6.3): a form's fields as
-   * `{ value, componentType }` under its name, bound ones with their
-   * `$variable`'s value; outside a form, the `$variables` with their values
-   * and the page-level fields.
+   * `{ value, componentType }` under its name; outside a form, the
+   * `$variables` with their values and the page-level fields.
    */
-  const formState = (form: string): Record<string, unknown> => {
-    if (!form) return { ...store.getSnapshot(), ...wrap(forms.get('')) };
-    const fields = Object.fromEntries(
-      [...(bound.get(form) ?? [])].map(([name, f]) => [
-        name,
-        { value: store.get(f.binding) ?? null, componentType: f.componentType },
-      ]),
-    );
-    return { [form]: { ...fields, ...wrap(forms.get(form)) } };
-  };
+  const formState = (form: string): Record<string, unknown> =>
+    form ? { [form]: scope(form, true) } : { ...store.getSnapshot(), ...scope('', false) };
 
   const emit = (source: ActionSource, type: string, message: string, params: Record<string, unknown>) => {
     events.push({
@@ -211,19 +235,20 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
 
   async function run(s: Extract<ActionStep, { type: 'run' }>): Promise<boolean> {
     if (s.refType === 'query') {
-      // A query fetch is sent without waiting, and never stops the plan (§6.3).
-      queries.invalidate([s.statementId]);
+      if (!tools) {
+        errors.push(toolNotFound('query', s.statementId));
+        return true;
+      }
+      // The state earlier steps wrote may change the query's arguments, which
+      // fetches it already; only an unchanged query is fetched again. A query
+      // fetch is sent without waiting, and never stops the plan (§6.3).
+      const before = JSON.stringify(queries.getCall?.(s.statementId) ?? null);
+      if (result) syncQueries(result.queryStatements);
+      if (JSON.stringify(queries.getCall?.(s.statementId) ?? null) === before) queries.invalidate([s.statementId]);
       return true;
     }
     if (!tools) {
-      errors.push(
-        runtimeError(`no tool provider for ${s.statementId}`, {
-          source: 'mutation',
-          code: 'tool-not-found',
-          statementId: s.statementId,
-          component: 'Mutation',
-        }),
-      );
+      errors.push(toolNotFound('mutation', s.statementId));
       return false;
     }
     const statement = result?.mutationStatements.find((m) => m.statementId === s.statementId);
@@ -263,19 +288,31 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
     const snapshot = store.getSnapshot();
     const stale = Object.keys(snapshot).filter((key) => !(key in next) && !written.has(key));
     if (!stale.length) return;
+    replaceStore(Object.fromEntries(Object.entries(snapshot).filter(([key]) => !stale.includes(key))));
+  }
+
+  /** A new store holding `values`; the ones someone wrote stay written. */
+  function replaceStore(values: Record<string, unknown>): void {
     unsubscribe();
-    const kept = createStore();
-    for (const key of Object.keys(snapshot)) {
-      if (stale.includes(key)) continue;
-      kept.set(key, snapshot[key], written.has(key) ? undefined : { pristine: true });
+    store = createStore();
+    for (const [key, value] of Object.entries(values)) {
+      store.set(key, value, written.has(key) ? undefined : { pristine: true });
     }
-    store = kept;
     unsubscribe = store.subscribe(bump);
     bump();
   }
 
-  /** Query statements as the manager runs them: refresh timers are ours, on the host's clock. */
+  /**
+   * Query statements as the manager runs them: refresh timers are ours, on the
+   * host's clock. Without a tool provider no query can run: each keeps its
+   * defaults with no error, as the spec's Level 1 fixtures expect, and no
+   * refresh starts the clock; an explicit `@Run` of one reports `tool-not-found`.
+   */
   function syncQueries(statements: QueryStatementInfo[]): void {
+    if (!tools) {
+      refresh.clear();
+      return;
+    }
     const ctx = context();
     const live = new Set<string>();
     for (const q of statements) {
@@ -313,25 +350,30 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
       );
     },
     context,
-    field: (form, name) => forms.get(form)?.get(name)?.raw,
-    bindFields(fields) {
-      bound.clear();
-      for (const { form, name, binding, componentType } of fields) {
-        if (!form || !binding) continue;
-        let scope = bound.get(form);
-        if (!scope) bound.set(form, (scope = new Map()));
-        scope.set(name, { binding, componentType });
+    field(form, name, binding) {
+      if (!binding) return typed.get(form)?.get(name)?.raw;
+      const draft = drafts.get(fieldKey(form, name));
+      return draft && Object.is(store.get(binding), draft.value) ? draft.raw : undefined;
+    },
+    indexFields(fields) {
+      rendered = new Map();
+      for (const f of fields) {
+        const list = rendered.get(f.form);
+        if (list) list.push(f);
+        else rendered.set(f.form, [f]);
       }
     },
     setField(form, name, raw, { binding, type = 'string', componentType = '' } = {}) {
       const value = coerce(raw, type);
       if (binding) {
-        write(binding, value);
+        if (value !== undefined) write(binding, value);
+        drafts.set(fieldKey(form, name), { raw, value: store.get(binding) });
+        bump();
         return;
       }
-      let fields = forms.get(form);
-      if (!fields) forms.set(form, (fields = new Map()));
-      fields.set(name, { raw, value, componentType });
+      let fields = typed.get(form);
+      if (!fields) typed.set(form, (fields = new Map()));
+      fields.set(name, { raw, value: value ?? null, componentType });
       bump();
     },
     declared: (name) => defaults[name] ?? null,
@@ -349,18 +391,8 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
     get refreshing() {
       return refresh.size > 0;
     },
-    get busy() {
-      return inFlight.size > 0;
-    },
-    async settled() {
-      // A fetch that finishes can start the fetches that wait on it, a turn later.
-      for (let idle = 0; idle < 3;) {
-        if (inFlight.size) {
-          idle = 0;
-          await Promise.allSettled(inFlight);
-        } else idle += 1;
-        await Promise.resolve();
-      }
+    get loading() {
+      return queries.getSnapshot()[LOADING].length > 0;
     },
     get version() {
       return version;
@@ -377,6 +409,24 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
       return Object.keys(snapshot)
         .sort()
         .map((name) => ({ name, value: JSON.stringify(snapshot[name] ?? null) }));
+    },
+    exportState: () => ({
+      values: { ...store.getSnapshot() },
+      written: [...written],
+      typed: [...typed].flatMap(([form, fields]) =>
+        [...fields].map(([name, f]) => [form, name, { ...f }] as [string, string, Typed]),
+      ),
+      drafts: [...drafts].map(([key, d]) => [key, { ...d }] as [string, Draft]),
+    }),
+    adopt(state) {
+      for (const name of state.written) written.add(name);
+      replaceStore(state.values);
+      for (const [form, name, f] of state.typed) {
+        let fields = typed.get(form);
+        if (!fields) typed.set(form, (fields = new Map()));
+        fields.set(name, { ...f });
+      }
+      for (const [key, d] of state.drafts) drafts.set(key, { ...d });
     },
   };
 }

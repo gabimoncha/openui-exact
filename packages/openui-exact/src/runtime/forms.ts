@@ -40,19 +40,32 @@ export const isRequired = (rules: unknown): boolean => rulesOf(rules).some((rule
 /** The JSON type a field's `$binding` holds. */
 export type FieldType = 'string' | 'number' | 'boolean';
 
+/** Digits grouped by commas in threes, with an optional decimal point: "12,500.5". */
+const GROUPED = /^[-+]?\d{1,3}(,\d{3})+(\.\d*)?$/;
+/** One decimal comma: "1,5". */
+const DECIMAL_COMMA = /^[-+]?\d*,\d+$/;
+/** A plain number, a trailing point allowed while it is typed: "-12.", "3.5", "1e3". */
+const PLAIN = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+
 /**
- * The value an edit writes, from the text the view sent: a number field holds
- * a number, or null when emptied or not a number yet ("-", "1e"); a checkbox
- * holds a boolean.
+ * The value an edit writes, from the text the view sent: a checkbox holds a
+ * boolean; a number field holds a number, null when emptied, and `undefined`
+ * while the text is not one number yet ("-", "1e", "1,2,3"), so the binding
+ * keeps its value. A comma groups digits in threes ("12,500"); otherwise one
+ * comma is the decimal mark ("1,5").
  */
-export function coerce(raw: string, type: FieldType): string | number | boolean | null {
+export function coerce(raw: string, type: FieldType): string | number | boolean | null | undefined {
   if (type === 'boolean') return raw === 'true';
-  if (type === 'number') {
-    const text = raw.replace(/,/g, '').trim();
-    const n = Number(text);
-    return text === '' || !Number.isFinite(n) ? null : n;
-  }
-  return raw;
+  if (type !== 'number') return raw;
+  const text = raw.trim();
+  if (text === '') return null;
+  let plain: string;
+  if (GROUPED.test(text)) plain = text.replace(/,/g, '');
+  else if (DECIMAL_COMMA.test(text)) plain = text.replace(',', '.');
+  else if (PLAIN.test(text)) plain = text;
+  else return undefined;
+  const n = Number(plain);
+  return Number.isFinite(n) ? n : undefined;
 }
 
 /** What a Timer's buttons and the renderer's one-second tick send as an edit. */

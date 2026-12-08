@@ -429,6 +429,9 @@ export type OpenUIView = {
   /** True while a Timer runs or a query refreshes on an interval: the renderer
    * then sends the message-wide `edit("", "tick")` once a second. */
   ticking: boolean;
+  /** True while a query fetch is in flight: the renderer then sends
+   * `edit("", "refresh")` every 100 ms, so a result shows when it settles. */
+  loading: boolean;
 };
 
 export type OpenUIStream = {
