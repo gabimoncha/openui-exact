@@ -44,7 +44,9 @@ export function ensureExact(): string {
   const head = headOf(own);
   if (head && head !== PIN.commit) {
     if (git(own, 'status', '--porcelain').out !== '')
-      throw new Error(`${own} is at ${head} with local changes; the pin is ${PIN.commit}. Commit or remove them first.`);
+      throw new Error(
+        `${own} is at ${head} with local changes; the pin is ${PIN.commit}. Commit or remove them first.`,
+      );
     run(['git', '-C', own, 'fetch', '--quiet', '--depth', '1', '--filter=blob:none', 'origin', PIN.commit]);
     run(['git', '-C', own, 'checkout', '--quiet', '--detach', 'FETCH_HEAD']);
   } else if (!head) {

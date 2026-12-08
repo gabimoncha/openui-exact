@@ -32,7 +32,8 @@ export async function registry(): Promise<View[]> {
       const propsBlock = /^ {2}props\n((?: {4}.*\n)*)/m.exec(body)?.[1] ?? '';
       const props = [...propsBlock.matchAll(/^ {4}(\w+):/gm)].map((m) => m[1]!);
       const unknown = props.filter((p) => !(PASSED as readonly string[]).includes(p));
-      if (unknown.length) throw new Error(`${file}: ${match[1]}View props ${unknown.join(', ')}; a view takes only ${PASSED.join(', ')}`);
+      if (unknown.length)
+        throw new Error(`${file}: ${match[1]}View props ${unknown.join(', ')}; a view takes only ${PASSED.join(', ')}`);
       views.push({ type: match[1]!, component: `${match[1]}View`, props, file });
     }
   }
@@ -51,9 +52,7 @@ function level(k: number, views: View[]): string {
   const children = last
     ? '          text "…" testId=`${n.testId}/more` color="-exact-secondary-label"'
     : `          Level${k + 1}(ui=ui, start=n.childStart, count=n.childCount, press=press, edit=edit)`;
-  const dispatch = views
-    .map((view) => `      else if n.type == "${view.type}"\n        ${call(view)}`)
-    .join('\n');
+  const dispatch = views.map((view) => `      else if n.type == "${view.type}"\n        ${call(view)}`).join('\n');
   return `
 component Level${k}
   props
@@ -114,7 +113,9 @@ ${Array.from({ length: MAX_DEPTH }, (_, k) => level(k, views)).join('')}`;
 
 if (import.meta.main) {
   const body = await generate();
-  const current = await Bun.file(OUT).text().catch(() => '');
+  const current = await Bun.file(OUT)
+    .text()
+    .catch(() => '');
   if (process.argv.includes('--check')) {
     if (current !== body) {
       console.error(`${relative(process.cwd(), OUT)} is out of date: run bun run gen`);

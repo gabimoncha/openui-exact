@@ -1,0 +1,43 @@
+amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.pkl"
+
+import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
+
+// Vendored and generated files keep their bytes.
+local untouched = List("fixtures/spec/**", "fixtures/streams/**", "apps/demo/exact.mjs", "apps/demo/.vscode/**")
+
+local scripts = List("**/*.ts", "**/*.mjs")
+
+steps {
+  ["check-merge-conflict"] = Builtins.check_merge_conflict
+  ["detect-private-key"] = Builtins.detect_private_key
+  ["actionlint"] = Builtins.actionlint
+  // .oxlintrc.json holds the rules; bun installs oxlint and oxfmt.
+  ["oxlint"] {
+    glob = scripts
+    exclude = untouched
+    check = "node_modules/.bin/oxlint --deny-warnings --no-error-on-unmatched-pattern {{files}}"
+    fix = "node_modules/.bin/oxlint --fix --deny-warnings --no-error-on-unmatched-pattern {{files}}"
+  }
+  // .oxfmtrc.json holds the format and the ignored folders.
+  ["oxfmt"] {
+    glob = scripts + List("**/*.json", "**/*.md", "**/*.toml", "**/*.yml", "**/*.yaml")
+    exclude = untouched
+    depends = List("oxlint")
+    check = "node_modules/.bin/oxfmt --check --no-error-on-unmatched-pattern {{files}}"
+    fix = "node_modules/.bin/oxfmt --no-error-on-unmatched-pattern {{files}}"
+  }
+  ["hygiene"] = new Group {
+    steps {
+      ["trailing-whitespace"] = (Builtins.trailing_whitespace) { exclude = untouched }
+      ["newlines"] = (Builtins.newlines) { exclude = untouched }
+    }
+  }
+}
+
+hooks {
+  ["commit-msg"] {
+    steps {
+      ["conventional-commit"] = Builtins.check_conventional_commit
+    }
+  }
+}

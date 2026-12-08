@@ -54,11 +54,15 @@ function release(): void {
 
 /** Waits for the lock, runs `release` on exit, and returns once it is held. */
 export async function acquire(command: string, wait = true): Promise<void> {
+  if (holder()?.pid === process.pid) return;
   let told = false;
   while (!tryTake(command)) {
     const held = holder();
     if (!wait) throw new Error(`heavy lock held by pid ${held?.pid}: ${held?.command} (in ${held?.cwd})`);
-    if (!told) console.error(`heavy lock: waiting for pid ${held?.pid}: ${held?.command} (in ${held?.cwd}, since ${held?.since})`);
+    if (!told)
+      console.error(
+        `heavy lock: waiting for pid ${held?.pid}: ${held?.command} (in ${held?.cwd}, since ${held?.since})`,
+      );
     told = true;
     await Bun.sleep(RETRY_MS);
   }

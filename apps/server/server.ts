@@ -71,7 +71,9 @@ export function serve(port: number) {
 
 if (import.meta.main) {
   const at = process.argv.indexOf('--port');
-  const port = Number(at >= 0 ? process.argv[at + 1] : process.env.OPENUI_STREAM_PORT ?? 4350);
+  const port = Number(at >= 0 ? process.argv[at + 1] : (process.env.OPENUI_STREAM_PORT ?? 4350));
   const server = serve(port);
-  console.log(`openui stream server ready: http://127.0.0.1:${server.port}/stream (${(await recordings()).join(', ')})`);
+  console.log(
+    `openui stream server ready: http://127.0.0.1:${server.port}/stream (${(await recordings()).join(', ')})`,
+  );
 }

@@ -152,7 +152,9 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       ...s.actionErrors,
     ];
     if (s.done && !root && result.meta.errors.every((e) => e.code !== 'no-root')) {
-      errors.push(toError({ code: 'no-root', component: '', path: '', message: 'the program has no root component' }, 'parser'));
+      errors.push(
+        toError({ code: 'no-root', component: '', path: '', message: 'the program has no root component' }, 'parser'),
+      );
     }
     const before = new Set(s.flat?.nodes.map((n) => n.id));
     const after = new Set(flat.nodes.map((n) => n.id));

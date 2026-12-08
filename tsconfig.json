@@ -13,5 +13,12 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
-  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "packages/*/*.ts", "tools/**/*.ts", "apps/server/**/*.ts", "apps/demo/tools/**/*.ts"]
+  "include": [
+    "packages/*/src/**/*.ts",
+    "packages/*/test/**/*.ts",
+    "packages/*/*.ts",
+    "tools/**/*.ts",
+    "apps/server/**/*.ts",
+    "apps/demo/tools/**/*.ts"
+  ]
 }

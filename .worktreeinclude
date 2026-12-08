@@ -1,0 +1,17 @@
+# Gitignored files and folders that a new worktree copies from the main
+# checkout (.gitignore syntax). The t3.json setup script copies them with
+# Worktrunk. Claude Code and the Codex app read this file themselves. No tool
+# overwrites a file that the worktree already has.
+#
+# Not listed on purpose: vendor/exact (a worktree reads the main checkout's
+# through Exact's launcher and tools/pin-exact.ts), node_modules, dist and
+# .exact (each worktree builds its own).
+
+# Agent settings and notes
+.claude/settings.local.json
+mise.local.toml
+plans/
+.scratch/
+
+# Env files: a live model key for the proxy, when one exists.
+.env

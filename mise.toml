@@ -1,0 +1,63 @@
+[tools]
+# Exact needs Bun 1.4.2 or later; keep `packageManager` in package.json the same.
+bun = "1.4.5"
+# Runs the git hooks and the checks of hk.pkl.
+hk = "latest"
+# hk.pkl runs it on the GitHub Actions workflows.
+actionlint = "1.7.12"
+# Copies the files of .worktreeinclude into a new worktree. t3.json runs it.
+worktrunk = "0.83.0"
+
+[env]
+# lang-core's install-time telemetry stays off; its runtime telemetry is opt-in.
+OPENUI_TELEMETRY_DISABLED = "1"
+
+# `mise install` also installs the git hooks.
+[hooks]
+postinstall = { task = "hooks" }
+
+# The tasks call the same tools/ scripts as the package.json scripts, so a
+# clone without mise runs `bun run <task>`.
+[tasks.setup]
+description = "Install the packages, reuse or clone the pinned Exact, build openui-exact, and ready the web host"
+run = "bun tools/setup.ts web"
+
+[tasks."setup:macos"]
+description = "Ready the macOS host on top of the web setup"
+run = "bun tools/setup.ts macos"
+
+[tasks."setup:ios"]
+description = "Ready the iOS simulator host on top of the web setup"
+run = "bun tools/setup.ts ios"
+
+[tasks.hooks]
+description = "Install the git hooks of hk.pkl"
+run = "hk install --mise"
+
+[tasks.dev]
+description = "Serve the demo on the web with the replay server; prints `openui-exact dev ready: <url>`"
+run = "bun tools/dev.ts"
+
+[tasks.test]
+description = "Run bun test, then the demo's Exact tests on the web (`mise run test -- macos` for macOS)"
+run = "bun tools/test.ts"
+
+[tasks.check]
+description = "Lint, format, generated levels, package build, Contract build, type checks and no-tells"
+run = ["bun tools/check.ts", "hk check --all"]
+
+[tasks.fix]
+description = "Fix the format and what hk can fix"
+run = "hk fix --all"
+
+[tasks.prompt]
+description = "Print a library's system prompt (`mise run prompt -- fixtures --edit`)"
+run = "bun packages/openui-exact/src/cli/prompt.ts"
+
+[tasks.gen]
+description = "Regenerate packages/openui-exact/levels.contract from the component registry"
+run = "bun tools/gen-levels.ts"
+
+[tasks.heavy]
+description = "Run a command under the machine-wide heavy-job lock (`mise run heavy -- <cmd>`)"
+run = "bun tools/heavy-lock.ts"

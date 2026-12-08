@@ -1,7 +1,14 @@
 // Flattens an evaluated OpenUI tree into the node table Contract renders: rows
 // in breadth-first order, so each parent's children are contiguous, plus one
 // companion table per prop family.
-import { isElementNode, isReactiveAssign, stripReactiveAssign, type ActionPlan, type ElementNode, type EvaluationContext } from '@openuidev/lang-core';
+import {
+  isElementNode,
+  isReactiveAssign,
+  stripReactiveAssign,
+  type ActionPlan,
+  type ElementNode,
+  type EvaluationContext,
+} from '@openuidev/lang-core';
 import type { OpenUILibrary } from '../library/types.ts';
 import type { Families, Family, OpenUIError, UINode } from '../schema.ts';
 
@@ -34,7 +41,10 @@ const isPlan = (value: unknown): value is ActionPlan =>
   !!value && typeof value === 'object' && Array.isArray((value as ActionPlan).steps);
 
 /** Props that the library's signature marks `$binding<T>` read as the bound variable's value. */
-function unbind(props: Record<string, unknown>, ctx: EvaluationContext): { props: Record<string, unknown>; binding?: string } {
+function unbind(
+  props: Record<string, unknown>,
+  ctx: EvaluationContext,
+): { props: Record<string, unknown>; binding?: string } {
   let binding: string | undefined;
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(props)) {
@@ -90,7 +100,10 @@ export function flatten(input: FlattenInput): Flat {
     return n === 0 ? base : `${base}#${n + 1}`;
   };
   const actionProp = (type: string) =>
-    Object.hasOwn(((library.spec.schema.$defs?.[type] as { properties?: object } | undefined)?.properties ?? {}), 'action');
+    Object.hasOwn(
+      (library.spec.schema.$defs?.[type] as { properties?: object } | undefined)?.properties ?? {},
+      'action',
+    );
 
   type Item = { el: ElementNode; parent: string; depth: number; form: string; path: string };
   const queue: Item[] = [{ el: input.root, parent: '', depth: 0, form: '', path: 'root' }];

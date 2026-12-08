@@ -62,7 +62,16 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
     functions,
     actions: library.spec.schema.actions,
     reportError: (message) =>
-      errors.push({ source: 'runtime', code: 'runtime-error', statementId: '', component: '', path: '', message, hint: '', severity: '' }),
+      errors.push({
+        source: 'runtime',
+        code: 'runtime-error',
+        statementId: '',
+        component: '',
+        path: '',
+        message,
+        hint: '',
+        severity: '',
+      }),
   });
 
   const formState = (form: string): Record<string, string> => {

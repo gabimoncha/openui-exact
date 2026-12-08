@@ -1,11 +1,5 @@
 import { generateSystemPrompt, type SystemPromptOptions } from '@openuidev/lang-core';
-import type {
-  Adapter,
-  LibraryExtension,
-  LibraryFunction,
-  OpenUILibrary,
-  OpenUISpec,
-} from './types.ts';
+import type { Adapter, LibraryExtension, LibraryFunction, OpenUILibrary, OpenUISpec } from './types.ts';
 
 type Json = Record<string, unknown>;
 
@@ -47,7 +41,8 @@ function dropRefs(defs: Record<string, Json>, name: string): void {
       const union = slotUnion(prop);
       if (union) {
         const kept = union.filter((item) => !isRef(item, name));
-        if (kept.length === 0) throw new Error(`removing ${name} leaves ${parent}.${key} with no type: override ${parent} instead`);
+        if (kept.length === 0)
+          throw new Error(`removing ${name} leaves ${parent}.${key} with no type: override ${parent} instead`);
         union.splice(0, union.length, ...kept);
       } else if (isRef(prop, name) || isRef(prop.items, name)) {
         throw new Error(`removing ${name} leaves ${parent}.${key} with no type: override ${parent} instead`);
@@ -116,7 +111,10 @@ export function extendLibrary(base: OpenUILibrary, extension: LibraryExtension):
   }
   for (const action of extension.actions?.add ?? []) {
     spec.actions = { ...spec.actions, [action.name]: { signature: action.signature, description: action.description } };
-    spec.schema.actions = { ...spec.schema.actions, [action.name]: { description: action.description, params: action.params } };
+    spec.schema.actions = {
+      ...spec.schema.actions,
+      [action.name]: { description: action.description, params: action.params },
+    };
   }
   if (extension.id) spec.id = extension.id;
   else delete spec.id;

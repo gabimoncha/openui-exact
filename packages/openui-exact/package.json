@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "description": "Streams OpenUI Lang into native UI on every Expo Exact host",
   "license": "MIT",
+  "files": [
+    "dist",
+    "index.contract",
+    "renderer.contract",
+    "levels.contract",
+    "components"
+  ],
   "type": "module",
   "exports": {
     ".": {
@@ -11,13 +18,6 @@
       "default": "./dist/index.js"
     }
   },
-  "files": [
-    "dist",
-    "index.contract",
-    "renderer.contract",
-    "levels.contract",
-    "components"
-  ],
   "scripts": {
     "build": "bun build.ts"
   },

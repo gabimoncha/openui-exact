@@ -18,9 +18,8 @@ if (!built.success) {
   process.exit(1);
 }
 
-const tsrs = Bun.spawnSync(
-  [resolve(dir, '../../node_modules/.bin/tsrs'), '-p', resolve(dir, 'tsconfig.build.json')],
-  { stdio: ['inherit', 'inherit', 'inherit'] },
-);
+const tsrs = Bun.spawnSync([resolve(dir, '../../node_modules/.bin/tsrs'), '-p', resolve(dir, 'tsconfig.build.json')], {
+  stdio: ['inherit', 'inherit', 'inherit'],
+});
 if (tsrs.exitCode !== 0) process.exit(tsrs.exitCode ?? 1);
 console.log('built dist/index.js and dist/index.d.ts');

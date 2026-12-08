@@ -15,8 +15,8 @@ export const PIN: Pin = (await Bun.file(resolve(ROOT, 'package.json')).json()).e
 
 export function git(cwd: string, ...args: string[]): { ok: boolean; out: string } {
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
-  const run = Bun.spawnSync(['git', ...args], { cwd, env, stderr: 'pipe' });
-  return { ok: run.exitCode === 0, out: run.stdout.toString().trim() };
+  const proc = Bun.spawnSync(['git', ...args], { cwd, env, stderr: 'pipe' });
+  return { ok: proc.exitCode === 0, out: proc.stdout.toString().trim() };
 }
 
 /** The main worktree of this repo, or null when ROOT is the main worktree. */

@@ -1,0 +1,48 @@
+# On each PR and on main: the static checks, `bun test`, and the demo's Exact
+# tests on the web host (answer stream + clock, headless Chromium).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  OPENUI_TELEMETRY_DISABLED: '1'
+
+jobs:
+  check:
+    name: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@d5574b52816a478f9d4e6529a3f6ff17a8a36785 # v5.2.8
+        with:
+          cache: true
+          minimum_release_age: 4d
+      # Exact's Rust toolchains, its compiled tools and its cargo cache, keyed by the pinned commit.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.rustup
+            ~/.cargo
+            ~/.cache/exact
+            ~/.cache/ms-playwright
+            vendor/exact/target
+          key: exact-${{ runner.os }}-${{ hashFiles('package.json') }}
+      - name: Set up the web host and its test browser
+        run: bun run setup:web --browser
+      - name: Check
+        run: bun run check && hk check --all
+      - name: Test
+        run: bun run test
