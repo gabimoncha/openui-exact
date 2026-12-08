@@ -75,7 +75,8 @@ export async function acquire(command: string, wait = true): Promise<void> {
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const)
     process.on(signal, () => {
       release();
-      process.exit(130);
+      // A caller with its own handler (dev.ts stops its children) decides when to exit.
+      if (process.listenerCount(signal) === 1) process.exit(130);
     });
 }
 

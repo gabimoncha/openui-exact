@@ -39,6 +39,8 @@ const env = {
   OPENUI_TELEMETRY_DISABLED: '1',
 };
 
+// The demo imports openui-exact's dist/, which a source edit leaves stale.
+run([process.execPath, 'run', 'build']);
 await withLock('contract build (dev warm-up)', () =>
   run([process.execPath, resolve(DEMO, 'exact.mjs'), 'contract', 'build', 'app.contract', '--json', '--errors-only'], {
     cwd: DEMO,
