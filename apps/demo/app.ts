@@ -1,6 +1,6 @@
-// The demo's data module: the openui-exact bridge answers every source.
+// The demo's data module: an openui-exact bridge per library answers every source.
 import { defineComponent } from '@openuidev/lang-core';
-import { createOpenUIBridge, extendLibrary, fixturesLibrary, streamProgram } from 'openui-exact';
+import { createOpenUIBridge, defaultLibrary, extendLibrary, fixturesLibrary, streamProgram } from 'openui-exact';
 import { z } from 'zod';
 import type { Answer, Sources } from './app.contract.d.ts';
 
@@ -16,17 +16,22 @@ const Note = defineComponent({
   description: 'A short aside under the content.',
   component: null,
 });
-const library = extendLibrary(fixturesLibrary, {
+const fixtures = extendLibrary(fixturesLibrary, {
   id: 'demo',
   components: {
     add: [{ component: Note, adapter: { adapt: ({ props }) => ({ node: { label: String(props.text ?? '') } }) } }],
   },
 });
 
-const bridge = createOpenUIBridge({ library });
+// app.contract names each message `<library>-<run>`: `demo-<run>` plays a
+// fixtures recording, `default-<run>` a default-library one.
+const fixturesBridge = createOpenUIBridge({ library: fixtures });
+const defaultBridge = createOpenUIBridge({ library: defaultLibrary });
+const bridgeOf = (message: string) => (message.startsWith('default-') ? defaultBridge : fixturesBridge);
 
 const sources: Sources = {
-  ...bridge.sources,
+  openuiView: (args) => bridgeOf(args[0]).sources.openuiView(args),
+  openuiAct: (args) => bridgeOf(args[0]).sources.openuiAct(args),
   openuiStream: ([path, run]) => streamProgram(`${ORIGIN}${path}`, run),
 };
 export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native);

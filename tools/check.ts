@@ -77,8 +77,8 @@ async function files(pattern: string, cwd = ROOT): Promise<string[]> {
 }
 
 async function contractFmt(): Promise<Result> {
-  const all = [...(await files('**/*.contract', PACKAGE)), ...(await files('*.contract', DEMO))].filter(
-    (f) => !f.includes('/node_modules/') && !f.includes('/dist/'),
+  const all = [...(await files('**/*.contract', PACKAGE)), ...(await files('**/*.contract', DEMO))].filter(
+    (f) => !/\/(node_modules|dist|\.exact|target)\//.test(f),
   );
   const bad = all.filter((f) => !spawn([bun, resolve(DEMO, 'exact.mjs'), 'contract', 'fmt', '--check', f], DEMO).ok);
   return {

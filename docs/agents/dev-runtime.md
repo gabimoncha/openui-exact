@@ -21,6 +21,7 @@ bun exact.mjs agent web --url <dev url> --json \
 
 - `clock until state <path> == <JSON> within <ms>` waits for a stream state; `state ui.<field>` reads the bridge's snapshot.
 - The snapshot is the agent hook: `ui.perf` (chunks, nodeCount, created and retired ids in the last update, timings when the bridge has a clock), `ui.errors` (the spec's error objects, `[]` when clean), `ui.state` (each `$variable` as JSON), `ui.events` (host events from `@ToAssistant`, `@OpenUrl`, custom actions).
+- The `demo-library-fixtures` and `demo-library-default` radios pick the library and start its recording (`order` or `travel`); the message is `demo-<run>` for fixtures and `default-<run>` for default, and `app.ts` picks the bridge by that prefix.
 - Every OpenUI node's `testId` is `<message>:<component id>` (the statement name, or `name.n` for the nth inline call in statement `name`) while that id is unique on the page; `docs/agents/architecture.md` says what a repeated one takes. The demo's message is `demo-<run>`, so the first stream's Save button is `demo-1:save`.
 
 ## Test

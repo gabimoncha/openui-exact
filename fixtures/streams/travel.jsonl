@@ -1,0 +1,32 @@
+{"name":"travel","source":"synthetic: Intelligent UI example Col-1.oui (fixtures/upstream/openui/intelligent-ui/Examples) split into 12-character chunks 40 ms apart; not a model recording","library":"openui-exact@0.1.0"}
+{"t":40,"text":"root = Col(["}
+{"t":80,"text":"Title(\"Three"}
+{"t":120,"text":" days in Lis"}
+{"t":160,"text":"bon\", \"xl\"),"}
+{"t":200,"text":" Text(\"Hills"}
+{"t":240,"text":", tiled faca"}
+{"t":280,"text":"des and the "}
+{"t":320,"text":"Tagus: start"}
+{"t":360,"text":" in **Alfama"}
+{"t":400,"text":"**, give a d"}
+{"t":440,"text":"ay to Belém,"}
+{"t":480,"text":" then take t"}
+{"t":520,"text":"he train to "}
+{"t":560,"text":"Sintra.\"), c"}
+{"t":600,"text":"ard])\ncard ="}
+{"t":640,"text":" Card([Col(["}
+{"t":680,"text":"Title(\"Packi"}
+{"t":720,"text":"ng list\", \"m"}
+{"t":760,"text":"d\"), Text(\"W"}
+{"t":800,"text":"alking shoes"}
+{"t":840,"text":"\", \"sm\"), Te"}
+{"t":880,"text":"xt(\"A light "}
+{"t":920,"text":"jacket for t"}
+{"t":960,"text":"he evenings\""}
+{"t":1000,"text":", \"sm\"), Tex"}
+{"t":1040,"text":"t(\"A refilla"}
+{"t":1080,"text":"ble water bo"}
+{"t":1120,"text":"ttle\", \"sm\")"}
+{"t":1160,"text":"], 2, \"stret"}
+{"t":1200,"text":"ch\")], \"soft"}
+{"t":1240,"text":"\")\n"}

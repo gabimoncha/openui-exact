@@ -6,3 +6,16 @@ import type { OpenUILibrary } from './types.ts';
 
 export const libraries = { fixtures: fixturesLibrary, default: defaultLibrary } satisfies Record<string, OpenUILibrary>;
 export type LibraryName = keyof typeof libraries;
+
+/**
+ * A library by its name here, its spec id, or `<id>@<version>`, as a
+ * recording's header names it (`fixtures@1.0.0`, `openui-exact@0.1.0`).
+ */
+export function findLibrary(wanted: string): OpenUILibrary | null {
+  const [id, version] = wanted.split('@');
+  for (const [name, library] of Object.entries(libraries as Record<string, OpenUILibrary>)) {
+    const ids = [name, library.spec.id].filter(Boolean);
+    if (ids.includes(id) && (version === undefined || version === library.spec.version)) return library;
+  }
+  return null;
+}

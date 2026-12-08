@@ -10,8 +10,8 @@
 // 2. lang-core: the parse result the bridge evaluated equals lang-core's fresh
 //    streaming parse of that prefix, and its batch parse once the stream ends.
 //
-// Programs: the spec/fixtures/1.0 inputs and fixtures/streams recordings on the
-// fixtures library, and Kotlin's 29 programs.json (thesysdev/openui
+// Programs: the spec/fixtures/1.0 inputs on the fixtures library, the
+// fixtures/streams recordings on the library each header names, and Kotlin's 29 programs.json (thesysdev/openui
 // packages/kotlin-lang, MIT, 3fc8310a) on a test-only generic library.
 // Chunk boundaries: every character, plus each recording's own chunks.
 import { describe, expect, test } from 'bun:test';
@@ -20,12 +20,21 @@ import { basename, join } from 'node:path';
 import { Glob } from 'bun';
 import { readRecording } from '../../../apps/server/server.ts';
 import { fixturesLibrary } from '../../openui-exact/src/library/fixtures.ts';
+import { findLibrary } from '../../openui-exact/src/library/libraries.ts';
+import type { OpenUILibrary } from '../../openui-exact/src/library/types.ts';
 import { dirs, genericLibrary, readJson, readText, ROOT, SPEC_DIR, UPSTREAM, type Dict } from '../src/drive.ts';
 import { characters, oracle } from '../src/oracle.ts';
 import { ratchetCase } from '../src/ratchet.ts';
 
 const SUITE_FIXTURES = 'oracle-fixtures';
 const SUITE_KOTLIN = 'oracle-kotlin';
+
+/** The library a recording's header names, as `bun run oui:lint` reads it. */
+function recordingLibrary(file: string, wanted: string): OpenUILibrary {
+  const library = findLibrary(wanted);
+  if (!library) throw new Error(`${file}: no library ${wanted}`);
+  return library;
+}
 
 // ─── fixtures library ───
 
@@ -49,15 +58,15 @@ describe('differential oracle, fixtures library', () => {
     const id = `streams/${basename(file, '.jsonl')}`;
     fixturesIds.push(id, `${id}#every-character`);
     ratchetCase(SUITE_FIXTURES, id, async () => {
-      const { chunks } = await readRecording(join(ROOT, file));
+      const { header, chunks } = await readRecording(join(ROOT, file));
       return oracle(
-        fixturesLibrary,
+        recordingLibrary(file, header.library),
         chunks.map((c) => c.text),
       ).diffs;
     });
     ratchetCase(SUITE_FIXTURES, `${id}#every-character`, async () => {
-      const { chunks } = await readRecording(join(ROOT, file));
-      return oracle(fixturesLibrary, characters(chunks.map((c) => c.text).join(''))).diffs;
+      const { header, chunks } = await readRecording(join(ROOT, file));
+      return oracle(recordingLibrary(file, header.library), characters(chunks.map((c) => c.text).join(''))).diffs;
     });
   }
 });

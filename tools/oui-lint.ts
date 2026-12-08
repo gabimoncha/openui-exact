@@ -23,7 +23,7 @@
 import { Glob } from 'bun';
 import { basename, relative, resolve } from 'node:path';
 import { createParser, parseMessage, split, tokenize } from '@openuidev/lang-core';
-import { libraries } from '../packages/openui-exact/src/library/libraries.ts';
+import { findLibrary, libraries } from '../packages/openui-exact/src/library/libraries.ts';
 import type { OpenUILibrary } from '../packages/openui-exact/src/library/types.ts';
 import { parseRecording } from '../packages/openui-exact/src/wire/recording.ts';
 import { ROOT } from './exact.ts';
@@ -179,17 +179,6 @@ export function lintProgram(source: string, library: OpenUILibrary, file: string
   if (!result.root && !result.rootExpression && !problems.some((p) => p.severity === 'error'))
     problems.push(problem('openui-no-root', 'the program has no root component'));
   return problems;
-}
-
-/** A library by its name in src/library/libraries.ts, its spec id, or `<id>@<version>`. */
-export function findLibrary(wanted: string): OpenUILibrary | null {
-  const all = libraries as Record<string, OpenUILibrary>;
-  const [id, version] = wanted.split('@');
-  for (const [name, library] of Object.entries(all)) {
-    const ids = [name, library.spec.id].filter(Boolean);
-    if (ids.includes(id) && (version === undefined || version === library.spec.version)) return library;
-  }
-  return null;
 }
 
 const known = () =>
