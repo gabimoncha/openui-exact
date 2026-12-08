@@ -1,4 +1,17 @@
 {
+  "host": {
+    "web": {},
+    "ios": {
+      "minimumOS": "17.0",
+      "deviceFamily": ["iphone", "ipad"]
+    }
+  },
+  "deploy": {
+    "store": {
+      "web": "0",
+      "ios": "0"
+    }
+  },
   "$schema": ".exact/checkout/scripts/app.schema.json",
   "name": "OpenUI Exact",
   "short_name": "OpenUI Exact",
@@ -8,14 +21,6 @@
   "app": {
     "id": "dev.openui.exact",
     "name": "OpenUI Exact"
-  },
-  "host": {
-    "web": {}
-  },
-  "deploy": {
-    "store": {
-      "web": "0"
-    }
   },
   "env": ["OPENUI_STREAM_ORIGIN"]
 }
