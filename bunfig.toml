@@ -30,3 +30,5 @@ minimumReleaseAgeExcludes = [
 # `bun test` looks only in packages/, never in vendor/exact's own suites.
 [test]
 root = "packages"
+# Prints the conformance pass and ratchet table once, after every test file.
+preload = ["./packages/conformance/src/report.ts"]

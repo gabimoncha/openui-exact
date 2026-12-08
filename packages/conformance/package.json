@@ -1,0 +1,12 @@
+{
+  "name": "@openui-exact/conformance",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Upstream OpenUI tests run through openui-exact's bridge, with a ratchet of known failures",
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@openuidev/lang-core": "1.2.1",
+    "zod": "4.6.7"
+  }
+}
