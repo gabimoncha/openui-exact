@@ -1,21 +1,22 @@
 // The default library's layout and text components streamed through the demo:
 // the gallery recording in five chunks, cut mid-statement as a model sends them.
 answer stream "http://127.0.0.1:4350/stream" with 200
-  event { "t": "root = Col([Title(\"Lisbon in three days\", \"xl\"), intro, facts, tabs, days, plan, packing, faq, story, notes], 3)\nintro = Text([Icon(\"clock\", \"sm\"), \" 3 days · \", Badge(\"Easy\", \"success\"), \" · \", Icon(\"map-pin\", \"sm\"), \" Lisbon\"], \"sm\", \"muted\")\nfacts = Row([Badge(\"Best in April to June\"), Badge(\"Tram 28\", \"info\", \"star\"), Spacer(), Popover(\"Budget\", [Title(\"About €120 a day\", \"sm\"), Caption(\"Hotel, meals and transport for one person.\")]), Popover(Icon(\"info\", \"sm\"), [Caption(\"Prices from the city's tourism office.\")])], 2, \"center\", \"start\", true)\ntabs = Tabs([TabItem(\"Overview\", [Text(\"Hills, tiled facades and the Tagus: start in **Alfama**, give a day to *Belém*, then take the train to Sintra.\")]), TabItem(\"Getting there\", [Text(\"The metro's red line runs from the airport to the centre in 20 minutes.\", \"sm\")])])\nd" }
+  event { "t": "root = Col([Title(\"Lisbon in three days\", \"xl\"), intro, facts, tabs, days, plan, packing, faq, story, notes], 3)\nintro = Text([Icon(\"clock\", \"sm\"), \" 3 days · \", Badge(\"Easy\", \"success\"), \" · \", Icon(\"map-pin\", \"sm\"), \" Lisbon · \", Link(\"map\", \"https://www.openstreetmap.org/#map=13/38.72/-9.14\")], \"sm\", \"muted\")\nfacts = Row([Badge(\"Best in April to June\"), Badge(\"Tram 28\", \"info\", \"star\"), Spacer(), Popover(\"Budget\", [Title(\"About €120 a day\", \"sm\"), Caption(\"Hotel, meals and transport for one person.\")]), Popover(Icon(\"info\", \"sm\"), [Caption(\"Prices from the city's tourism office.\")])], 2, \"center\", \"start\", true)\ntabs = Tabs([TabItem(\"Overview\", [Text(\"Hills, tiled facades and the Tagus: start in **Alfama**, give a day to *Belém*, then take the train to Sintra.\")]), TabItem(\"Getting there\", [Text(\"The metro's red line runs from the airport to the centre in 20 minutes.\", \"sm\")])])\nd" }
   event { "t": "ays = Carousel([Card([Badge(\"Day 1\", \"info\"), Text(\"Alfama\", \"md\", null, \"semibold\"), Caption(\"São Jorge Castle\")], \"soft\"), Card([Badge(\"Day 2\", \"info\"), Text(\"Belém\", \"md\", null, \"semibold\"), Caption(\"Jerónimos Monastery\")], \"soft\"), Card([Badge(\"Day 3\", \"info\"), Text(\"Sintra\", \"md\", null, \"semibold\"), Caption(\"Pena Palace\")], \"soft\"), Card([Badge(\"Day 4\", \"info\"), Text(\"Cascais\", \"md\", null, \"semibold\"), Caption(\"Boca do Inferno\")], \"soft\")], 200, 2)\nplan = Card([Title(\"Saturday\", \"md\"), List([ListItem(\"Breakfast at the market\", \"Fresh bread and coffee\", \"8:00\"), ListItem(\"Castle\", \"T" } after 100
-  event { "t": "ickets at the gate\", \"10:30\"), ListItem(\"Fado\", \"Book ahead\", \"21:00\")], \"none\", true)])\npacking = Grid([Box([Label(\"Wear\"), List([\"Walking shoes\", \"A light jacket\"])], \"col\", 1, 3, \"surface\", \"md\"), Box([Label(\"Carry\"), List([\"Sunscreen\", \"A water bottle\"], \"number\")], \"col\", 1, 3, \"info\", \"md\", true)], 2, 160, 2)\nfaq = Accordion([AccordionItem(\"Is Lisbon walkable?\", [Text(\"Yes, but it is hilly: take the trams up and walk down.\", \"sm\")], true), AccordionItem(\"Do I need cash?\", [Text(\"Cards work almost everywhere.\", \"sm\")])])\n" } after 200
-  event { "t": "story = Col([Divider(), Quote(\"The best time to plant a tree was twenty years ago.\", \"Proverb\"), Markdown(\"## Day trips\\n\\n- **Sintra**: palaces in the fog\\n- **Cascais**: beaches and cliffs\\n\\n> Book Pena Palace for 9 AM.\"), Code(\"let total = days * 120\", \"swift\")], 2)\nnotes = Box([Image(\"https://" } after 300
-  event { "t": "upload.wikimedia.org/wikipedia/commons/thumb/7/7b/Lisbon_%2836831596786%29_%28cropped%29.jpg/640px-Lisbon_%2836831596786%29_%28cropped%29.jpg\", \"Lisbon's rooftops above the Tagus\", 1.6, \"lg\", \"cover\"), Row([Caption(\"Photo: Wikimedia Commons\"), Spacer(), Link(\"Visit Lisbon\", \"https://www.visitlisboa.com\")], 2)], \"col\", 2)\n" } after 400
+  event { "t": "ickets at the gate\", \"10:30\"), ListItem(\"Fado\", \"Book ahead\", \"21:00\")], \"none\", true)])\npacking = Grid([Box([Label(\"Wear\"), List([\"Walking shoes\", \"A light jacket\"])], \"col\", 1, 3, \"surface\", \"md\"), Box([Label(\"Carry\"), List([ListItem(\"Sunscreen\", \"SPF 50\"), \"A water bottle\", ListItem(\"A hat\")], \"number\")], \"col\", 1, 3, \"info\", \"md\", true)], 2, 160, 2)\nfaq = Accordion([AccordionItem(\"Is Lisbon walkable?\", [Text(\"Yes, but it is hilly: take the trams up and walk down.\", \"sm\")], true), AccordionItem(\"Do I need cash?\", [Text(\"Cards work almost everywhere.\", \"sm\")])])\n" } after 200
+  event { "t": "story = Col([Divider(), Quote(\"The best time to plant a tree was twenty years ago.\", \"Proverb\"), Markdown(\"## Day trips\\n\\n- **Sintra**: palaces in the fog\\n- **Cascais**: beaches and cliffs\\n\\n> Book Pena Palace for 9 AM.\\n\\n| Day | Place |\\n| --- | --- |\\n| 1 | Alfama |\\n| 2 | Belém |\"), Code(\"let total = days * 120\", \"swift\")], 2)\n" } after 300
+  event { "t": "notes = Box([Image(\"assets/hills.png\", \"Green hills by a lake under an evening sky\", 1.6, \"lg\", \"cover\"), Row([Caption(\"Picture drawn for this demo\"), Spacer(), Link(\"Visit Lisbon\", \"https://www.visitlisboa.com\")], 2)], \"col\", 2)\n" } after 400
   event "" name "end" after 500
 
 // Catches: a tab or accordion pick lost when a later chunk re-renders the page,
-// and inline [Icon, string, Badge] arrays drawn as JSON.
+// and inline [Icon, string, Badge, Link] arrays drawn as JSON or as dead words.
 test "layout and text components render as they stream, and tabs keep their pick across chunks"
   tap "demo-library-default"
   clock data
   expect tree has "default-1:root"
   expect tree has "default-1:intro"
-  expect text "default-1:intro" == " 3 days · Easy ·  Lisbon"
+  expect text "default-1:intro" == " 3 days · Easy ·  Lisbon · map"
+  expect tree has "default-1:intro/link-6"
   expect tree has "default-1:facts.3/trigger"
   expect tree has "default-1:tabs.1"
   expect tree missing "default-1:tabs.3"
@@ -44,14 +45,55 @@ test "layout and text components render as they stream, and tabs keep their pick
   tap "default-1:tabs/tab-0"
   expect tree has "default-1:tabs.1"
 
-test "accordion items open and close, and a popover opens its panel"
+// Catches: a list that draws its plain strings before its ListItems, list
+// items without their list's numbers, and a timeline drawn as a plain list.
+test "a mixed list keeps its order and numbers, and a timeline joins its markers"
+  tap "demo-library-default"
+  clock +500
+  expect text "default-1:packing.5" == "1.SunscreenSPF 502.A water bottle3.A hat"
+  expect tree has "default-1:plan.2/line"
+
+// Catches: a Markdown table drawn as pipe syntax, and a picture whose address
+// does not load.
+test "a Markdown table draws as a table and the gallery's picture loads"
+  tap "demo-library-default"
+  clock +500
+  expect tree has "default-1:story.2/table-1"
+  expect text "default-1:story.2/table-1" == "DayPlace1Alfama2Belém"
+  clock settle
+  expect tree has "default-1:notes.0/loaded"
+
+test "accordion items open and close, also while the reply streams, and a popover opens its panel"
   tap "demo-library-default"
   clock data
-  clock +500
+  clock +300
   expect tree has "default-1:faq.1"
+  expect tree missing "default-1:faq.3"
   tap "default-1:faq.2/toggle"
+  expect tree has "default-1:faq.3"
+  clock +200
+  expect state ui.streaming == false
   expect tree has "default-1:faq.3"
   tap "default-1:faq.0/toggle"
   expect tree missing "default-1:faq.1"
   tap "default-1:facts.3/trigger"
   expect text "default-1:facts.3/panel" == "About €120 a dayHotel, meals and transport for one person."
+
+// Catches: a tab that arrives before the picked one moving the pick to
+// another tab, and a Link in a Popover panel drawn as plain words.
+test "a tab that arrives before the picked tab leaves the pick on its tab"
+  answer stream "http://127.0.0.1:4350/stream" with 200
+    event { "t": "root = Col([t, p])\nt = Tabs([a, b, c])\nb = TabItem(\"B\", [Text(\"bee\")])\nc = TabItem(\"C\", [Text(\"sea\")])\np = Popover(\"Source\", [Caption(\"From\"), Link(\"the office\", \"https://example.com\")])\n" }
+    event { "t": "a = TabItem(\"A\", [Text(\"ay\")])\n" } after 100
+    event "" name "end" after 200
+  tap "demo-library-default"
+  clock data
+  tap "default-1:t/tab-1"
+  expect tree has "default-1:c.0"
+  clock +100
+  expect tree has "default-1:t/tab-2"
+  expect tree has "default-1:c.0"
+  expect tree missing "default-1:b.0"
+  tap "default-1:p/trigger"
+  clock settle
+  expect tree has "default-1:p/link-1"

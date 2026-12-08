@@ -22,7 +22,7 @@
     "prompt": "bun packages/openui-exact/src/cli/prompt.ts",
     "oui:lint": "bun tools/oui-lint.ts",
     "heavy": "bun tools/heavy-lock.ts",
-    "bench": "bun packages/openui-exact/bench/flatten.ts"
+    "bench": "bun packages/openui-exact/bench/flatten.ts && bun packages/openui-exact/bench/data.ts"
   },
   "devDependencies": {
     "@e2e-dev/web": "0.17.2",

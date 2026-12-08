@@ -2,7 +2,7 @@
 // 12 levels; each container hands its children to the next level.
 use UINode, OpenUIView from "./shapes.contract"
 use UnknownNode from "./components/core/Unknown.contract"
-use ContainerChrome, hasChrome, isPressable, tabOf, isOpen, bodyStart, bodyCount, boxGap, boxAlign, boxJustify, boxPadding, boxRadius, boxBorder, boxBorderColor, boxBackground, boxColumns, boxWidth, boxHeight, boxFlex, boxRole from "./components/layout/Container.contract"
+use ContainerChrome, hasChrome, boxState, isPressable, itemMarker, itemLine, boxOf, boxGap, boxAlign, boxJustify, boxBorderColor, boxRole from "./components/layout/Container.contract"
 use DefaultBadgeView from "./components/text/DefaultBadge.contract"
 use DefaultButtonView from "./components/forms/DefaultButton.contract"
 use DefaultCaptionView from "./components/text/DefaultCaption.contract"
@@ -46,64 +46,81 @@ component Level0
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            Level1(
-              ui=ui,
-              start=bodyStart(picked, n),
-              count=bodyCount(ui, picked, flipped, n),
-              press=press,
-              edit=edit
-            )
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                Level1(
+                  ui=ui,
+                  start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
+                  count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
+                  parent=start + i,
+                  press=press,
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
+                )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -143,7 +160,7 @@ component Level0
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -204,64 +221,81 @@ component Level1
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            Level2(
-              ui=ui,
-              start=bodyStart(picked, n),
-              count=bodyCount(ui, picked, flipped, n),
-              press=press,
-              edit=edit
-            )
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                Level2(
+                  ui=ui,
+                  start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
+                  count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
+                  parent=start + i,
+                  press=press,
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
+                )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -301,7 +335,7 @@ component Level1
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -362,64 +396,81 @@ component Level2
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            Level3(
-              ui=ui,
-              start=bodyStart(picked, n),
-              count=bodyCount(ui, picked, flipped, n),
-              press=press,
-              edit=edit
-            )
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                Level3(
+                  ui=ui,
+                  start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
+                  count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
+                  parent=start + i,
+                  press=press,
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
+                )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -459,7 +510,7 @@ component Level2
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -520,64 +571,81 @@ component Level3
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            Level4(
-              ui=ui,
-              start=bodyStart(picked, n),
-              count=bodyCount(ui, picked, flipped, n),
-              press=press,
-              edit=edit
-            )
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                Level4(
+                  ui=ui,
+                  start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
+                  count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
+                  parent=start + i,
+                  press=press,
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
+                )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -617,7 +685,7 @@ component Level3
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -678,64 +746,81 @@ component Level4
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            Level5(
-              ui=ui,
-              start=bodyStart(picked, n),
-              count=bodyCount(ui, picked, flipped, n),
-              press=press,
-              edit=edit
-            )
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                Level5(
+                  ui=ui,
+                  start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
+                  count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
+                  parent=start + i,
+                  press=press,
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
+                )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -775,7 +860,7 @@ component Level4
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -836,64 +921,81 @@ component Level5
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            Level6(
-              ui=ui,
-              start=bodyStart(picked, n),
-              count=bodyCount(ui, picked, flipped, n),
-              press=press,
-              edit=edit
-            )
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                Level6(
+                  ui=ui,
+                  start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
+                  count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
+                  parent=start + i,
+                  press=press,
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
+                )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -933,7 +1035,7 @@ component Level5
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -994,64 +1096,81 @@ component Level6
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            Level7(
-              ui=ui,
-              start=bodyStart(picked, n),
-              count=bodyCount(ui, picked, flipped, n),
-              press=press,
-              edit=edit
-            )
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                Level7(
+                  ui=ui,
+                  start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
+                  count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
+                  parent=start + i,
+                  press=press,
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
+                )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -1091,7 +1210,7 @@ component Level6
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1152,64 +1271,81 @@ component Level7
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            Level8(
-              ui=ui,
-              start=bodyStart(picked, n),
-              count=bodyCount(ui, picked, flipped, n),
-              press=press,
-              edit=edit
-            )
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                Level8(
+                  ui=ui,
+                  start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
+                  count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
+                  parent=start + i,
+                  press=press,
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
+                )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -1249,7 +1385,7 @@ component Level7
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1310,64 +1446,81 @@ component Level8
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            Level9(
-              ui=ui,
-              start=bodyStart(picked, n),
-              count=bodyCount(ui, picked, flipped, n),
-              press=press,
-              edit=edit
-            )
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                Level9(
+                  ui=ui,
+                  start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
+                  count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
+                  parent=start + i,
+                  press=press,
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
+                )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -1407,7 +1560,7 @@ component Level8
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1468,64 +1621,81 @@ component Level9
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            Level10(
-              ui=ui,
-              start=bodyStart(picked, n),
-              count=bodyCount(ui, picked, flipped, n),
-              press=press,
-              edit=edit
-            )
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                Level10(
+                  ui=ui,
+                  start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
+                  count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
+                  parent=start + i,
+                  press=press,
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
+                )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -1565,7 +1735,7 @@ component Level9
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1626,64 +1796,81 @@ component Level10
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            Level11(
-              ui=ui,
-              start=bodyStart(picked, n),
-              count=bodyCount(ui, picked, flipped, n),
-              press=press,
-              edit=edit
-            )
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                Level11(
+                  ui=ui,
+                  start=(n.surface == "tabs" ? n.childStart + s.tab : n.childStart),
+                  count=(n.surface == "tabs" ? min(1, n.childCount) : (s.open ? n.childCount : 0)),
+                  parent=start + i,
+                  press=press,
+                  edit=edit,
+                  picked=picked,
+                  flipped=flipped,
+                  pick=pick,
+                  toggle=toggle
+                )
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -1723,7 +1910,7 @@ component Level10
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1784,58 +1971,70 @@ component Level11
     ui: OpenUIView
     start: number
     count: number
+    // The index in `ui.nodes` of the node whose children these are, or -1.
+    parent: number
     press: action
     edit: action
-  // The tab each Tabs drawn here shows ("<id>=<index>"), and the accordion
-  // items whose open state a person flipped. Both outlive the stream's chunks.
-  state picked: string[] = []
-  state flipped: string[] = []
-  action pick(id: string, i: number)
-    picked = picked.filter(p => not p.startsWith(`${id}=`)).concat([`${id}=${i}`])
-  action toggle(id: string)
-    flipped = flipped.includes(id) ? flipped.filter(f => f != id) : flipped.concat([id])
+    // The reply's picked tabs and flipped accordion items, which OpenUIReply
+    // keeps, and the actions that change them.
+    picked: string[]
+    flipped: string[]
+    pick: action
+    toggle: action
   view
-    for n in ui.nodes.slice(start, start + count) key=n.id
+    for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
         case "Container"
-          column testId=n.testId
-            display=(boxColumns(ui, n) != "" ? "grid" : "flex")
-            grid-template-columns=(boxColumns(ui, n) != "" ? boxColumns(ui, n) : "none")
-            flex-direction=(n.direction == "row" ? "row" : "column")
-            flex-wrap=(n.wrap ? "wrap" : "nowrap")
-            gap=boxGap(n.gap)
-            align-items=boxAlign(n.align, n.direction)
-            justify-content=boxJustify(n.justify)
-            overflow-x=(n.surface == "carousel" ? "auto" : "visible")
-            position="relative"
-            padding=boxPadding(ui, n)
-            border-radius=boxRadius(ui, n)
-            border-width=boxBorder(ui, n)
-            border-style="solid"
-            border-color=boxBorderColor(ui, n)
-            background-color=boxBackground(ui, n)
-            width=boxWidth(ui, n)
-            height=boxHeight(ui, n)
-            flex=boxFlex(ui, n)
-            role=boxRole(n)
-            aria-label=n.label
-            if hasChrome(n)
-              ContainerChrome(
-                n=n,
-                ui=ui,
-                tab=tabOf(picked, n),
-                open=isOpen(ui, flipped, n),
-                pick=pick,
-                toggle=toggle
-              )
-            if isPressable(n)
-              view testId=`${n.testId}/press`
-                position="absolute"
-                inset=0
-                role="button"
+          // The node's picked tab and open state, and its layout row, each read once.
+          for s in [boxState(ui, picked, flipped, n)] key=n.id
+            for l in [boxOf(ui, n)] key=n.id
+              column testId=n.testId
+                id=n.testId
+                display=(l.columns != "" ? "grid" : "flex")
+                grid-template-columns=(l.columns != "" ? l.columns : "none")
+                flex-direction=(n.direction == "row" ? "row" : "column")
+                flex-wrap=(n.wrap ? "wrap" : "nowrap")
+                gap=(l.space >= 0 ? l.space : boxGap(n.gap))
+                align-items=boxAlign(n.align, n.direction)
+                justify-content=boxJustify(n.justify)
+                overflow-x=(n.surface == "carousel" ? "auto" : "visible")
+                scroll-snap-type=(n.surface == "carousel" ? "x mandatory" : "none")
+                scroll-snap-align="start"
+                position="relative"
+                pointer-events=(isPressable(n) ? "none" : "auto")
+                padding=l.padding
+                border-radius=l.radius
+                border-width=(l.border ? 1 : 0)
+                border-style="solid"
+                border-color=boxBorderColor(ui, n)
+                background-color=(l.background != "" ? l.background : "transparent")
+                width=(l.width != "" ? l.width : "auto")
+                height=(l.height != "" ? l.height : "auto")
+                flex=l.flex
+                role=boxRole(n)
                 aria-label=n.label
-                press=press(n.id)
-            text "…" testId=`${n.testId}/more` color="-exact-secondary-label"
+                aria-labelledby=(n.surface == "tab" ? `${n.testId}/tab` : "")
+                if hasChrome(n)
+                  ContainerChrome(
+                    n=n,
+                    ui=ui,
+                    tab=s.tab,
+                    open=s.open,
+                    marker=itemMarker(ui, parent, n, i),
+                    line=itemLine(ui, parent),
+                    pick=pick,
+                    toggle=toggle
+                  )
+                // A Pressable's whole tile is one button under its content,
+                // which takes no pointer events, so a press anywhere is the button's.
+                if isPressable(n)
+                  button press=press(n.id)
+                    aria-label=n.label
+                    testId=`${n.testId}/press`
+                    position="absolute"
+                    inset=0
+                    pointer-events="auto"
+                text "…" testId=`${n.testId}/more` color="-exact-secondary-label"
         case "Unknown"
           UnknownNode(n=n)
         case "DefaultBadge"
@@ -1875,7 +2074,7 @@ component Level11
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
         case "DefaultMarkdown"
-          DefaultMarkdownView(n=n)
+          DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"

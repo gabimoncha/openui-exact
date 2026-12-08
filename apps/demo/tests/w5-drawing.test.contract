@@ -1,0 +1,23 @@
+// A default-library Svg streamed with a chunk cut inside its shape list, so
+// its viewBox (the argument after the shapes) has not arrived. The shapes so
+// far draw at once; the finished drawing takes its own viewBox.
+answer stream "http://127.0.0.1:4350/stream" with 200
+  event { "t": "root = Col([parts])\nparts = Svg([Rect(16, 20, 22, 120, \"surface\", \"ink\", 2), Rect(48, 20, 22, 120, \"surface\", \"ink\", 2), G([Circle(27, 36, 3, \"chart1\"), Circle(27, 80, 3, \"chart1\")], null, 0.5), Rect(100, 28, 1" }
+  event { "t": "20, 16, \"surface\", \"ink\", 2), SvgText(\"Top\", 160, 22, 11, \"muted\", \"middle\")], \"0 0 240 160\", \"The parts\")\n" } after 100
+  event "" name "end" after 200
+
+test "an Svg draws its complete shapes before its viewBox arrives"
+  tap "demo-library-default"
+  clock data
+  expect tree has "default-1:parts"
+  // The two side Rects draw in the first group (r0), the G's circles in theirs (r2.0).
+  expect layout "default-1:parts/r0" height >= 20
+  expect layout "default-1:parts/r2.0" width >= 1
+  // The Rect cut mid-arguments waits for the rest: its group (r3) is not drawn yet.
+  expect tree missing "default-1:parts/r3"
+  clock +100
+  expect layout "default-1:parts/r3" width >= 20
+  clock +100
+  expect state ui.errors == []
+  expect state ui.svg.0.viewBox == "0 0 240 160"
+  expect state ui.svg.0.layers.1.opacity == 0.5

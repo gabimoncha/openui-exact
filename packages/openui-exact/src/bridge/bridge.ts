@@ -110,6 +110,8 @@ export type OpenUIBridge = {
 
 type Session = {
   parser: StreamParser;
+  /** The parser reads the library's own schema, not the streaming one. */
+  strict: boolean;
   framer: Framer;
   guard: NestingGuard;
   /** The last parse result; set with the first snapshot. */
@@ -242,8 +244,32 @@ function bindingContext(library: OpenUILibrary) {
   return { components } as never;
 }
 
+/**
+ * The schema a streaming message parses with: each required prop an adapter
+ * names in `streaming` takes that value as its default, so lang-core keeps the
+ * component instead of dropping it until the prop arrives. The library's own
+ * schema when no adapter names one.
+ */
+export function streamingSchema(library: OpenUILibrary): OpenUILibrary['spec']['schema'] {
+  const { schema } = library.spec;
+  let copy: typeof schema | null = null;
+  for (const [name, adapter] of Object.entries(library.adapters)) {
+    for (const [prop, value] of Object.entries(adapter.streaming ?? {})) {
+      copy ??= JSON.parse(JSON.stringify(schema)) as typeof schema;
+      const defs = (copy as { $defs?: Record<string, { properties?: Record<string, Record<string, unknown>> }> }).$defs;
+      const property = defs?.[name]?.properties?.[prop];
+      if (property) property.default = value;
+    }
+  }
+  return copy ?? schema;
+}
+
 export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
   const { library } = options;
+  let lenient: OpenUILibrary['spec']['schema'] | undefined;
+  /** A parser for a message that is still streaming (lenient) or has ended (strict). */
+  const parser = (strict: boolean) =>
+    createStreamingParser(strict ? library.spec.schema : (lenient ??= streamingSchema(library)), library.spec.root);
   // The library's spec is read at the first view, never here: an app makes its
   // bridge while its data module loads, and a library extended with zod
   // components makes its spec on first read (library.ts `extendLibrary`).
@@ -256,7 +282,8 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     let s = sessions.get(message);
     if (!s) {
       s = {
-        parser: createStreamingParser(library.spec.schema, library.spec.root),
+        parser: parser(false),
+        strict: false,
         framer: new Framer(),
         guard: new NestingGuard(),
         result: null,
@@ -491,12 +518,19 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     const trimmed = s.content.startsWith(content) && s.content.slice(content.length).trim() === '';
     if ((!content.startsWith(s.content) && !trimmed) || (s.done && content !== s.content)) {
       // A new stream for this message: a fresh parser; typed values and state stay.
-      s.parser = createStreamingParser(library.spec.schema, library.spec.root);
+      s.parser = parser(done);
+      s.strict = done;
       s.chunks = 0;
     }
     if (content === s.content && done === s.done && s.snapshot && s.result) {
       // A query result or a mutation that settled since changes the page.
       return s.rendered === s.runtime.version ? s.snapshot : render(message, s, s.result, 0);
+    }
+    if (done && !s.strict) {
+      // The finished message parses once more against the library's own schema,
+      // so a prop the streaming schema let wait is required again.
+      s.parser = parser(true);
+      s.strict = true;
     }
     if (content !== s.content) s.chunks += 1;
     s.content = content;
@@ -514,7 +548,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       return s.parser.set(program, done);
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
-      s.parser = createStreamingParser(library.spec.schema, library.spec.root);
+      s.parser = parser(s.strict);
       s.guardErrors.push(guardError('too-deep', 'parsing the program overflowed the stack; nothing is drawn'));
       return s.parser.set('', done);
     }
