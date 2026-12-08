@@ -57,7 +57,7 @@ afterAll(() => {
 });
 
 /** The proxy's events, read as the demo's `exactStream` reads them. */
-async function events(port: number, edit = false) {
+async function events(port: number | undefined, edit = false) {
   const response = await fetch(`http://127.0.0.1:${port}/live`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
