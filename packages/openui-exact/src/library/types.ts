@@ -65,7 +65,7 @@ export type AdapterContext<P = Record<string, unknown>> = {
   form: string;
   /** The value the person typed into a field, if any. */
   field(name: string): string | undefined;
-  /** A press in the enclosing form (or page) was refused because a field failed its rules. */
+  /** True once a press in this field's form was refused because a field failed its rules. */
   submitted?: boolean;
 };
 

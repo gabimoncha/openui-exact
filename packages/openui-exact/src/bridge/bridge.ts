@@ -17,10 +17,11 @@ import {
   type StreamParser,
   type ValidationError,
 } from '@openuidev/lang-core';
-import type { OpenUILibrary } from '../library/types.ts';
+import type { Families, OpenUILibrary } from '../library/types.ts';
+import { finite, isTimerCommand, timerEdit, timerRunningKey, type TimerCommand } from '../runtime/forms.ts';
 import { createRuntime, type OpenUIRuntime, type ToolProvider } from '../runtime/runtime.ts';
 import type { ActionKind, ErrorSource, OpenUIAck, OpenUIError, OpenUIStream, OpenUIView } from '../schema.ts';
-import { flatten, type AdapterMemo, type Flat } from './flatten.ts';
+import { flatten, type AdapterMemo, type FieldRef, type Flat } from './flatten.ts';
 import { Framer } from './framing.ts';
 
 export type BridgeOptions = {
@@ -67,7 +68,12 @@ export type OpenUIBridge = {
    * shows while the patch streams, and the merged program after it ends.
    */
   view(message: string, text: string, done: boolean, base?: string): OpenUIView;
-  /** Runs a press, or records an edit's value, on a node of `message`; both wait for its stream to end. */
+  /**
+   * Runs a press, or records an edit's value, on a node of `message`; both
+   * wait for its stream to end. A Timer's node takes the edits "start",
+   * "pause", "reset" and "tick"; node "" with "tick" is one second of the
+   * host's clock for the whole message (running Timers, refreshing queries).
+   */
   act(message: string, node: string, kind: ActKind, value: string): Promise<OpenUIAck>;
   /** The program text of a message, markers stripped. */
   program(message: string): string;
@@ -79,7 +85,8 @@ export type OpenUIBridge = {
    */
   sources: {
     openuiStream(args: OpenUISourceArgs['openuiStream']): Promise<OpenUIStream> | OpenUIStream;
-    openuiView(args: OpenUISourceArgs['openuiView']): OpenUIView;
+    /** The view, or once the queries the stream's end started settle, a promise of it. */
+    openuiView(args: OpenUISourceArgs['openuiView']): Promise<OpenUIView> | OpenUIView;
     openuiAct(args: OpenUISourceArgs['openuiAct']): Promise<OpenUIAck>;
   };
 };
@@ -100,6 +107,12 @@ type Session = {
   actionErrors: OpenUIError[];
   /** The merged program text for an edit, once its stream ended. */
   merged: string | null;
+  /** The runtime's version the snapshot was made at; a later one renders again. */
+  rendered: number;
+  /** Forms whose submit was refused for a field that failed its rules. */
+  submitted: Set<string>;
+  /** Each unbound Timer's starting seconds, by field key, for its reset. */
+  timers: Map<string, number>;
 };
 
 const toError = (e: ValidationError | LangError, source: ErrorSource): OpenUIError => ({
@@ -172,15 +185,45 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         snapshot: null,
         actionErrors: [],
         merged: null,
+        rendered: -1,
+        submitted: new Set(),
+        timers: new Map(),
       };
       sessions.set(message, s);
     }
     return s;
   };
 
+  /**
+   * Runs a Timer's command (language.md has no Timer; Intelligent UI's counts
+   * down): its seconds go to its bound `$variable` or its typed value, whether
+   * it runs to a typed value next to it.
+   */
+  function timer(s: Session, row: Families['form'], field: FieldRef, command: TimerCommand): void {
+    const { form, name, binding } = field;
+    const running = s.runtime.field(form, timerRunningKey(name)) === 'true';
+    const key = `${form}\u0000${name}`;
+    const seconds = finite(binding ? s.runtime.store.get(binding) : Number(row.value));
+    if (!binding && !s.timers.has(key)) s.timers.set(key, seconds);
+    const initial = binding ? finite(s.runtime.declared(binding)) : (s.timers.get(key) ?? seconds);
+    const next = timerEdit(command, { seconds, running, initial });
+    s.runtime.setField(form, name, String(next.seconds), { ...field, type: binding ? 'number' : field.type });
+    s.runtime.setField(form, timerRunningKey(name), next.running ? 'true' : '');
+  }
+
+  /** One second of the host's clock: every running Timer counts down, due queries refresh. */
+  function tick(s: Session): void {
+    for (const row of s.flat?.tables.form ?? []) {
+      const field = s.flat?.fields.get(row.node);
+      if (row.kind !== 'timer' || !field) continue;
+      if (s.runtime.field(field.form, timerRunningKey(field.name)) === 'true') timer(s, row, field, 'tick');
+    }
+    s.runtime.tick();
+  }
+
   /** Evaluates and flattens the parse result against the current state, as a new revision. */
   function render(message: string, s: Session, result: ParseResult, parseMs: number): OpenUIView {
-    s.runtime.sync(result);
+    s.runtime.sync(result, !s.done);
     const ctx = s.runtime.context();
     const evalErrors: LangError[] = [];
     const t0 = clock();
@@ -194,6 +237,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       streaming: !s.done,
       ctx,
       field: (form, name) => s.runtime.field(form, name),
+      submitted: (form) => s.submitted.has(form),
       stateVersion: s.runtime.version,
       memo: s.memo,
     });
@@ -202,6 +246,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       ...result.meta.errors.map((e) => toError(e, 'parser')),
       ...evalErrors.map((e) => toError(e, 'runtime')),
       ...s.runtime.takeErrors(),
+      ...s.runtime.toolErrors(),
       ...flat.errors,
       ...s.actionErrors,
     ];
@@ -239,17 +284,24 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         flattenMs: t2 - t1,
       },
     };
+    s.rendered = s.runtime.version;
     return s.snapshot;
   }
 
   function update(message: string, content: string, done: boolean): OpenUIView {
     const s = session(message);
-    if (!content.startsWith(s.content) || (s.done && content !== s.content)) {
+    // A held-back marker line takes the line end before it out of the program
+    // (prompt.md §7.1): the same stream, which the parser reads again.
+    const trimmed = s.content.startsWith(content) && s.content.slice(content.length).trim() === '';
+    if ((!content.startsWith(s.content) && !trimmed) || (s.done && content !== s.content)) {
       // A new stream for this message: a fresh parser; typed values and state stay.
       s.parser = createStreamingParser(library.spec.schema, library.spec.root);
       s.chunks = 0;
     }
-    if (content === s.content && done === s.done && s.snapshot) return s.snapshot;
+    if (content === s.content && done === s.done && s.snapshot) {
+      // A query result or a mutation that settled since changes the page.
+      return s.rendered === s.runtime.version ? s.snapshot : render(message, s, s.parser.getResult(s.done), 0);
+    }
     if (content !== s.content) s.chunks += 1;
     s.content = content;
     s.done = done;
@@ -268,7 +320,9 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         const previous = sessions.get(base)?.snapshot;
         return previous ?? update(message, '', false);
       }
-      s.merged ??= mergeStatements(bridge.program(base), content, library.spec.root);
+      // Garbage collection starts at the `root` statement; a program without one
+      // keeps every statement (language.md §7).
+      s.merged ??= mergeStatements(bridge.program(base), content, 'root');
       return update(message, s.merged, true);
     },
     async act(message, node, kind, value) {
@@ -278,13 +332,24 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       // Controls are disabled while the message streams (language.md §4.6); edits wait with presses.
       if (!s.done) return { seq, ok: false, error: 'controls wait for the stream to end' };
       const rerender = () => render(message, s, s.parser.getResult(s.done), 0);
-      if (kind === 'edit') {
+      if (kind === 'edit' && node === '' && value === 'tick') {
+        tick(s);
+      } else if (kind === 'edit') {
         const field = s.flat.fields.get(node);
         if (!field) return { seq, ok: false, error: `${node} is not a field` };
-        s.runtime.setField(field.form, field.name, value, field.binding);
+        const row = s.flat.tables.form.find((r) => r.node === node);
+        if (row?.kind === 'timer' && isTimerCommand(value)) timer(s, row, field, value);
+        else s.runtime.setField(field.form, field.name, value, field);
       } else {
         const pressable = s.flat.pressables.get(node);
         if (!pressable) return { seq, ok: false, error: `${node} has no action` };
+        // A form submits only when every field passes its rules (language.md §5.4).
+        if (pressable.form && s.flat.tables.form.some((r) => r.form === pressable.form && r.error !== '')) {
+          s.submitted.add(pressable.form);
+          s.runtime.touch();
+          rerender();
+          return { seq, ok: false, error: `the form ${pressable.form} has fields that fail their rules` };
+        }
         s.actionErrors = [];
         // The component's own action expression, evaluated against the current
         // state before each step, so a step reads what earlier steps wrote even
@@ -309,6 +374,8 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         }
         s.actionErrors = s.runtime.takeErrors();
       }
+      // The ack refreshes the view, so it waits for the fetches this act started.
+      await s.runtime.settled();
       rerender();
       return { seq: s.runtime.events.length, ok: true, error: '' };
     },
@@ -316,7 +383,13 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     forget: (message) => void sessions.delete(message),
     sources: {
       openuiStream: ([url, run]) => streamProgram(url, run),
-      openuiView: ([message, text, done, base]) => bridge.view(message, text, done, base),
+      openuiView([message, text, done, base]) {
+        const view = bridge.view(message, text, done, base);
+        // Queries start when the stream ends; the view answers once they settled.
+        const runtime = sessions.get(message)?.runtime;
+        if (!runtime?.busy) return view;
+        return runtime.settled().then(() => bridge.view(message, text, done, base));
+      },
       openuiAct: ([message, node, kind, value]) => bridge.act(message, node, kind === 'edit' ? 'edit' : 'press', value),
     },
   };
