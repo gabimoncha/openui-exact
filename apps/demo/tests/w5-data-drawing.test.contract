@@ -25,8 +25,9 @@ test "the table and every chart type draw as their rows stream in, and no node i
     clock +100
   expect perf built "DefaultTableView" == 33
   // Grouped bars: two series, the first two months so far.
-  expect layout "default-1:sales/s-0/1" height >= 10
-  expect layout "default-1:sales/s-1/1" height >= 10
+  expect layout "default-1:sales/plot" height >= 100
+  expect tree has "default-1:sales/s-0/1"
+  expect tree has "default-1:sales/s-1/1"
   expect tree missing "default-1:sales/s-0/2"
   expect state ui.perf.retired == 0
   // The rest of the months join the same bar series, and the stacked bars
@@ -37,24 +38,24 @@ test "the table and every chart type draw as their rows stream in, and no node i
     clock +100
   expect perf built "DefaultTableView" == 0
   expect perf built "ChartBody" == 53
-  expect layout "default-1:sales/s-0/4" height >= 10
-  expect layout "default-1:readers/s-2/1" height >= 4
+  expect tree has "default-1:sales/s-0/4"
+  expect tree has "default-1:readers/s-2/1"
   expect state ui.perf.retired == 0
   clock +100
-  expect layout "default-1:temps/s-0" width >= 100
+  expect tree has "default-1:temps/s-0"
   expect tree has "default-1:temps/s-1/2"
   expect state ui.perf.retired == 0
   clock +100
-  expect layout "default-1:energy/s-2" height >= 10
+  expect tree has "default-1:energy/s-2"
   expect tree has "default-1:temps/s-1/5"
   expect tree missing "default-1:sizes"
   expect state ui.perf.retired == 0
   clock +100
   expect tree has "default-1:sizes/s-0/7"
-  expect layout "default-1:sources/s-2" width >= 20
+  expect tree has "default-1:sources/s-2"
   expect state ui.perf.retired == 0
   clock +100
-  expect layout "default-1:tickets/s-3" width >= 5
+  expect tree has "default-1:tickets/s-3"
   expect text "default-1:waiting" == "No data yet"
   expect state ui.perf.retired == 0
   clock +100
@@ -62,7 +63,21 @@ test "the table and every chart type draw as their rows stream in, and no node i
   expect state ui.errors == []
   expect state ui.perf.retired == 0
 
-test "a point is picked by pointer or by the Previous and Next buttons, and the Data button shows every value"
+// Catches: a mark that streams in with no height or width. The iOS host draws
+// an svg's shapes inside the svg's own view, so a shape has no box there.
+test "each mark of the streamed charts has real geometry" on web, macos, android
+  tap "demo-library-default"
+  clock +700
+  expect layout "default-1:sales/s-0/1" height >= 10
+  expect layout "default-1:sales/s-1/1" height >= 10
+  expect layout "default-1:sales/s-0/4" height >= 10
+  expect layout "default-1:readers/s-2/1" height >= 4
+  expect layout "default-1:temps/s-0" width >= 100
+  expect layout "default-1:energy/s-2" height >= 10
+  expect layout "default-1:sources/s-2" width >= 20
+  expect layout "default-1:tickets/s-3" width >= 5
+
+test "a point is picked by pointer or by the Previous and Next buttons, and the Data button shows every value" on web, macos, android
   tap "demo-library-default"
   clock +700
   expect text "default-1:sales/readout" == " "
@@ -85,3 +100,13 @@ test "a point is picked by pointer or by the Previous and Next buttons, and the 
   clock data
   expect tree has "default-1:sales/data"
   expect text "default-1:sales/data" == "monthsalescostJan3022Feb4530Mar3828Apr5235May6140"
+
+// iOS has no box for a shape, so the drive presses the plot where March's
+// column is, as a finger does.
+test "a point is picked by a press on the plot" on ios
+  tap "demo-library-default"
+  clock +700
+  expect text "default-1:sales/readout" == " "
+  tap "default-1:sales/plot" at 162 100
+  clock data
+  expect text "default-1:sales/readout" == "Mar: sales 38, cost 28"

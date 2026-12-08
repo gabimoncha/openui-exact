@@ -11,13 +11,22 @@ test "an Svg draws its complete shapes before its viewBox arrives"
   clock data
   expect tree has "default-1:parts"
   // The two side Rects draw in the first group (r0), the G's circles in theirs (r2.0).
-  expect layout "default-1:parts/r0" height >= 20
-  expect layout "default-1:parts/r2.0" width >= 1
+  expect tree has "default-1:parts/r0"
+  expect tree has "default-1:parts/r2.0"
   // The Rect cut mid-arguments waits for the rest: its group (r3) is not drawn yet.
   expect tree missing "default-1:parts/r3"
   clock +100
-  expect layout "default-1:parts/r3" width >= 20
+  expect tree has "default-1:parts/r3"
   clock +100
   expect state ui.errors == []
   expect state ui.svg.0.viewBox == "0 0 240 160"
   expect state ui.svg.0.layers.1.opacity == 0.5
+
+// Catches: shapes that draw with no size. The iOS host draws an svg's shapes
+// inside the svg's own view, so a shape has no box there.
+test "the Svg's shapes have real geometry" on web, macos, android
+  tap "demo-library-default"
+  clock +300
+  expect layout "default-1:parts/r0" height >= 20
+  expect layout "default-1:parts/r2.0" width >= 1
+  expect layout "default-1:parts/r3" width >= 20
