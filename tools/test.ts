@@ -1,5 +1,6 @@
 // Runs the tests: `bun test` over packages/, then the demo's app.test.contract
-// on an Exact host through `answer stream` and `clock`, no server needed.
+// and apps/demo/tests/*.test.contract on an Exact host through `answer stream`
+// and `clock`, no server needed.
 //
 //   bun run test            web
 //   bun run test -- macos   macOS
@@ -47,8 +48,13 @@ if (host === 'web') {
   }
 }
 
-const code = await runHeld(`exact test ${host}`, [process.execPath, resolve(DEMO, 'exact.mjs'), 'test', host], {
-  cwd: DEMO,
-  env,
-});
+// app.test.contract, then each component group's suite in tests/.
+const files = ['app.test.contract', ...new Bun.Glob('tests/*.test.contract').scanSync({ cwd: DEMO })].sort((a, b) =>
+  a === 'app.test.contract' ? -1 : b === 'app.test.contract' ? 1 : a.localeCompare(b),
+);
+const code = await runHeld(
+  `exact test ${host}`,
+  [process.execPath, resolve(DEMO, 'exact.mjs'), 'test', host, ...files],
+  { cwd: DEMO, env },
+);
 process.exit(code);

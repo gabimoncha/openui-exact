@@ -1,0 +1,16 @@
+// An icon-only button; its label is the accessible name.
+use UINode from "../../shapes.contract"
+use formSymbol from "./field.contract"
+
+component DefaultIconButtonView
+  props
+    n: UINode
+    press: action
+  view
+    button press=press(n.id)
+      disabled=(n.disabled or not n.action)
+      buttonStyle=(n.variant == "outline" ? "bordered" : n.variant == "solid" ? "filled" : "borderless")
+      aria-label=n.label
+      align-self="flex-start"
+      testId=n.testId
+      image `symbol:${formSymbol(n.icon)}`

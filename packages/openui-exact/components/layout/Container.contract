@@ -1,0 +1,171 @@
+// What the generic container of each level (levels.contract) draws around a
+// container's children: its box, read from the node and its `layout` row, and
+// its chrome, the parts above the children that a surface adds (a tab bar, an
+// accordion item's disclosure button, a list item's marker and title). The
+// children themselves are the next level's, so they are never drawn here.
+use UINode, OpenUIView, LayoutProps from "../../shapes.contract"
+
+fn layoutOf(ui: OpenUIView, n: UINode): option<LayoutProps> = n.family == "layout" ? ui.layout.at(n.props) : none
+
+fn boxGap(g: string): number = match g {
+  case "none" => 0,
+  case "s" => 4,
+  case "l" => 16,
+  else => 8
+}
+
+fn boxAlign(a: string, direction: string): string = match a {
+  case "start" => "flex-start",
+  case "center" => "center",
+  case "end" => "flex-end",
+  else => direction == "row" ? "center" : "stretch"
+}
+
+fn boxJustify(j: string): string = match j {
+  case "center" => "center",
+  case "end" => "flex-end",
+  case "between" => "space-between",
+  else => "flex-start"
+}
+
+// A Card without a layout row (the fixtures library's) keeps the card's own padding.
+fn boxPadding(ui: OpenUIView, n: UINode): number = match layoutOf(ui, n) {
+  case some(l) => l.padding,
+  case none => n.surface == "card" ? 12 : 0
+}
+
+fn boxRadius(ui: OpenUIView, n: UINode): number = match layoutOf(ui, n) {
+  case some(l) => l.radius,
+  case none => n.surface == "card" ? 12 : 0
+}
+
+fn boxBorder(ui: OpenUIView, n: UINode): number = match layoutOf(ui, n) {
+  case some(l) => l.border ? 1 : 0,
+  case none => 0
+}
+
+// A Box tinted by a status colour draws that hue as its border.
+fn boxBorderColor(ui: OpenUIView, n: UINode): string = n.tone != "" ? n.tone : "-exact-separator"
+
+fn boxBackground(ui: OpenUIView, n: UINode): string = match layoutOf(ui, n) {
+  case some(l) => l.background != "" ? l.background : (n.surface == "soft" ? "-exact-secondary-background" : "transparent"),
+  case none => n.surface == "card" ? "-exact-secondary-background" : "transparent"
+}
+
+fn boxColumns(ui: OpenUIView, n: UINode): string = match layoutOf(ui, n) {
+  case some(l) => l.columns,
+  case none => ""
+}
+
+fn boxWidth(ui: OpenUIView, n: UINode): string = match layoutOf(ui, n) {
+  case some(l) => l.width != "" ? l.width : "auto",
+  case none => "auto"
+}
+
+fn boxHeight(ui: OpenUIView, n: UINode): string = match layoutOf(ui, n) {
+  case some(l) => l.height != "" ? l.height : "auto",
+  case none => "auto"
+}
+
+fn boxFlex(ui: OpenUIView, n: UINode): number = match layoutOf(ui, n) {
+  case some(l) => l.flex,
+  case none => 0
+}
+
+fn boxRole(n: UINode): string = match n.surface {
+  case "list" => "list",
+  case "listItem" => "listitem",
+  case "tab" => "tabpanel",
+  case "grid" => "group",
+  case "carousel" => "group",
+  case "pressable" => n.action ? "button" : "none",
+  else => "none"
+}
+
+// A Pressable tile with an action takes presses on its whole box, once its reply has ended.
+fn isPressable(n: UINode): bool = n.surface == "pressable" and n.action and not n.disabled
+
+// Whether a surface draws chrome above its children.
+fn hasChrome(n: UINode): bool = (n.surface == "card" and n.label != "") or n.surface == "tabs" or n.surface == "accordionItem" or n.surface == "listItem" or n.surface == "list"
+
+// The tab of Tabs node `id` that `picked` ("<id>=<index>" entries) names, within its tab count.
+fn tabOf(picked: string[], n: UINode): number = match first(picked.filter(p => p.startsWith(`${n.id}=`))) {
+  case some(p) => min(match parseNumber(p.slice(n.id.length + 1)) { case some(i) => i, case none => 0 }, max(0, n.childCount - 1)),
+  case none => 0
+}
+
+// An accordion item is open by default as its `open` prop says; each toggle flips it.
+fn isOpen(ui: OpenUIView, flipped: string[], n: UINode): bool = match layoutOf(ui, n) {
+  case some(l) => l.open != flipped.includes(n.id),
+  case none => flipped.includes(n.id)
+}
+
+// The range of children the next level draws: Tabs one tab, a closed accordion item none.
+fn bodyStart(picked: string[], n: UINode): number = n.surface == "tabs" ? n.childStart + tabOf(picked, n) : n.childStart
+
+fn bodyCount(ui: OpenUIView, picked: string[], flipped: string[], n: UINode): number = n.surface == "tabs" ? min(1, n.childCount) : (n.surface == "accordionItem" and not isOpen(ui, flipped, n) ? 0 : n.childCount)
+
+fn boxItems(ui: OpenUIView, n: UINode): string[] = match layoutOf(ui, n) {
+  case some(l) => l.items,
+  case none => []
+}
+
+fn boxMarker(ui: OpenUIView, n: UINode): string = match layoutOf(ui, n) {
+  case some(l) => l.marker,
+  case none => ""
+}
+
+fn listMarker(marker: string, i: number): string = match marker {
+  case "none" => "",
+  case "number" => `${i + 1}.`,
+  else => "•"
+}
+
+component ContainerChrome
+  props
+    n: UINode
+    ui: OpenUIView
+    tab: number
+    open: bool
+    pick: action
+    toggle: action
+  view
+    column gap=4
+      if n.surface == "card" and n.label != ""
+        text n.label role="heading" aria-level=3 font="-exact-headline"
+      if n.surface == "tabs"
+        row role="tablist" gap=4 flex-wrap="wrap"
+          for t, i in ui.nodes.slice(n.childStart, n.childStart + n.childCount) key=t.id
+            button role="tab"
+              aria-selected=(i == tab)
+              aria-controls=t.testId
+              press=pick(n.id, i)
+              testId=`${n.testId}/tab-${i}`
+              text t.label
+      if n.surface == "accordionItem"
+        hr
+        button press=toggle(n.id)
+          aria-expanded=open
+          min-height=44
+          testId=`${n.testId}/toggle`
+          aria-label=n.label
+          display="flex"
+          align-items="center"
+          gap=8
+          text n.label flex=1 text-align="start" font="-exact-headline"
+          image (open ? "symbol:minus" : "symbol:add") alt=""
+      if n.surface == "listItem"
+        row gap=8 align-items="baseline" flex-wrap="wrap"
+          if boxMarker(ui, n) != ""
+            text boxMarker(ui, n) color="-exact-secondary-label" font-variant-numeric="tabular-nums"
+          column flex=1 flex-basis="10rem" min-width=0 gap=2
+            text n.label font="-exact-headline"
+            if n.secondary != ""
+              text n.secondary font="-exact-subheadline" color="-exact-secondary-label"
+      if n.surface == "list"
+        for s, i in boxItems(ui, n) key=i
+          row gap=8 align-items="baseline" role="listitem"
+            if listMarker(boxMarker(ui, n), i) != ""
+              text listMarker(boxMarker(ui, n), i) color="-exact-secondary-label"
+                font-variant-numeric="tabular-nums"
+            text s flex=1 min-width=0

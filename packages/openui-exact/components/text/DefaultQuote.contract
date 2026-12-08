@@ -1,0 +1,15 @@
+// A quotation or a callout beside a rule; the source under it.
+use UINode from "../../shapes.contract"
+
+component DefaultQuoteView
+  props
+    n: UINode
+  view
+    column testId=n.testId
+      role="blockquote"
+      gap=4
+      padding-left=12
+      border-left="3px solid -exact-separator"
+      text n.label markup="markdown"
+      if n.secondary != ""
+        text `— ${n.secondary}` font="-exact-footnote" color="-exact-secondary-label"

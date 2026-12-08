@@ -1,0 +1,27 @@
+// Two to four short choices in a row: the platform's segmented control.
+use UINode, OpenUIView from "../../shapes.contract"
+
+component DefaultSegmentedControlView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        row role="radiogroup"
+          aria-label=f.name
+          align-self=(f.block ? "stretch" : "flex-start")
+          max-width="100%"
+          flex-wrap="wrap"
+          testId=n.testId
+          for o in f.options key=o.value
+            button role="radio"
+              aria-checked=(f.value == o.value)
+              press=edit(n.id, o.value)
+              disabled=n.disabled
+              flex=(f.block ? 1 : 0)
+              testId=`${n.testId}/${o.value}`
+              text o.label
+      case none
+        text n.label testId=n.testId

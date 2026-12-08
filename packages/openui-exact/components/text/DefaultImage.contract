@@ -1,0 +1,29 @@
+// A picture from an address, at its aspect ratio, filling or fitting its box.
+use UINode, OpenUIView from "../../shapes.contract"
+
+fn corner(size: string): number = match size {
+  case "sm" => 4,
+  case "md" => 8,
+  case "lg" => 12,
+  case "xl" => 16,
+  case "full" => 9999,
+  case "" => 0,
+  else => match parseNumber(size) { case some(r) => r, case none => 0 }
+}
+
+component DefaultImageView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    match (n.family == "text" ? ui.text.at(n.props) : none)
+      case some(t)
+        image t.url alt=n.label
+          testId=n.testId
+          width="100%"
+          aspect-ratio=(t.ratio > 0 ? t.ratio : 1.5)
+          object-fit=(n.variant == "contain" ? "contain" : "cover")
+          border-radius=corner(n.size)
+          overflow="hidden"
+      case none
+        text n.label testId=n.testId color="-exact-secondary-label"

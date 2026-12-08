@@ -32,6 +32,8 @@ const bridgeOf = (message: string) => (message.startsWith('default-') ? defaultB
 const sources: Sources = {
   openuiView: (args) => bridgeOf(args[0]).sources.openuiView(args),
   openuiAct: (args) => bridgeOf(args[0]).sources.openuiAct(args),
+  // A finished reply kept on screen: its program as the bridge holds it, ended.
+  openuiLast: ([message]) => bridgeOf(message).view(message, bridgeOf(message).program(message), true),
   openuiStream: ([path, run]) => streamProgram(`${ORIGIN}${path}`, run),
 };
 export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native);

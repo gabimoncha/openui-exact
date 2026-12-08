@@ -3,6 +3,8 @@
 // The spec is the vendored library.json, unchanged; each adapter reads its
 // component's props as the generated `FixturesProps` types them.
 import spec from '../../../../fixtures/spec/1.0/library.json';
+import { isRequired, validate } from '../runtime/forms.ts';
+import { blankRow } from './adapters/forms.ts';
 import type { FixturesProps } from './generated/fixtures.ts';
 import { defineLibrary } from './library.ts';
 import { elements, isNumeric, list, oneOf, text } from './props.ts';
@@ -38,45 +40,38 @@ export const fixturesAdapters: AdapterMap<FixturesProps> = {
   Button: control(({ props }) => ({
     node: { label: text(props.label), variant: oneOf(props.variant, ['primary', 'secondary'], 'secondary') },
   })),
-  Input: control(({ props, form, field }) => {
+  Input: control(({ props, form, field, submitted }) => {
     const name = text(props.name);
+    const value = field(name) ?? text(props.value);
     return {
       node: { label: name },
       family: {
         name: 'form',
         row: {
-          form,
-          name,
-          kind: 'text',
-          value: field(name) ?? text(props.value),
+          ...blankRow(form, name, 'text'),
+          value,
           placeholder: text(props.placeholder),
-          options: [],
-          checked: false,
-          required: (props.rules as { required?: unknown } | null)?.required === true,
-          error: '',
+          required: isRequired(props.rules),
+          error: validate(value, props.rules),
+          submitted: submitted === true,
         },
       },
     };
   }),
-  Select: control(({ props, form, field }) => {
+  Select: control(({ props, form, field, submitted }) => {
     const name = text(props.name);
     return {
       node: { label: name },
       family: {
         name: 'form',
         row: {
-          form,
-          name,
-          kind: 'select',
+          ...blankRow(form, name, 'select'),
           value: field(name) ?? text(props.value),
-          placeholder: '',
           options: elements(props.items, 'SelectItem').map((item) => ({
             value: text(item.props.value),
             label: text(item.props.label),
           })),
-          checked: false,
-          required: false,
-          error: '',
+          submitted: submitted === true,
         },
       },
     };

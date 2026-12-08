@@ -1,0 +1,13 @@
+// A heading; its size picks the text style and the heading level.
+use UINode from "../../shapes.contract"
+use titleLevel, ink from "./Tokens.contract"
+
+component DefaultTitleView
+  props
+    n: UINode
+  view
+    text n.label testId=n.testId
+      role="heading"
+      aria-level=titleLevel(n.size)
+      color=ink(n.tone)
+      font=(n.size == "sm" ? "-exact-headline" : n.size == "md" ? "-exact-title3" : n.size == "xl" ? "-exact-title1" : n.size == "2xl" ? "-exact-large-title" : n.size == "3xl" ? "-exact-large-title" : "-exact-title2") // no-tells: each choice is a text style

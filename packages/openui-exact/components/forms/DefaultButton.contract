@@ -1,0 +1,22 @@
+// A button that runs the node's action; without one it sends its label to the
+// assistant (the bridge makes that plan). `variant` picks the platform's
+// button style, `tone` "danger" makes it destructive, and `align` "stretch"
+// fills the row. A native button keeps the platform's accent and text size,
+// so "success" and `size` draw as the default.
+use UINode from "../../shapes.contract"
+use formSymbol from "./field.contract"
+
+component DefaultButtonView
+  props
+    n: UINode
+    press: action
+  view
+    button press=press(n.id)
+      disabled=(n.disabled or not n.action)
+      buttonStyle=(n.variant == "outline" ? "bordered" : n.variant == "soft" ? "bordered-tinted" : n.variant == "ghost" ? "borderless" : "filled")
+      destructive=(n.tone == "danger")
+      align-self=(n.align == "stretch" ? "stretch" : "flex-start")
+      testId=n.testId
+      if n.icon != ""
+        image `symbol:${formSymbol(n.icon)}`
+      text n.label
