@@ -1,0 +1,119 @@
+// The chat demo: a scenario reply that renders chunk by chunk, a send to the
+// assistant that starts the follow-up turn, an edit patch that keeps the page
+// it edits until it ends, and live mode through the replay server's proxy.
+// The streams are cut from fixtures/streams/dashboard.jsonl and edit-patch.jsonl,
+// shortened, each cut mid-statement as a model sends them.
+answer fetch "http://127.0.0.1:4350/live" with 200 { "available": false, "model": "" }
+answer stream "http://127.0.0.1:4350/stream?name=dashboard" with 200
+  event { "t": "root = Col([header, kpis, revenue, weekdayButton], 6)\nheader = Col([Title(\"Coffee roaster sales\", \"xl\"), Caption(\"Sample data\")], 1)\nkp" }
+  event { "t": "is = Grid([revenueKpi, ordersKpi], 2, 150, 3)\nrevenueKpi = Card([Caption(\"Revenue\"), Title(\"$28,640\", \"2xl\")], \"soft\", 1, 4)\nordersKpi = Card([Capt" } after 100
+  event { "t": "ion(\"Orders\"), Title(\"895\", \"2xl\")], \"soft\", 1, 4)\nrevenue = Card([Title(\"Monthly revenue\", \"lg\"), revenueChart], \"outline\", 3, 4)\nrevenueChart = Chart(\"bar\", [{month: \"Jan\", Revenue: 18200}, {month: \"Feb\", Revenue: 19650}], \"month\", [\"Revenue\"])\n" } after 200
+  event { "t": "weekdayButton = Button(\"Add sales by weekday\", @ToAssistant(\"Add a sales by weekday chart\"), \"outline\")\n" } after 300
+  event "" name "end" after 400
+answer stream "http://127.0.0.1:4350/stream?name=edit-patch" with 200
+  event { "t": "root = Col([header, kpis, revenue, weekdaySales], 6)\nweekdaySales = Card([Title(\"Sales by weekday\", \"lg\"), weekdayChart], \"outline\", 3, 4)\nweekdayChart = Chart(\"bar\", [{day: \"Mon\", Rev" }
+  event { "t": "enue: 3890}, {day: \"Tue\", Revenue: 3540}], \"day\", [\"Revenue\"])\n" } after 100
+  event "" name "end" after 200
+
+// Catches: a reply that renders only at its end, or a chunk that tears down
+// and rebuilds the nodes drawn before it.
+test "a scenario reply renders at each chunk and keeps every node it drew"
+  tap "demo-scenario-dashboard"
+  clock data
+  expect text "default-1:prompt" == "A sales dashboard for a coffee roaster: four KPI cards, monthly revenue as a chart, the top products in a table, and a button that asks you to add sales by weekday."
+  expect tree has "default-1:header"
+  expect tree missing "default-1:revenueKpi"
+  expect state ui.perf.retired == 0
+  clock +100
+  expect tree has "default-1:revenueKpi"
+  expect tree missing "default-1:revenue"
+  expect state ui.perf.retired == 0
+  clock +100
+  expect tree has "default-1:revenueChart"
+  expect tree missing "default-1:weekdayButton"
+  expect state ui.perf.retired == 0
+  clock +100
+  expect tree has "default-1:weekdayButton"
+  expect state ui.perf.retired == 0
+  clock +100
+  expect text "demo-status" == "4 chunks, 15 nodes, done"
+  expect state ui.errors == []
+  // The perf overlay: counts on every host; under the driver's frozen clock no ms.
+  tap "demo-perf-toggle"
+  clock data
+  expect text "demo-perf-counts" == "4 chunks · 15 nodes · created 0 · retired 0"
+  expect text "demo-perf-timing" == "parse + eval + flatten: n/a (virtual clock)"
+
+// Catches: a send to the assistant that never reaches the next turn, and an
+// edit patch drawn alone instead of over the page it edits.
+test "a send to the assistant starts the follow-up, which keeps the page while its patch streams"
+  tap "demo-scenario-dashboard"
+  clock +400
+  tap "default-1:weekdayButton"
+  clock data
+  expect text "demo-event-1" == "Sent: Add a sales by weekday chart"
+  clock +400
+  clock data
+  expect text "default-2:prompt" == "Add a sales by weekday chart"
+  expect text "default-1:status" == "4 chunks, 15 nodes, done · edited below"
+  expect text "default-1:event-1" == "Sent: Add a sales by weekday chart"
+  // While the patch streams, the follow-up shows the page it edits, drawn
+  // once: the turn above folds its reply into this one.
+  expect state stream.done == false
+  expect state stream.chunks == 1
+  expect state ui.nodes.0.testId == "default-1:root"
+  expect tree has "default-1:weekdayButton"
+  expect tree has "default-1:revenueChart"
+  expect tree missing "default-2:weekdaySales"
+  clock +200
+  // At the end the patch merges: the new card joins, the button it dropped goes.
+  expect tree has "default-2:weekdaySales"
+  expect tree has "default-2:weekdayChart"
+  expect tree has "default-2:revenueKpi"
+  expect tree missing "default-2:weekdayButton"
+  expect state ui.errors == []
+  expect text "demo-status" == "2 chunks, 17 nodes, done"
+
+// Catches: the recorded Edit scenario stopping after the dashboard.
+test "the Edit scenario plays the dashboard, then its patch"
+  tap "demo-scenario-edit-patch"
+  clock +400
+  expect tree has "default-1:weekdayButton"
+  clock +800
+  clock data
+  expect text "default-2:prompt" == "Add a chart of sales by weekday under the revenue chart."
+  clock +200
+  expect tree has "default-2:weekdaySales"
+
+// Catches: a live control shown when the server has no gateway key.
+test "without a gateway key the demo offers recordings only"
+  clock data
+  expect tree missing "demo-mode-live"
+  expect tree missing "demo-prompt"
+  expect tree has "demo-speed-1"
+
+// Catches: live mode that draws nothing of the model's stream, or hides why the gateway refused.
+test "live mode streams the proxy's reply and shows a gateway refusal"
+  answer fetch "http://127.0.0.1:4350/live" with 200 { "available": true, "model": "mock/model" }
+  answer stream "http://127.0.0.1:4350/live" method POST with 200
+    event { "t": "root = Col([title, note])\ntitle = Title(\"Hello from the m" }
+    event { "t": "odel\", \"lg\")\nnote = Text(\"Live\")\n" } after 100
+    event "" name "end" after 200
+  clock data
+  tap "demo-mode-live"
+  expect tree missing "demo-speed-1"
+  type "demo-prompt" "Say hello"
+  tap "demo-send"
+  clock data
+  expect text "default-1:prompt" == "Say hello"
+  expect text "default-1:title" == "Hello from the m"
+  expect tree missing "default-1:note"
+  clock +200
+  expect text "default-1:note" == "Live"
+  expect text "demo-status" == "2 chunks, 3 nodes, done"
+  answer stream "http://127.0.0.1:4350/live" method POST with 200
+    event { "message": "the gateway refused the request" } name "error"
+  type "demo-prompt" "Again"
+  tap "demo-send"
+  clock data
+  expect text "demo-status" == "0 chunks, 0 nodes, done · the gateway refused the request"
