@@ -1,0 +1,9 @@
+https://github.com/wenod/openui-lang
+ae21983c2754a44d7ef02f576227cadeedf58559
+
+MIT, see LICENSE. The cases of tests/spec_1_1.rs and tests/hostile.rs, transcribed from
+Rust asserts into data (each case names its Rust test in `test`); where a case had to
+change to run through a host bridge, its `note` says how.
+
+spec_1_1.json  tests/spec_1_1.rs
+hostile.json   tests/hostile.rs

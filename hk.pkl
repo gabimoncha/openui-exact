@@ -3,7 +3,14 @@ amends "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Config.
 import "package://github.com/jdx/hk/releases/download/v2.15.0/hk@2.15.0#/Builtins.pkl"
 
 // Vendored and generated files keep their bytes.
-local untouched = List("fixtures/spec/**", "fixtures/streams/**", "apps/demo/exact.mjs", "apps/demo/.vscode/**")
+local untouched = List(
+  "fixtures/spec/**",
+  "fixtures/streams/**",
+  "fixtures/upstream/**",
+  "packages/conformance/fixtures/prompts/**",
+  "apps/demo/exact.mjs",
+  "apps/demo/.vscode/**"
+)
 
 local scripts = List("**/*.ts", "**/*.mjs")
 
