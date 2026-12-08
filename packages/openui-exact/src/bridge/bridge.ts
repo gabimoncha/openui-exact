@@ -4,9 +4,13 @@
 // or an edit and the consumer's mutation then refreshes the view.
 import {
   createStreamingParser,
+  evaluateElementProps,
   evaluateRoot,
+  isElementNode,
   markReactive,
   mergeStatements,
+  type ActionPlan,
+  type ElementNode,
   type OpenUIError as LangError,
   type ParseResult,
   type StreamParser,
@@ -87,6 +91,24 @@ const toError = (e: ValidationError | LangError, source: string): OpenUIError =>
   hint: 'hint' in e ? (e.hint ?? '') : '',
   severity: e.severity ?? '',
 });
+
+const isPlan = (value: unknown): value is ActionPlan =>
+  !!value && typeof value === 'object' && Array.isArray((value as ActionPlan).steps);
+
+/** The element with `componentId` in a parsed (not yet evaluated) tree. */
+function findElement(root: ElementNode | null, componentId: string): ElementNode | null {
+  if (!root || !componentId) return null;
+  const queue: unknown[] = [root];
+  for (let at = 0; at < queue.length; at++) {
+    const value = queue[at];
+    if (isElementNode(value)) {
+      if (value.componentId === componentId) return value;
+      queue.push(...Object.values(value.props));
+    } else if (Array.isArray(value)) queue.push(...value);
+    else if (value && typeof value === 'object') queue.push(...Object.values(value));
+  }
+  return null;
+}
 
 /** The schema context lang-core's evaluator reads: which props are `$binding<T>`. */
 function bindingContext(library: OpenUILibrary) {
@@ -238,15 +260,26 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         const pressable = s.flat.pressables.get(node);
         if (!pressable) return { seq, ok: false, error: `${node} has no action` };
         s.actionErrors = [];
-        const count = pressable.plan.steps.length;
-        for (let i = 0; i < count; i++) {
-          // The plan as the current state evaluates it, so this step reads what earlier steps wrote.
-          const step = (i === 0 ? pressable : s.flat.pressables.get(node))?.plan.steps[i];
-          if (!step) break;
+        // The component's own action expression, evaluated against the current
+        // state before each step, so a step reads what earlier steps wrote even
+        // when they hide the control itself.
+        const source = findElement(s.parser.getResult(s.done).root, pressable.component);
+        const planNow = (): ActionPlan => {
+          if (!source) return pressable.plan;
+          const evaluated = evaluateElementProps(source, {
+            ctx: s.runtime.context(),
+            library: reactive,
+            store: s.runtime.store,
+          }).props.action;
+          return isPlan(evaluated) ? evaluated : pressable.plan;
+        };
+        let plan = pressable.plan;
+        for (let i = 0; i < plan.steps.length; i++) {
+          const step = plan.steps[i]!;
           const before = s.runtime.version;
           const go = await s.runtime.step(step, { node, label: pressable.label, form: pressable.form });
           if (!go) break;
-          if (s.runtime.version !== before && i + 1 < count) rerender();
+          if (s.runtime.version !== before) plan = planNow();
         }
         s.actionErrors = s.runtime.takeErrors();
       }

@@ -130,6 +130,19 @@ describe('actions', () => {
     });
   });
 
+  test('an action runs every step even when an earlier step hides its button', async () => {
+    // Bug: steps after the first were read from the rendered tree, so once @Set hid
+    // the button, @ToAssistant was skipped and the press still reported ok.
+    const bridge = createOpenUIBridge({ library: fixturesLibrary });
+    const text =
+      '$done = false\nroot = Stack([$done ? Text("Thanks") : submit])\nsubmit = Button("Submit", Action([@Set($done, true), @ToAssistant("Submitted")]))\n';
+    const view = bridge.view('h', text, true);
+    expect((await press(bridge, view, 'submit')).ok).toBe(true);
+    const after = bridge.view('h', text, true);
+    expect(after.events.map((e) => e.message)).toEqual(['Submitted']);
+    expect(after.nodes.map((n) => n.label)).toContain('Thanks');
+  });
+
   test('a later step reads the state an earlier step of the same action wrote', async () => {
     // Bug: the plan was evaluated before the tap, so @ToAssistant sent the old $v.
     const bridge = createOpenUIBridge({ library: fixturesLibrary });
