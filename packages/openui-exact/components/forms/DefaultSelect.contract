@@ -25,6 +25,7 @@ component DefaultSelectView
             aria-describedby=(showsError(f, touched) ? `${n.testId}/error` : "")
             disabled=n.disabled
             testId=n.testId
+            min-height=44
             option (f.placeholder != "" ? f.placeholder : "Choose…") value=""
             for o in f.options key=o.value
               option o.label value=o.value

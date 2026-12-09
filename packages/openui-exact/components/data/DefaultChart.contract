@@ -79,6 +79,8 @@ component ChartBody
           aria-label="Previous point"
           testId=`${n.testId}/prev`
           buttonStyle="borderless"
+          min-width=44
+          min-height=44
           text "‹"
         // A space keeps the line's height while no point is picked.
         text (active < 0 ? " " : said(c, active)) role="status"
@@ -93,6 +95,8 @@ component ChartBody
           aria-label="Next point"
           testId=`${n.testId}/next`
           buttonStyle="borderless"
+          min-width=44
+          min-height=44
           text "›"
         button press=toggleData
           aria-expanded=data
