@@ -1,12 +1,21 @@
 // A trigger, text or a symbol, that opens a small native panel: a popover on
 // the web and the desktop, the system's on iOS. Escape or a tap outside closes it.
 // The panel draws its runs as plain text: a Badge or an Icon in it shows its words.
+// Android opens a popover that is no menu only when its author paints its
+// surface, so there the panel has its own background.
 use UINode, OpenUIView from "../../shapes.contract"
+
+shape PopoverPage
+  platform: string
+
+style PaintedPanel
+  background-color="-exact-secondary-background" border-radius=12
 
 component DefaultPopoverView
   props
     n: UINode
     ui: OpenUIView
+  resource page = exactPage() as shape PopoverPage
   view
     row testId=n.testId
       button popovertarget=`${n.testId}/panel`
@@ -21,6 +30,7 @@ component DefaultPopoverView
       column id=`${n.testId}/panel`
         popover="auto"
         testId=`${n.testId}/panel`
+        class=(page.platform == "android" ? PaintedPanel : none)
         padding=12
         gap=4
         max-width="20rem"
