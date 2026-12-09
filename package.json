@@ -15,6 +15,7 @@
     "dev": "bun tools/dev.ts",
     "test": "bun tools/test.ts",
     "test:e2e": "E2E_TELEMETRY_DISABLED=1 e2e run",
+    "agent:smoke": "bun tools/agent-smoke.ts",
     "check": "bun tools/check.ts",
     "fix": "bun tools/fix.ts",
     "build": "bun packages/openui-exact/build.ts",

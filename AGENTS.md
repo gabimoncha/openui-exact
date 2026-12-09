@@ -16,16 +16,17 @@ An OpenUI Lang renderer for Expo Exact: `packages/openui-exact` streams OpenUI L
 
 ## Commands
 
-| Command             | Use                                                                                                                                  |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `mise run setup`    | Install packages and git hooks, ready the pinned Exact, build the package, ready the web host.                                       |
-| `mise run check`    | Generated files, lint, format, Contract build and format, `tsc`, OpenUI Lang, wire formats, no-tells. Run it before you report done. |
-| `mise run fix`      | Fix what lint can fix and format every file, Contract included.                                                                      |
-| `mise run gen`      | Regenerate every generated file from its source.                                                                                     |
-| `mise run test`     | `bun test`, then the demo's Exact tests on the web (`-- macos` for macOS).                                                           |
-| `mise run test:e2e` | The demo's user journeys in a browser with e2e; starts `dev` itself.                                                                 |
-| `mise run dev`      | Serve the demo on the web with the replay server.                                                                                    |
-| `mise run prompt`   | Print a library's system prompt.                                                                                                     |
+| Command                | Use                                                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mise run setup`       | Install packages and git hooks, ready the pinned Exact, build the package, ready the web host.                                                  |
+| `mise run check`       | Generated files, lint, format, Contract build and format, `tsc`, OpenUI Lang, wire formats, no-tells, doc links. Run it before you report done. |
+| `mise run fix`         | Fix what lint can fix and format every file, Contract included.                                                                                 |
+| `mise run gen`         | Regenerate every generated file from its source.                                                                                                |
+| `mise run test`        | `bun test`, then the demo's Exact tests on the web (`-- macos` for macOS).                                                                      |
+| `mise run test:e2e`    | The demo's user journeys in a browser with e2e; starts `dev` itself.                                                                            |
+| `mise run agent:smoke` | Follows `docs/agents/` on the web: starts `dev`, drives a stream with Exact's agent, reads `tree`, `perf` and `state`.                          |
+| `mise run dev`         | Serve the demo on the web with the replay server.                                                                                               |
+| `mise run prompt`      | Print a library's system prompt.                                                                                                                |
 
 Each task has a `bun run` twin with the same name, for a clone without mise.
 
@@ -33,7 +34,8 @@ Each task has a `bun run` twin with the same name, for a clone without mise.
 
 - Adding a component, a library, or a bridge or runtime feature: `docs/agents/architecture.md`.
 - Running, driving, or measuring the demo on a host: `docs/agents/dev-runtime.md`.
-- Changing a lint or format rule, a git hook, or an e2e journey: `docs/agents/checks.md`.
+- Changing a lint or format rule, a git hook, an e2e journey, or `agent:smoke`: `docs/agents/checks.md`.
+- Writing a system prompt, or checking OpenUI Lang a model wrote: `docs/prompting.md`.
 
 ## Project map
 

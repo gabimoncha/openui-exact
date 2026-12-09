@@ -8,6 +8,8 @@ The repo has no CI. Three local commands are the gates, and git hooks run the fa
 | `bun run test`     | `bun test`, then the demo's `app.test.contract` on an Exact host, driven by `answer stream` and `clock`. The deterministic suite, on every host Exact has.       |
 | `bun run test:e2e` | The demo's user journeys in a real browser with e2e (`e2e.config.ts`, `apps/demo/e2e/`). e2e starts `bun run dev` on a free port and stops it when the run ends. |
 
+`bun run agent:smoke` (`tools/agent-smoke.ts`) proves that `dev-runtime.md` works for an agent on the web host. It starts `bun run dev`, plays the Order recording with `agent web --json`, waits with `clock until` for a mid-stream state and for the stream's end, and reads `tree`, `perf`, `state ui.perf` and `state ui.errors`, and a screenshot. It fails on a failed op, an error in `ui.errors`, a non-zero `ui.perf.retired`, a missing streamed testId, or an empty screenshot, and stops `dev` either way. It needs the test browser: `bun run setup:web --browser`, or `CHROME`. When you change a step of `dev-runtime.md`'s Drive section, change the smoke with it.
+
 ## Tools
 
 - polylint (`poly`, a repo devDependency) lints and formats every file but Contract. `poly.toml` holds the excluded paths; `.oxlintrc.json` (the JS/TS rules) and `.oxfmtrc.json` (the format) are poly's config for its oxc engine. `poly lint` fails on errors only: keep a rule you enforce at `error` in `.oxlintrc.json`. The quality, ast-grep and Markdown findings are warnings.

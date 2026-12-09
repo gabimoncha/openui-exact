@@ -46,8 +46,12 @@ run = "bun tools/test.ts"
 description = "Run the demo's user journeys in a browser with e2e, which starts `bun run dev` itself"
 run = "e2e run"
 
+[tasks."agent:smoke"]
+description = "Follow docs/agents/ on the web host: start dev, drive a stream with Exact's agent, read tree, perf and state"
+run = "bun tools/agent-smoke.ts"
+
 [tasks.check]
-description = "Generated files, poly lint and format, Contract build and format, tsc, no-tells, OpenUI Lang, wire formats, pack"
+description = "Generated files, poly lint and format, Contract build and format, tsc, no-tells, OpenUI Lang, wire formats, doc links, pack"
 run = "bun tools/check.ts"
 
 [tasks.fix]

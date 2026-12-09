@@ -8,18 +8,35 @@
 
 ## Drive
 
-Exact's driver reads and taps the app with no `sleep()`. Run it from `apps/demo`. `--url` drives the page the dev loop serves; without it the driver builds and serves its own copy.
+Exact's driver reads and taps the app with no `sleep()`. It drives a headless Chrome: `bun run setup:web --browser` downloads Playwright's Chromium, or `CHROME` names a Chrome or Chromium binary. Run it from `apps/demo`. `--url` drives the page the dev loop serves; without it the driver builds and serves its own copy. `bun run agent:smoke` runs these steps and checks each reply.
 
 ```sh
 bun exact.mjs agent web --url <dev url> --json \
   "tap demo-stream" \
   'clock until state ui.nodes.3.id == "root/details" within 15000' \
-  "state ui.perf" \
+  "state ui.streaming" \
   'clock until state ui.streaming == false within 15000' \
-  "state ui.errors" "screenshot /tmp/final.png"
+  "tree" "perf" "state ui.perf" "state ui.errors" "screenshot /tmp/final.png"
 ```
 
-- `clock until state <path> == <JSON> within <ms>` waits for a stream state; `state ui.<field>` reads the bridge's snapshot.
+With `--json`, the driver prints one JSON reply per op, in order, and exits 1 when an op fails, such as a `clock until` that runs out. On the Order recording these read:
+
+```text
+{"at":[59.671875,182.59375],"tapped":25,"target":"demo-stream",…}
+{"clock":0,"real":2382,"until":"met","value":"root/details"}
+true
+{"clock":0,"real":1439,"until":"met","value":false}
+{"generation":1,…,"nodes":[{"id":1,"type":"View","depth":0,"props":{"testId":"demo",…},"children":[2]},…]}
+{"target":null,…,"sites":[{"site":0,"instances":1,"live":1,"created":1,"retired":0,…},…]}
+{"chunks":93,"nodeCount":14,"created":0,"retired":0,"parseMs":0,"evalMs":0,"flattenMs":0}
+[]
+{…,"screenshot":"/tmp/final.png","w":420,"h":900}
+```
+
+- `clock until state <path> == <JSON> within <ms>` waits for a stream state on real time while Exact's clock stays frozen; `state <path>` reads one value of the app's state.
+- `tree` is the drawn view tree. Each OpenUI node's view carries its `testId` in `props`.
+- `perf` is Exact's count of views: for each view site, the views created, retired and live, and the list rows built and retired. `state ui.perf` is the bridge's count: `chunks`, `nodeCount`, the node ids `created` and `retired` by the last update, and timings, which read 0 under the driver's frozen clock. The bridge's `retired` is 0 at a recording's end; Exact's `retired` counts the leaf views whose branch changed while the reply streamed.
+- `screenshot <file>` writes a PNG of the page.
 - The snapshot is the agent hook: `ui.perf` (chunks, nodeCount, created and retired ids in the last update, timings when the bridge has a clock), `ui.errors` (the spec's error objects, `[]` when clean), `ui.state` (each `$variable` as JSON), `ui.events` (host events from `@ToAssistant`, `@OpenUrl`, custom actions).
 - The demo is a chat of turns. The scenario radios each start a turn: `demo-scenario-<name>` plays a Codex CLI recording of the default library (`dashboard`, `form`, `charts`, `table`, and `edit-patch`, which plays the dashboard, then its patch); `demo-library-fixtures` plays `order` (fixtures library) and `demo-library-default` plays `gallery` (every layout and text component; it overflows the screen). `demo-stream` plays the picked one again. The message is `demo-<run>` for `order` and `default-<run>` for the rest, and `app.ts` picks the bridge by that prefix. The current turn keeps `demo-status` and `demo-event-<n>`; an earlier one's are `<message>:status` and `<message>:event-<n>`, and each turn's user words are `<message>:prompt`.
 - A send to the assistant (`@ToAssistant`) in the dashboard, or any reply in live mode, starts the next turn 400 ms later as an edit patch over that reply. While the patch streams, `ui` is the edited reply's snapshot (its testIds keep the edited message), and the turn above shows only its status, ending `· edited below`.
@@ -33,7 +50,7 @@ bun exact.mjs agent web --url <dev url> --json \
 
 ## Test
 
-`app.test.contract` replaces the server with `answer stream` events and moves time with `clock +<ms>`, so each chunk lands at a known step. `bun run test` runs it on the web, `bun run test -- macos` on macOS, each under the heavy lock from start to end. The first web run provisions the test browser through Exact's setup, which downloads Playwright's Chromium unless `CHROME` names one; `setup:web` downloads none.
+`app.test.contract` replaces the server with `answer stream` events and moves time with `clock +<ms>`, so each chunk lands at a known step. `bun run test` runs it, and the suites in `apps/demo/tests/`, on the web; `bun run test -- macos`, `-- ios` or `-- android` runs them on that host. Each run holds the heavy lock from start to end. The first web run provisions the test browser through Exact's setup, which downloads Playwright's Chromium unless `CHROME` names one; `setup:web` downloads none.
 
 ## Editors
 
@@ -42,4 +59,6 @@ bun exact.mjs agent web --url <dev url> --json \
 
 ## Native hosts
 
-`bun run setup:macos` or `setup:ios` readies a host. Each native build, simulator run and `verify` goes through `bun run heavy -- <command>`; `bun run heavy -- --status` names the holder. The replay server needs to run for a live native session; `bun run dev -- --mac` starts it with Exact's `dev --mac`.
+`bun vendor/exact/scripts/exact.mjs setup --check --platform <macos|ios|android>` names what a host lacks; Exact installs no SDK. `bun run setup:macos`, `setup:ios` or `setup:android` readies a host. Each native build, simulator run and `verify` goes through `bun run heavy -- <command>`; `bun run heavy -- --status` names the holder.
+
+`bun run dev -- --mac`, `-- --ios` or `-- --android` starts the replay server with Exact's `dev --<flag>`, which builds the app, runs it, and reloads it on each save. It holds the heavy lock until it stops. `setup` and `test` take the host's name (`macos`, `ios`, `android`); `dev` takes Exact's flag.

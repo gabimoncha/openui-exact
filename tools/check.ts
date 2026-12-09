@@ -24,6 +24,8 @@
 //   with no error; so do the Intelligent UI examples under fixtures/upstream,
 //   when present, but for the ones that hold errors on purpose
 // - wire: each LibrarySpec file and recording matches its zod schema
+// - links: every relative link and anchor in the docs resolves
+//   (tools/check-links.ts)
 // - pack: an app with openui-exact installed from `bun pm pack` compiles
 import { Glob } from 'bun';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
@@ -204,6 +206,7 @@ const steps: Step[] = [
   ['no-tells', () => spawn([bun, resolve(exact, 'scripts/no-tells.mjs'), PACKAGE, DEMO])],
   ['oui-lint', ouiLint],
   ['wire', wire],
+  ['links', () => spawn([bun, 'tools/check-links.ts'])],
   ['pack', pack],
 ];
 
