@@ -1,11 +1,12 @@
-// A run of text; `variant` "heading" draws it as a heading.
+// A run of text; `variant` "heading" draws it as a heading. One text either
+// way, so a variant that streams in after the words keeps its view.
 use UINode from "../../shapes.contract"
 
 component FixturesTextView
   props
     n: UINode
   view
-    if n.variant == "heading"
-      text n.label testId=n.testId role="heading" aria-level=2 font="-exact-title3"
-    else
-      text n.label testId=n.testId
+    text n.label testId=n.testId
+      role=(n.variant == "heading" ? "heading" : "none")
+      aria-level=(n.variant == "heading" ? 2 : 0)
+      font=(n.variant == "heading" ? "-exact-title3" : "-exact-body") // no-tells: each choice is a text style
