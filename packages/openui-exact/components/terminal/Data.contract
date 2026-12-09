@@ -107,7 +107,7 @@ component TermDefaultChartView
           // Scatter: a bar per sample of each series, its x as the label; a
           // sample's dot (keyed by its row) names its row of the data table.
           if c.kind == "scatter"
-            for s in c.series key=s.key
+            for s, k in c.series key=s.key
               for i in range(s.values.length) key=i
                 for d in s.dots.filter(d => d.key == `${i}`) key=d.key
                   match c.points.at(d.point)
@@ -116,7 +116,7 @@ component TermDefaultChartView
                         label=termCell(p.cells, 0),
                         width=barWidth(c, s.values, i),
                         color=s.color,
-                        value=termCell(p.cells, 1)
+                        value=termCell(p.cells, k + 1)
                       )
                     case none
                       TermChartBar(
