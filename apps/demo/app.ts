@@ -9,6 +9,7 @@ import {
   extendLibrary,
   fixturesLibrary,
   streamProgram,
+  type OpenUIStream,
   type OpenUIView,
 } from 'openui-exact';
 import { z } from 'zod';
@@ -46,6 +47,7 @@ const bridgeOf = (message: string) => (message.startsWith('default-') ? defaultB
 // the time of each update that saw new text.
 const views = new Map<string, OpenUIView>();
 const times = new Map<string, number[]>();
+const errors = new Map<string, string>();
 
 function viewed(view: OpenUIView): OpenUIView {
   const before = views.get(view.message);
@@ -68,8 +70,13 @@ function percentile(sorted: number[], p: number): number {
 const ms = (n: number) => (n < 1 ? n.toFixed(2) : n.toFixed(1));
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** The perf overlay's two lines for a message. */
-function timing(message: string): Result<'demoTiming'> {
+/**
+ * What the demo shows about a message: the perf overlay's two lines, why its
+ * live reply stopped, and the live model ("" without live mode).
+ */
+async function info(message: string, liveModel: Promise<string>): Promise<Result<'demoInfo'>> {
+  const live = await liveModel;
+  const error = errors.get(message);
   const perf = views.get(message)?.perf;
   const counts = perf
     ? `${plural(perf.chunks, 'chunk')} · ${plural(perf.nodeCount, 'node')} · created ${perf.created} · retired ${perf.retired}`
@@ -82,6 +89,8 @@ function timing(message: string): Result<'demoTiming'> {
       p95 > 0
         ? `parse + eval + flatten p50 ${ms(percentile(sorted, 50))} ms · p95 ${ms(p95)} ms (${plural(sorted.length, 'update')})`
         : 'parse + eval + flatten: n/a (virtual clock)',
+    error: error ? ` · ${error}` : '',
+    live,
   };
 }
 
@@ -91,7 +100,11 @@ function timing(message: string): Result<'demoTiming'> {
  * words `q`, the current turn last. A default-library reply goes back as a
  * stored message: its program, and its `$state` as context.
  */
-function conversation(path: string): { messages: { role: 'user' | 'assistant'; content: string }[]; edit: boolean } {
+function conversation(path: string): {
+  messages: { role: 'user' | 'assistant'; content: string }[];
+  edit: boolean;
+  message: string;
+} {
   const query = new URLSearchParams(path.slice(path.indexOf('?') + 1));
   const turns = query.getAll('m');
   const words = query.getAll('q');
@@ -104,50 +117,55 @@ function conversation(path: string): { messages: { role: 'user' | 'assistant'; c
     const state = Object.fromEntries((views.get(message)?.state ?? []).map((s) => [s.name, JSON.parse(s.value)]));
     messages.push({ role: 'assistant', content: buildMessage({ content, context: { state } }) });
   });
-  return { messages, edit: query.get('e') === '1' };
+  return { messages, edit: query.get('e') === '1', message: turns.at(-1) ?? '' };
 }
 
-/** A live reply from the replay server's gateway proxy, read as its events arrive. */
-function liveStream(path: string, run: number): Promise<Result<'liveStream'>> | Result<'liveStream'> {
-  const empty = { text: '', done: false, chunks: 0, error: '' };
-  if (run === 0) return empty;
-  const state = { ...empty };
+/**
+ * A live reply from the replay server's gateway proxy, read as its events
+ * arrive. Why it stopped, from an `error` event, is kept by message for the
+ * status line (`demoTiming`).
+ */
+function liveStream(path: string, run: number): Promise<OpenUIStream> | OpenUIStream {
+  const state = { text: '', done: false, chunks: 0 };
+  if (run === 0) return state;
+  const body = conversation(path);
   return fetch(`${ORIGIN}/live?run=${run}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(conversation(path)),
+    body: JSON.stringify({ messages: body.messages, edit: body.edit }),
     exactStream(event: { type: string; data: string }) {
       if (event.type === 'end') state.done = true;
       else if (event.type === 'error') {
         state.done = true;
-        state.error = (JSON.parse(event.data) as { message: string }).message;
+        errors.set(body.message, (JSON.parse(event.data) as { message: string }).message);
       } else if (event.type === 'message' && event.data !== '') {
         state.text += (JSON.parse(event.data) as { t: string }).t;
         state.chunks += 1;
       }
       return { ...state };
     },
-  } as RequestInit) as unknown as Promise<Result<'liveStream'>>;
+  } as RequestInit) as unknown as Promise<OpenUIStream>;
 }
 
-/** Whether the replay server has a gateway key; no server or an error reads as no live mode. */
-async function demoLive(): Promise<Result<'demoLive'>> {
+/** The live model when the replay server has a gateway key, else ""; no server or an error reads as "". */
+async function probeLive(): Promise<string> {
   try {
     const response = await fetch(`${ORIGIN}/live`);
-    if (!response.ok) return { available: false, model: '' };
-    const info = (await response.json()) as { available?: unknown; model?: unknown };
-    return { available: info.available === true, model: typeof info.model === 'string' ? info.model : '' };
+    const live = response.ok ? ((await response.json()) as { available?: unknown; model?: unknown }) : {};
+    return live.available === true && typeof live.model === 'string' ? live.model || 'live' : '';
   } catch {
-    return { available: false, model: '' };
+    return '';
   }
 }
+// Asked once, at the first `demoInfo`: a data module may not fetch while it loads.
+let live: Promise<string> | null = null;
 
 const sources: Sources = {
   openuiView: (args) => viewed(bridgeOf(args[0]).view(...args)),
   openuiAct: (args) => bridgeOf(args[0]).sources.openuiAct(args),
-  openuiStream: ([path, run]) => streamProgram(`${ORIGIN}${path}`, run),
-  liveStream: ([path, run]) => liveStream(path, run),
-  demoLive: () => demoLive(),
-  demoTiming: ([message]) => timing(message),
+  // A recording plays from the replay server; `/live?…` posts the conversation to its proxy.
+  openuiStream: ([path, run]) =>
+    path.startsWith('/live?') ? liveStream(path, run) : streamProgram(`${ORIGIN}${path}`, run),
+  demoInfo: ([message]) => info(message, (live ??= probeLive())),
 };
 export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native);

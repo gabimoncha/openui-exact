@@ -21,23 +21,15 @@ shape Turn
   done: bool
   chunks: number
 
-// GET /live on the replay server: live mode needs the server's gateway key.
-shape LiveInfo
-  available: bool
-  model: string
-
-// A live reply's stream; `error` says why the gateway stopped.
-shape LiveStream
-  text: string
-  done: bool
-  chunks: number
-  error: string
-
-// The perf overlay's lines for the current reply, worded by app.ts: its
-// counts, and its parse + evaluate + flatten p50/p95 (n/a under a frozen clock).
-shape Timing
+// What app.ts words for the current reply: the perf overlay's counts and
+// parse + evaluate + flatten p50/p95 (n/a under a frozen clock), and why a
+// live reply stopped (" · <reason>", or ""). `live` is the live mode's model,
+// "" while the replay server has no gateway key (its GET /live).
+shape Info
   counts: string
   timing: string
+  error: string
+  live: string
 
 // What a press or an edit asks of the bridge, typed so the source takes only these.
 fn kind(k: ActionKind): ActionKind = k
@@ -71,21 +63,25 @@ component Demo
   // The turns before the current one, and the current one.
   state turns: Turn[] = []
   state cur = Turn(message="", prompt="", base="", rec="", live=false, text="", done=false, chunks=0)
-  state prev = cur
   derive all = turns.concat([cur])
-  resource liveInfo = demoLive() as shape LiveInfo
-  resource program = openuiStream(`/stream?name=${cur.rec}&speed=${speed}`, run) when !cur.live as shape OpenUIStream
-  resource live = liveStream(`/live?e=${cur.base == "" ? 0 : 1}${all.map(t => `&m=${t.message}&q=${encodeURIComponent(t.prompt)}`).join("")}`, run) when cur.live as shape LiveStream
+  // The chat once the current turn closes, with its stream as it stands.
+  derive closed = turns.concat([archived(cur, stream)])
+  // A recording, or in live mode the conversation, which app.ts posts to the proxy.
+  resource program = openuiStream(cur.live ? `/live?e=${cur.base == "" ? 0 : 1}${all.map(t => `&m=${t.message}&q=${encodeURIComponent(t.prompt)}`).join("")}` : `/stream?name=${cur.rec}&speed=${speed}`, run) as shape OpenUIStream
   // A resource whose request is not answered yet still holds the previous
   // turn's stream: the new turn reads nothing until its own arrives.
-  derive stream = cur.live ? (current(live) ? OpenUIStream(text=live.text, done=live.done, chunks=live.chunks) : OpenUIStream(text="", done=false, chunks=0)) : current(program) ? program : OpenUIStream(text="", done=false, chunks=0)
+  derive stream = current(program) ? program : OpenUIStream(text="", done=false, chunks=0)
   resource ui = openuiView(cur.message, stream.text, stream.done, cur.base) as shape OpenUIView
   resource past = openuiView(t.message, t.text, t.done, t.base) for t in turns key=t.message as shape OpenUIView
-  // The reply just before the current one, which the agent and the tests read
-  // as `last` and whose clock still ticks.
-  resource last = openuiView(prev.message, prev.text, prev.done, prev.base) when prev.message != "" as shape OpenUIView
-  resource timing = demoTiming(cur.message, ui.revision) when perfOn as shape Timing
-  mutation acted as shape OpenUIAck queue refreshes ui, past, last
+  // The reply just before the current one (the current one before any), which
+  // the agent and the tests read as `last`, and whose clock still ticks.
+  derive last = match past.at(-1) {
+    case some(v) => v,
+    case none => ui
+  }
+  derive lastTicks = turns.length > 0 and last.ticking
+  resource info = demoInfo(cur.message, ui.revision, stream.done) as shape Info
+  mutation acted as shape OpenUIAck queue refreshes ui, past
   // The current reply's sends to the assistant. Each one starts the next turn
   // when its reply has a follow-up recording, or in live mode.
   derive asks = ui.events.filter(e => e.type == "continue_conversation")
@@ -99,21 +95,18 @@ component Demo
   action pick(rec: string)
     scenario = rec
     chain = rec == "edit-patch" and mode != "live"
-    prev = run == 0 ? prev : archived(cur, stream)
-    turns = run == 0 ? turns : turns.concat([archived(cur, stream)])
+    turns = run == 0 ? turns : closed
     cur = fresh(message(rec, run + 1), rec, mode == "live" ? "" : rec, mode == "live" and rec == "edit-patch" ? cur.message : "")
     run = run + 1
   // The next turn after a send to the assistant, or after the recorded
   // dashboard of an Edit: an edit patch over the current reply.
   action follow
     chain = false
-    prev = archived(cur, stream)
-    turns = turns.concat([archived(cur, stream)])
+    turns = closed
     cur = Turn(message=message("edit-patch", run + 1), prompt=asks.length > 0 ? asks.slice(-1).map(e => e.message).join("") : prompt("edit-patch"), base=cur.message, rec=mode == "live" ? "" : "edit-patch", live=mode == "live", text="", done=false, chunks=0)
     run = run + 1
   action send
-    prev = run == 0 ? prev : archived(cur, stream)
-    turns = run == 0 ? turns : turns.concat([archived(cur, stream)])
+    turns = run == 0 ? turns : closed
     cur = Turn(message=message("", run + 1), prompt=draft, base="", rec="", live=true, text="", done=false, chunks=0)
     run = run + 1
     draft = ""
@@ -135,9 +128,9 @@ component Demo
   action tick
     if ui.ticking
       send acted = openuiAct(ui.message, "", kind("edit"), "tick")
-    if prev.message != "" and last.ticking
-      send acted = openuiAct(prev.message, "", kind("edit"), "tick")
-  task clock when ui.ticking or (prev.message != "" and last.ticking)
+    if lastTicks
+      send acted = openuiAct(last.message, "", kind("edit"), "tick")
+  task clock when ui.ticking or lastTicks
     every(1000, tick)
   // A short pause before the next turn starts, so the send reads first.
   task asked when following key=`${ui.message}:${asks.length}`
@@ -168,7 +161,7 @@ component Demo
                   white-space="nowrap"
                   text label(r)
             row gap=12 align-items="center" flex-wrap="wrap"
-              if liveInfo.available
+              if info.live != ""
                 row role="radiogroup" aria-label="Source" gap=4
                   button role="radio"
                     aria-checked=(mode == "replay")
@@ -179,7 +172,7 @@ component Demo
                     aria-checked=(mode == "live")
                     press=setMode("live")
                     testId="demo-mode-live"
-                    text `Live · ${liveInfo.model}`
+                    text `Live · ${info.live}`
               if mode == "replay"
                 row role="radiogroup" aria-label="Replay speed" gap=4
                   for x in [0.5, 1, 2] key=x
@@ -211,7 +204,7 @@ component Demo
                     case some(v)
                       // The current reply keeps the demo's own test ids; the
                       // ones above take their message.
-                      text (t.message == cur.message ? `${status(stream, v)}${cur.live and live.error != "" ? ` · ${live.error}` : ""}` : `${status(turnStream(t), v)}${edited.includes(t.message) ? " · edited below" : ""}`)
+                      text `${status(t.message == cur.message ? stream : turnStream(t), v)}${t.message == cur.message ? info.error : edited.includes(t.message) ? " · edited below" : ""}`
                         testId=(t.message == cur.message ? "demo-status" : `${t.message}:status`)
                         font="-exact-footnote"
                         color="-exact-secondary-label"
@@ -221,8 +214,8 @@ component Demo
                           gap=2
                           border-radius=8
                           background-color="-exact-secondary-background"
-                          text timing.counts font="-exact-footnote" testId="demo-perf-counts"
-                          text timing.timing
+                          text info.counts font="-exact-footnote" testId="demo-perf-counts"
+                          text info.timing
                             testId="demo-perf-timing"
                             font="-exact-footnote"
                             color="-exact-secondary-label"
