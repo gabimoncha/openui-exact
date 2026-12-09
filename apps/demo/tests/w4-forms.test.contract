@@ -130,6 +130,9 @@ test "a Timer counts down while it runs, holds while paused, and resets"
   clock data
   expect text "default-1:timer/time" == "1:30"
   expect state ui.state.3.value == "90"
+  // The taps scrolled the Timer into view; the test ends back at the top, so
+  // verify judges the screen as it opens rather than the library picker under the bar.
+  scroll "demo-library-fixtures"
 
 // Catches: a rule error that never shows, that shows before the person typed,
 // or that stays after the value passes.
