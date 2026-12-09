@@ -122,8 +122,8 @@ component Demo
     mode = m
   action setSpeed(x: number)
     speed = x
-  action togglePerf
-    perfOn = !perfOn
+  action setPerf(on: bool)
+    perfOn = on
   action typed(value: string)
     draft = value
   // A press or an edit in the reply named `reply`.
@@ -199,8 +199,13 @@ component Demo
                       press=setSpeed(x)
                       testId=`demo-speed-${x}`
                       text `${x}×`
-              button role="switch" aria-checked=perfOn press=togglePerf testId="demo-perf-toggle"
+              row gap=6 align-items="center"
                 text "Perf"
+                input type="checkbox" switch
+                  checked=perfOn
+                  change=setPerf
+                  testId="demo-perf-toggle"
+                  aria-label="Perf"
           // An inner scroller on every host: as the web page's scroller, it would
           // pass under the toolbar the page holds over it, and so would the turn
           // a new turn scrolls to.
