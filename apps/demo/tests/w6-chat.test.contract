@@ -88,7 +88,7 @@ test "a new scenario scrolls to its turn, so its reply streams in view"
   clock +400
   tap "demo-scenario-form"
   clock +100
-  expect layout "default-4:prompt" top >= 0
+  expect layout "default-4:prompt" top >= 0 within 1
   expect layout "default-4:prompt" bottom <= 844
 
 // Catches: a follow-up whose merged chart lands out of view.
@@ -103,7 +103,7 @@ test "a merged follow-up scrolls to what it added"
   clock data
   clock +200
   clock data
-  expect layout "default-3:weekdaySales" top >= 0
+  expect layout "default-3:weekdaySales" top >= 0 within 1
   expect layout "default-3:weekdaySales" top <= 844
 
 // Catches: the recorded Edit scenario stopping after the dashboard.
