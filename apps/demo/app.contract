@@ -196,7 +196,10 @@ component Demo
                       text `${x}×`
               button role="switch" aria-checked=perfOn press=togglePerf testId="demo-perf-toggle"
                 text "Perf"
-          scroll id="content" testId="content" flex=1 min-height=0 padding=16
+          // An inner scroller on every host: as the web page's scroller, it would
+          // pass under the toolbar the page holds over it, and so would the turn
+          // a new turn scrolls to.
+          scroll document=false id="content" testId="content" flex=1 min-height=0 padding=16
             column gap=12
               if run == 0
                 text "Pick a scenario, or press Stream, to play a recorded reply." testId="demo-status"
