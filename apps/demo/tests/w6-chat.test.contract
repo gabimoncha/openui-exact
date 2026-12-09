@@ -61,6 +61,8 @@ test "a send to the assistant starts the follow-up, which keeps the page while i
   // once: the turn above folds its reply into this one.
   expect state stream.done == false
   expect state stream.chunks == 1
+  // Catches: a status that reads "done" from the finished page the patch edits.
+  expect text "demo-status" == "1 chunk, 15 nodes"
   expect state ui.nodes.0.testId == "default-1:root"
   expect tree has "default-1:weekdayButton"
   expect tree has "default-1:revenueChart"

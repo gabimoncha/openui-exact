@@ -35,7 +35,8 @@ shape Info
 fn kind(k: ActionKind): ActionKind = k
 
 // The chunk count is the stream's own: each server-sent event is one.
-fn status(program: OpenUIStream, ui: OpenUIView): string = `${program.chunks} ${program.chunks == 1 ? "chunk" : "chunks"}, ${ui.perf.nodeCount} ${ui.perf.nodeCount == 1 ? "node" : "nodes"}${ui.streaming ? "" : ", done"}`
+// "done" is the stream's: while an edit patch streams, `ui` is the finished page it edits.
+fn status(program: OpenUIStream, ui: OpenUIView): string = `${program.chunks} ${program.chunks == 1 ? "chunk" : "chunks"}, ${ui.perf.nodeCount} ${ui.perf.nodeCount == 1 ? "node" : "nodes"}${program.done ? ", done" : ""}`
 
 // The scenarios: Codex CLI recordings of the default library
 // (tools/record-stream.ts holds the same prompts), then the two hand-written
