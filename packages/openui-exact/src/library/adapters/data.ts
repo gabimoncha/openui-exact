@@ -73,6 +73,11 @@ const AXIS_PX = 22;
 const DEFAULT_HEIGHT = 200;
 /** Category labels get about this many px each. */
 const LABEL_PX = 56;
+/**
+ * A label character's width in rem: about 0.55em of the caption2 text the
+ * labels use, which is 0.76 of the root (body) size at iOS's largest text size.
+ */
+const LABEL_REM = 0.42;
 /** Line and area points draw as dots up to this many rows; past it only isolated points do. */
 const MAX_DOTS = 24;
 
@@ -176,6 +181,7 @@ const empty = (kind: string, height: number, summary: string): Omit<ChartProps, 
   points: [],
   headers: [],
   minWidth: 0,
+  labelWidth: 0,
 });
 
 const seriesBase = (name: string, index: number, key = `s-${index}`): ChartSeries => ({
@@ -201,7 +207,7 @@ function categoryTicks(labels: string[], at: (i: number) => number, room: number
 
 type Plot = Pick<
   ChartProps,
-  'labels' | 'series' | 'xTicks' | 'yTicks' | 'baseline' | 'points' | 'headers' | 'minWidth'
+  'labels' | 'series' | 'xTicks' | 'yTicks' | 'baseline' | 'points' | 'headers' | 'minWidth' | 'labelWidth'
 >;
 
 /** A bar, line, area or scatter chart: the plot spans 0–100 on x, and TOP..bottom on y, in percent. */
@@ -363,6 +369,7 @@ function cartesian(
     points,
     headers: [xKey || '#', ...keys.map((k) => k.name)],
     minWidth,
+    labelWidth: r2(xTicks.length * (Math.max(0, ...xTicks.map((t) => t.label.length)) * LABEL_REM + 0.4)),
   };
 }
 

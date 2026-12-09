@@ -1,7 +1,9 @@
 // A chart drawn from the geometry the Chart adapter computed. Bar, line, area
 // and scatter plots place every mark in percent of the plot, so marks keep
 // their shape at any width and labels keep the platform's text size; dense
-// bars widen the plot, which then scrolls. Pie and donut draw in a square.
+// bars or x labels too wide for it widen the plot, which then scrolls, and a
+// large text size grows the plot's height and the y axis. Pie and donut draw
+// in a square.
 //
 // Every chart has points to inspect (`ChartProps.points`: a category column,
 // a scatter point or a slice). Hovering or pressing one, or stepping with the
@@ -10,6 +12,10 @@
 use UINode, OpenUIView, ChartProps from "../../shapes.contract"
 
 fn pct(v: number): string = `${v}%`
+
+// `px` at the default text size, growing with a larger one: 1rem is 17 px
+// at iOS's default, so its axis labels keep their room.
+fn grow(px: number): string = `max(${px}px, ${px / 17}rem)`
 
 fn said(c: ChartProps, i: number): string = match c.points.at(i) {
   case some(p) => p.label,
@@ -123,8 +129,8 @@ component ChartBody
                 press=pick(s.point)
           ChartLegend(c=c)
       else
-        row height=c.height gap=6
-          svg width=40 height=c.height flex-shrink=0 overflow="visible" aria-hidden=true
+        row height=grow(c.height) gap=6
+          svg width=grow(40) height="100%" flex-shrink=0 overflow="visible" aria-hidden=true
             for t in c.yTicks key=t.key
               text t.label x="100%"
                 y=pct(t.at)
@@ -135,8 +141,8 @@ component ChartBody
           scroll overflow-x="auto" overflow-y="hidden" flex=1 min-width=0
             svg testId=`${n.testId}/plot`
               width="100%"
-              min-width=c.minWidth
-              height=c.height
+              min-width=`max(${c.minWidth}px, ${c.labelWidth}rem)`
+              height="100%"
               overflow="visible"
               aria-label=c.summary
               // A column per category, under the marks, takes the pointer and shades the picked one;

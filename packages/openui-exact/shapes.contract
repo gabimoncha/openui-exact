@@ -280,6 +280,8 @@ shape ChartProps
   headers: string[]
   // The plot's least width in px, so dense bars keep inside their columns; 0 for none.
   minWidth: number
+  // The plot's least width in rem, so the x labels keep apart at every text size; 0 for none.
+  labelWidth: number
 
 // A group of an Svg drawn as one layer: its shapes are `count` rows from
 // `start` (of `SvgProps.groups` for a layer, of `SvgProps.shapes` for a group).
