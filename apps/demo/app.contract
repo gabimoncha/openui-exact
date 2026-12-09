@@ -255,8 +255,11 @@ component Demo
                   column id=`turn-${t.message}`
                     gap=12
                     min-height=(t.message == cur.message ? pane + 16 : 0)
+                    // Six lines at most, so at a large text size the reply
+                    // still starts in view under it.
                     if t.prompt != ""
                       text t.prompt testId=`${t.message}:prompt`
+                        line-clamp=6
                         align-self="flex-end"
                         padding=10
                         border-radius=12
