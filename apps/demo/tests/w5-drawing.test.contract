@@ -22,9 +22,9 @@ test "an Svg draws its complete shapes before its viewBox arrives"
   expect state ui.svg.0.viewBox == "0 0 240 160"
   expect state ui.svg.0.layers.1.opacity == 0.5
 
-// Catches: shapes that draw with no size. The iOS and Android hosts draw an
-// svg's shapes inside the svg's own view, so a shape has no box there.
-test "the Svg's shapes have real geometry" on web, macos
+// Catches: shapes that draw with no size. The native hosts draw an svg's
+// shapes inside the svg's own view, so a shape has no box there.
+test "the Svg's shapes have real geometry" on web
   tap "demo-library-default"
   clock +300
   expect layout "default-1:parts/r0" height >= 20
