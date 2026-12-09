@@ -25,13 +25,15 @@ shape Turn
 // parse + evaluate + flatten p50/p95 (n/a under a frozen clock), and why a
 // live reply stopped (" · <reason>", or ""). `live` is the live mode's model,
 // "" while the replay server has no gateway key (its GET /live). `added` is
-// the id of the first container a merged edit patch added to its page, else "".
+// the element a merged edit patch scrolls to, else "": the first container it
+// added, or, with `end`, the parent of the first leaf it added.
 shape Info
   counts: string
   timing: string
   error: string
   live: string
   added: string
+  end: bool
 
 // What a press or an edit asks of the bridge, typed so the source takes only these.
 fn kind(k: ActionKind): ActionKind = k
@@ -63,6 +65,7 @@ component Demo
   // change applies to the next replay and leaves this one as it is.
   state pace = 1
   state perfOn = false
+  state pane = 0
   state draft = ""
   // A recorded Edit plays the dashboard, then its patch once it ends.
   state chain = false
@@ -146,11 +149,20 @@ component Demo
   task chained when chain and stream.done and cur.rec == "dashboard" key=cur.message
     after(800, follow)
   // A new turn scrolls to its start, so its reply streams in view; a merged
-  // edit patch then scrolls to what it added.
+  // edit patch then scrolls to what it added, unless the reader scrolled up
+  // from the turn's start, which then sits below the toolbar's bottom.
   action toTurn
     scrollIntoView(`turn-${cur.message}`, block="start")
   action toAdded
-    scrollIntoView(info.added, block="start")
+    let bar = frame("bar")
+    if frame(`turn-${cur.message}`).y <= bar.y + bar.height + 1
+      if info.end
+        scrollIntoView(info.added, block="end")
+      else
+        scrollIntoView(info.added, block="start")
+  // The scroller's content height, which sizes the current turn.
+  action fit(w: number, h: number)
+    pane = h
   task turned when cur.message != "" key=cur.message
     after(1, toTurn)
   task added when info.added != "" key=info.added
@@ -169,7 +181,7 @@ component Demo
             button press=pick(scenario) testId="demo-stream"
               text (run == 0 ? "Stream" : "Stream again")
           // The scenario picker, then the source, speed and perf switches.
-          column gap=8 padding=12
+          column id="bar" gap=8 padding=12
             row role="radiogroup" aria-label="Scenario" gap=6 flex-wrap="wrap"
               for r in ["dashboard", "form", "charts", "table", "edit-patch", "order", "gallery"] key=r
                 button role="radio"
@@ -208,7 +220,13 @@ component Demo
           // An inner scroller on every host: as the web page's scroller, it would
           // pass under the toolbar the page holds over it, and so would the turn
           // a new turn scrolls to.
-          scroll document=false id="content" testId="content" flex=1 min-height=0 padding=16
+          scroll document=false
+            id="content"
+            testId="content"
+            flex=1
+            min-height=0
+            padding=16
+            resize=fit
             column gap=12
               if run == 0
                 text "Pick a scenario, or press Stream, to play a recorded reply." testId="demo-status"
@@ -219,11 +237,12 @@ component Demo
               // message, a reply keeps its views when the next turn starts.
               for t, i in all key=t.message
                 if t.message != ""
-                  // The current turn is at least a screen tall, so its start
-                  // scrolls to the top while its reply is still short.
+                  // The current turn fills the scroller below its start (its
+                  // content box plus the bottom padding), so its start scrolls
+                  // to the top while its reply is short, and no further.
                   column id=`turn-${t.message}`
                     gap=12
-                    min-height=(t.message == cur.message ? "100vh" : "0px")
+                    min-height=(t.message == cur.message ? pane + 16 : 0)
                     if t.prompt != ""
                       text t.prompt testId=`${t.message}:prompt`
                         align-self="flex-end"

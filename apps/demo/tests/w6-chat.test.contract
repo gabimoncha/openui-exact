@@ -101,20 +101,77 @@ test "a speed change leaves a finished reply as it is"
   clock +100
   expect text "demo-status" == "4 chunks, 15 nodes, done"
 
-// Catches: a follow-up whose merged chart lands out of view.
-test "a merged follow-up scrolls to what it added"
+// Catches: a short reply whose turn scrolls up past the toolbar into an empty pane.
+test "a short reply's turn scrolls no further than its start"
   size 390x844
+  answer stream "http://127.0.0.1:4350/stream?name=form" with 200
+    event { "t": "root = Col([done])\ndone = Title(\"Booked\", \"lg\")\n" }
+    event "" name "end" after 100
+  tap "demo-scenario-form"
+  clock +100
+  clock data
+  tap "content" wheel 0 2000
+  expect layout "default-1:prompt" top >= layout "demo-perf-toggle" bottom within 1
+
+// Catches: a follow-up whose merged card lands below the fold.
+test "a merged follow-up scrolls to the container it added"
+  size 390x844
+  answer stream "http://127.0.0.1:4350/stream?name=dashboard" with 200
+    event { "t": "root = Col([header, kpis, revenue, weekdayButton], 6)\nheader = Col([Title(\"Coffee roaster sales\", \"xl\"), visits, beans], 1)\nvisits = Chart(\"bar\", [{month: \"Jan\", Visits: 900}, {month: \"Feb\", Visits: 1200}], \"month\", [\"Visits\"])\nbeans = Chart(\"bar\", [{month: \"Jan\", Kilos: 300}, {month: \"Feb\", Kilos: 420}], \"month\", [\"Kilos\"])\nkpis = Grid([revenueKpi], 2, 150, 3)\nrevenueKpi = Card([Caption(\"Revenue\"), Title(\"$28,640\", \"2xl\")], \"soft\", 1, 4)\nrevenue = Card([Title(\"Monthly revenue\", \"lg\"), revenueChart], \"outline\", 3, 4)\nrevenueChart = Chart(\"bar\", [{month: \"Jan\", Revenue: 18200}, {month: \"Feb\", Revenue: 19650}], \"month\", [\"Revenue\"])\nweekdayButton = Button(\"Add sales by weekday\", @ToAssistant(\"Add a sales by weekday chart\"), \"outline\")\n" }
+    event "" name "end" after 100
   tap "demo-scenario-dashboard"
-  clock +400
-  tap "demo-stream"
-  clock +400
-  tap "default-2:weekdayButton"
+  clock +100
+  tap "default-1:weekdayButton"
   clock +400
   clock data
+  expect layout "default-1:root" top >= layout "demo-perf-toggle" bottom within 1
+  expect layout "default-1:weekdayButton" top >= 844
   clock +200
   clock data
-  expect layout "default-3:weekdaySales" top >= layout "demo-perf-toggle" bottom within 1
-  expect layout "default-3:weekdaySales" top <= 844
+  clock +10
+  clock data
+  expect layout "default-2:weekdaySales" top >= layout "demo-perf-toggle" bottom within 1
+  expect layout "default-2:weekdaySales" top <= 800
+
+// Catches: a merged leaf, which has no element to scroll to, left below the fold.
+test "a merged follow-up scrolls to a leaf it appended"
+  size 390x844
+  answer stream "http://127.0.0.1:4350/stream?name=dashboard" with 200
+    event { "t": "root = Col([header, kpis, revenue, weekdayButton], 6)\nheader = Col([Title(\"Coffee roaster sales\", \"xl\"), visits, beans], 1)\nvisits = Chart(\"bar\", [{month: \"Jan\", Visits: 900}, {month: \"Feb\", Visits: 1200}], \"month\", [\"Visits\"])\nbeans = Chart(\"bar\", [{month: \"Jan\", Kilos: 300}, {month: \"Feb\", Kilos: 420}], \"month\", [\"Kilos\"])\nkpis = Grid([revenueKpi], 2, 150, 3)\nrevenueKpi = Card([Caption(\"Revenue\"), Title(\"$28,640\", \"2xl\")], \"soft\", 1, 4)\nrevenue = Card([Title(\"Monthly revenue\", \"lg\"), revenueChart], \"outline\", 3, 4)\nrevenueChart = Chart(\"bar\", [{month: \"Jan\", Revenue: 18200}, {month: \"Feb\", Revenue: 19650}], \"month\", [\"Revenue\"])\nweekdayButton = Button(\"Add sales by weekday\", @ToAssistant(\"Add a sales by weekday chart\"), \"outline\")\n" }
+    event "" name "end" after 100
+  answer stream "http://127.0.0.1:4350/stream?name=edit-patch" with 200
+    event { "t": "root = Col([header, kpis, revenue, weekdayButton, weekdayChart], 6)\nweekdayChart = Chart(\"bar\", [{day: \"Mon\", Revenue: 3890}, {day: \"Tue\", Revenue: 3540}], \"day\", [\"Revenue\"])\n" }
+    event "" name "end" after 100
+  tap "demo-scenario-dashboard"
+  clock +100
+  tap "default-1:weekdayButton"
+  clock +400
+  clock data
+  clock +100
+  clock data
+  clock +10
+  clock data
+  expect layout "default-2:weekdayChart" top >= layout "demo-perf-toggle" bottom within 1
+  expect layout "default-2:weekdayChart" bottom <= 844
+
+// Catches: a merge that pulls a reader who scrolled up back down to the new card.
+test "a merge leaves a reader who scrolled up where they are"
+  size 390x844
+  answer stream "http://127.0.0.1:4350/stream?name=dashboard" with 200
+    event { "t": "root = Col([header, kpis, revenue, weekdayButton], 6)\nheader = Col([Title(\"Coffee roaster sales\", \"xl\"), visits, beans], 1)\nvisits = Chart(\"bar\", [{month: \"Jan\", Visits: 900}, {month: \"Feb\", Visits: 1200}], \"month\", [\"Visits\"])\nbeans = Chart(\"bar\", [{month: \"Jan\", Kilos: 300}, {month: \"Feb\", Kilos: 420}], \"month\", [\"Kilos\"])\nkpis = Grid([revenueKpi], 2, 150, 3)\nrevenueKpi = Card([Caption(\"Revenue\"), Title(\"$28,640\", \"2xl\")], \"soft\", 1, 4)\nrevenue = Card([Title(\"Monthly revenue\", \"lg\"), revenueChart], \"outline\", 3, 4)\nrevenueChart = Chart(\"bar\", [{month: \"Jan\", Revenue: 18200}, {month: \"Feb\", Revenue: 19650}], \"month\", [\"Revenue\"])\nweekdayButton = Button(\"Add sales by weekday\", @ToAssistant(\"Add a sales by weekday chart\"), \"outline\")\n" }
+    event "" name "end" after 100
+  tap "demo-scenario-dashboard"
+  clock +100
+  tap "default-1:weekdayButton"
+  clock +400
+  clock data
+  tap "content" wheel 0 -5000
+  clock +200
+  clock data
+  clock +10
+  clock data
+  expect layout "default-1:prompt" top >= layout "demo-perf-toggle" bottom within 1
+  expect layout "default-1:prompt" bottom <= 844
 
 // Catches: the recorded Edit scenario stopping after the dashboard.
 test "the Edit scenario plays the dashboard, then its patch"

@@ -49,18 +49,29 @@ const views = new Map<string, OpenUIView>();
 const times = new Map<string, number[]>();
 const errors = new Map<string, string>();
 const added = new Map<string, string>();
+const ends = new Map<string, boolean>();
 
 /**
- * A merged edit patch's first new container, which the demo scrolls to: the
- * shallowest node the base page lacks that draws as a container, whose
- * element id is its testId. While the patch streams, `view` is the base's.
+ * Where the demo scrolls once an edit patch merges: the shallowest node the
+ * base page lacks. A container's element id is its testId, so the demo
+ * scrolls to its start; a leaf has no element id, so the demo scrolls to its
+ * parent's end, where an appended leaf sits (`end`). While the patch streams,
+ * `view` is the base's.
  */
 function merged(view: OpenUIView, base: string): OpenUIView {
   const before = views.get(base);
   if (before && view.message !== base && !added.has(view.message)) {
     const ids = new Set(before.nodes.map((n) => n.id));
-    const node = view.nodes.find((n) => n.view === 'Container' && !ids.has(n.id));
-    added.set(view.message, node?.testId ?? '');
+    const { nodes } = view;
+    const i = nodes.findIndex((n) => !ids.has(n.id));
+    const node = nodes[i];
+    const leaf = node !== undefined && node.view !== 'Container';
+    // Breadth-first, a node's parent comes before it, so this scan stops before it.
+    const parent = leaf
+      ? nodes.find((p) => p.childCount > 0 && p.childStart <= i && i < p.childStart + p.childCount)
+      : node;
+    added.set(view.message, parent?.testId ?? '');
+    ends.set(view.message, leaf);
   }
   return view;
 }
@@ -108,6 +119,7 @@ async function info(message: string, liveModel: Promise<string>): Promise<Result
     error: error ? ` · ${error}` : '',
     live,
     added: added.get(message) ?? '',
+    end: ends.get(message) ?? false,
   };
 }
 
