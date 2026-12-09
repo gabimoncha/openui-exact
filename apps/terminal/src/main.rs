@@ -12,6 +12,21 @@ use std::process::ExitCode;
 
 const PLAN: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/terminal.plan"));
 
+/// Matches worker.ts's `/^\d*\.?\d+$/` and rejects overflow to infinity.
+fn valid_speed(value: &str) -> bool {
+    let mut parts = value.split('.');
+    let shape = match (parts.next(), parts.next(), parts.next()) {
+        (Some(int), None, None) => !int.is_empty() && int.bytes().all(|b| b.is_ascii_digit()),
+        (Some(int), Some(frac), None) => {
+            !frac.is_empty()
+                && int.bytes().all(|b| b.is_ascii_digit())
+                && frac.bytes().all(|b| b.is_ascii_digit())
+        }
+        _ => false,
+    };
+    shape && value.parse::<f64>().is_ok_and(|v| v.is_finite() && v > 0.0)
+}
+
 /// Exact reads `--scenario` and `--speed` as any query flag, which takes the
 /// next word whatever it is: check them first, so `--speed --json` is an
 /// error, not the speed "--json".
@@ -34,10 +49,7 @@ fn check(args: &[String]) -> Result<(), String> {
         if value.is_empty() || value.starts_with('-') {
             return Err(format!("{flag} needs a value"));
         }
-        // A decimal number above 0, as worker.ts checks it: no "inf" or "1e3".
-        let decimal = value.chars().all(|c| c.is_ascii_digit() || c == '.')
-            && value.parse::<f64>().is_ok_and(|v| v > 0.0);
-        if flag == "--speed" && !decimal {
+        if flag == "--speed" && !valid_speed(value) {
             return Err(format!("--speed takes a number above 0, not {value:?}"));
         }
     }

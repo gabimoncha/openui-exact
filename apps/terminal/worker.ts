@@ -22,7 +22,7 @@ const [name = 'order', speedArg = ''] = process.argv.slice(2);
 // A speed is a decimal number above 0, as src/main.rs checks it; none plays
 // the recording as recorded.
 const speed = speedArg === '' ? 1 : Number(speedArg);
-if (!/^\d*\.?\d+$/.test(speedArg || '1') || speed <= 0)
+if (!/^\d*\.?\d+$/.test(speedArg || '1') || !Number.isFinite(speed) || speed <= 0)
   fail(`--speed takes a number above 0, not ${JSON.stringify(speedArg)}`);
 if (!/^\w[\w-]*$/.test(name)) fail(`no recording named ${JSON.stringify(name)}`);
 const file = Bun.file(new URL(`../../fixtures/streams/${name}.jsonl`, import.meta.url));

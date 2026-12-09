@@ -22,6 +22,8 @@ component OpenUITerminal
     send acted = openuiAct(id, "edit", value)
   view
     column testId="terminal" padding="0 1ch" aria-busy=ui.streaming
+      if ui.errors.filter(e => e.code == "worker").length > 0
+        head status=503
       text (ui.streaming ? `${scenario} · streaming · ${count(ui.perf.chunks, "chunk")}` : `${scenario} · ${count(ui.perf.chunks, "chunk")} · ${count(ui.perf.nodeCount, "node")}`)
         testId="status"
         color="-exact-secondary-label"

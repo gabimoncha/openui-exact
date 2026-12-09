@@ -6,7 +6,7 @@
 // streams and `<name> · <n> chunks · <n> nodes` once it ended. The file's
 // name keeps it out of a plain `bun test`.
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 
@@ -230,12 +230,23 @@ test('table: a tab press shows that tab', () => {
 });
 
 // A recording that does not exist ends with the worker's reason and a
-// failed exit, not a hang or a success.
+// failed exit in both --print and --json, not a hang or a success.
 test('an unknown recording says why and fails', () => {
   const run = launch('/nope', '--print');
   expect(run.code).toBe(1);
   expect(run.out).toContain('no recording fixtures/streams/nope.jsonl');
   expect(run.err).toContain('no recording fixtures/streams/nope.jsonl');
+
+  const jsonRun = launch('/nope', '--json');
+  expect(jsonRun.code).toBe(1);
+  expect(jsonRun.err).toContain('no recording fixtures/streams/nope.jsonl');
+  const state = JSON.parse(jsonRun.out) as {
+    exit: { status: number; reason: string; head: number | null };
+    resources: { ui: { errors: { code: string; message: string }[] } };
+  };
+  expect(state.exit).toMatchObject({ status: 1, reason: 'settled', head: 503 });
+  expect(state.resources.ui.errors[0]?.code).toBe('worker');
+  expect(state.resources.ui.errors[0]?.message).toContain('no recording fixtures/streams/nope.jsonl');
 });
 
 // Exact reads any `--name` as a query flag that takes the next word, so
@@ -244,6 +255,8 @@ test('an unknown recording says why and fails', () => {
 for (const args of [
   ['--speed', 'Infinity', '--print'],
   ['--speed', '0', '--print'],
+  ['--speed', '2.', '--print'],
+  ['--speed', '9'.repeat(400), '--print'],
   ['--speed', '--json'],
   ['--scenario', '--print'],
 ])
@@ -254,15 +267,185 @@ for (const args of [
     expect(run.out).toBe('');
   });
 
+// Catches speed validation drift between Rust and Bun.
+for (const bad of ['2.', '9'.repeat(400), '0', 'Infinity'])
+  test(`worker.ts refuses speed ${bad.length > 12 ? `${bad.slice(0, 6)}…` : bad}`, () => {
+    const proc = Bun.spawnSync([process.execPath, resolve(import.meta.dir, 'worker.ts'), 'order', bad], {
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: { ...process.env, OPENUI_TELEMETRY_DISABLED: '1' },
+    });
+    expect(proc.exitCode).toBe(1);
+    expect(proc.stderr.toString()).toContain('--speed');
+  });
+
+// Catches a scatter chart reading cell 1 for every series: series 2's values
+// (83 and 57) were blank while its bars drew.
+test('scatter draws values for every series', async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'openui-terminal-'));
+  try {
+    const bun = resolve(dir, 'bun');
+    const pkgIndex = resolve(import.meta.dir, '../../packages/openui-exact/src/index.ts');
+    const libs = resolve(import.meta.dir, '../../packages/openui-exact/src/library/libraries.ts');
+    await Bun.write(
+      bun,
+      `#!${process.execPath}
+import { createOpenUIBridge } from ${JSON.stringify(pkgIndex)};
+import { findLibrary } from ${JSON.stringify(libs)};
+const bridge = createOpenUIBridge({ library: findLibrary('openui-exact@0.1.0')! });
+const prog = 'root = Chart("scatter", [{x: 1, a: 12, b: 83}, {x: 2, a: 34, b: 57}], "x", ["a", "b"])\\n';
+process.stdout.write(JSON.stringify(bridge.view('scatter', prog, true)) + '\\n');
+for await (const _ of Bun.stdin.stream()) {}
+`,
+    );
+    chmodSync(bun, 0o755);
+    const run = launchWith({ BUN: bun }, '/order', '--print', '--columns', '80');
+    expect(run.err).toBe('');
+    expect(run.code).toBe(0);
+    for (const value of ['12', '34', '83', '57']) expect(run.out).toContain(value);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Catches a worker that dies mid-line: the truncated JSON must not replace the
+// last valid view or hide the runtime error behind a decode failure.
+test('a worker that dies mid-line keeps the last view and shows the error', async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'openui-terminal-'));
+  try {
+    const bun = resolve(dir, 'bun');
+    await Bun.write(
+      bun,
+      `#!${process.execPath}
+const child = Bun.spawn([process.execPath, ...process.argv.slice(2)], { stdin: 'inherit', stdout: 'pipe', stderr: 'inherit' });
+const decoder = new TextDecoder();
+let buffered = '';
+for await (const bytes of child.stdout) {
+  buffered += decoder.decode(bytes, { stream: true });
+  let at;
+  while ((at = buffered.indexOf('\\n')) >= 0) {
+    const line = buffered.slice(0, at + 1);
+    buffered = buffered.slice(at + 1);
+    await Bun.write(Bun.stdout, line);
+    if (line.includes('Order 1042')) {
+      await Bun.write(Bun.stdout, '{"message":"order","streaming":false');
+      child.kill();
+      process.stderr.write('died mid-line\\n');
+      process.exit(3);
+    }
+  }
+}
+`,
+    );
+    chmodSync(bun, 0o755);
+    const run = launchWith({ BUN: bun }, '/order', '--speed', '20', '--print', '--columns', '80');
+    expect(run.code).toBe(1);
+    expect(run.out).toContain('Order 1042');
+    expect(run.out).toContain('runtime error: died mid-line');
+    expect(run.out).not.toContain('streaming');
+    expect(run.err).toContain('died mid-line');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Catches fast typing losing characters when a keystroke arrives after the
+// worker published a reply and before the host read it, and proves the full
+// string reaches the bridge (not just the local draft).
+test('fast typing under delayed worker replies keeps every character in the bridge', async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'openui-terminal-'));
+  try {
+    const bun = resolve(dir, 'bun');
+    const saved = resolve(dir, 'saved.txt');
+    await Bun.write(
+      bun,
+      `#!${process.execPath}
+import { writeFileSync } from 'node:fs';
+const child = Bun.spawn([process.execPath, ...process.argv.slice(2)], { stdin: 'pipe', stdout: 'pipe', stderr: 'inherit' });
+const kinds: string[] = [];
+(async () => {
+  const dec = new TextDecoder();
+  let buf = '';
+  for await (const bytes of Bun.stdin.stream()) {
+    buf += dec.decode(bytes, { stream: true });
+    let at;
+    while ((at = buf.indexOf('\\n')) >= 0) {
+      const line = buf.slice(0, at);
+      buf = buf.slice(at + 1);
+      if (line.trim()) kinds.push((JSON.parse(line) as { kind: string }).kind);
+    }
+    child.stdin.write(bytes);
+    await child.stdin.flush();
+  }
+  await child.stdin.end();
+})();
+const decoder = new TextDecoder();
+let buffered = '';
+let settled = false;
+for await (const bytes of child.stdout) {
+  buffered += decoder.decode(bytes, { stream: true });
+  let at;
+  while ((at = buffered.indexOf('\\n')) >= 0) {
+    const line = buffered.slice(0, at + 1);
+    buffered = buffered.slice(at + 1);
+    if (settled) {
+      await Bun.sleep(25);
+      const kind = kinds.shift();
+      if (kind === 'edit') {
+        const parsed = JSON.parse(line) as { form?: { value?: string }[] };
+        writeFileSync(${JSON.stringify(saved)}, parsed.form?.[0]?.value ?? '');
+      }
+    } else if (line.includes('"streaming":false')) {
+      settled = true;
+    }
+    await Bun.write(Bun.stdout, line);
+  }
+}
+`,
+    );
+    chmodSync(bun, 0o755);
+    const typed = 'Ada Lovelace';
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const run = launchWith(
+        { BUN: bun },
+        '/rename',
+        '--speed',
+        '50',
+        '--size',
+        '80x12',
+        '--drive',
+        'until',
+        'nodes',
+        'key',
+        'Tab',
+        ...Array.from(typed).flatMap((k) => ['key', k === ' ' ? 'Space' : k]),
+        'until',
+        typed,
+        'tap',
+        'rename:useDefault',
+        'until',
+        'Atlas',
+        'print',
+      );
+      expect(run.err).toBe('');
+      expect(run.code).toBe(0);
+      expect(readFileSync(saved, 'utf8')).toBe(typed);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // A worker that ends after the reply settled (here a stand-in for Bun that
 // stops the real worker after its last view) shows why under the reply it
 // drew, a press after it is no crash, and the binary exits non-zero.
 test('a worker that stops after the reply settles shows why', async () => {
   const dir = mkdtempSync(resolve(tmpdir(), 'openui-terminal-'));
-  const bun = resolve(dir, 'bun');
-  await Bun.write(
-    bun,
-    `#!${process.execPath}
+  try {
+    const bun = resolve(dir, 'bun');
+    await Bun.write(
+      bun,
+      `#!${process.execPath}
 const child = Bun.spawn([process.execPath, ...process.argv.slice(2)], { stdin: 'inherit', stdout: 'pipe', stderr: 'inherit' });
 const decoder = new TextDecoder();
 let buffered = '';
@@ -281,28 +464,31 @@ for await (const bytes of child.stdout) {
   }
 }
 `,
-  );
-  chmodSync(bun, 0o755);
-  const run = launchWith(
-    { BUN: bun },
-    '/order',
-    '--speed',
-    '20',
-    '--size',
-    '80x30',
-    '--drive',
-    'until',
-    'the stand-in stopped the worker',
-    'key',
-    'Tab',
-    'key',
-    'Enter',
-    'print',
-  );
-  expect(run.code).toBe(1);
-  expect(run.out).toContain('Order 1042');
-  expect(run.out).toContain('runtime error: the stand-in stopped the worker');
-  expect(run.err).toContain('the stand-in stopped the worker');
+    );
+    chmodSync(bun, 0o755);
+    const run = launchWith(
+      { BUN: bun },
+      '/order',
+      '--speed',
+      '20',
+      '--size',
+      '80x30',
+      '--drive',
+      'until',
+      'the stand-in stopped the worker',
+      'key',
+      'Tab',
+      'key',
+      'Enter',
+      'print',
+    );
+    expect(run.code).toBe(1);
+    expect(run.out).toContain('Order 1042');
+    expect(run.out).toContain('runtime error: the stand-in stopped the worker');
+    expect(run.err).toContain('the stand-in stopped the worker');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 // Catches a worker that decodes each read of stdin on its own: a character
@@ -327,16 +513,21 @@ test('the worker keeps a character split across two reads', async () => {
   })();
   let view = (await lines.next()).value!;
   while (view.streaming) view = (await lines.next()).value!;
-  const bytes = new TextEncoder().encode(
-    `${JSON.stringify({ id: view.form[0]!.node, kind: 'edit', value: 'José' })}\n`,
-  );
-  const split = bytes.indexOf(0xc3) + 1;
-  worker.stdin.write(bytes.slice(0, split));
+  const id = view.form[0]!.node;
+  const first = new TextEncoder().encode(`${JSON.stringify({ id, kind: 'edit', value: 'probe' })}\n`);
+  const second = new TextEncoder().encode(`${JSON.stringify({ id, kind: 'edit', value: 'José' })}\n`);
+  const split = second.indexOf(0xc3) + 1;
+  // Send action 1 plus the first byte of `é` together, then wait for action
+  // 1's stdout reply: receiving it proves the worker already decoded chunk 1
+  // in a separate read before the second byte is written.
+  const chunk1 = new Uint8Array(first.length + split);
+  chunk1.set(first, 0);
+  chunk1.set(second.slice(0, split), first.length);
+  worker.stdin.write(chunk1);
   await worker.stdin.flush();
-  // Two reads only if the worker reads the first half before the second
-  // arrives; with one read the test still passes, so it cannot flake red.
-  await Bun.sleep(50);
-  worker.stdin.write(bytes.slice(split));
+  view = (await lines.next()).value!;
+  expect(view.form[0]!.value).toBe('probe');
+  worker.stdin.write(second.slice(split));
   await worker.stdin.flush();
   view = (await lines.next()).value!;
   await worker.stdin.end();

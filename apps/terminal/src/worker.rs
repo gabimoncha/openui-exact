@@ -213,23 +213,39 @@ impl Worker {
         let shared = self.shared.clone();
         let slot = self.child.clone();
         std::thread::spawn(move || {
-            for line in BufReader::new(out).lines() {
-                let Ok(line) = line else { break };
-                let mut state = shared.lock();
-                if state.ended {
-                    state.answered += 1;
-                } else {
-                    // The last view of a stream says `"streaming":false`.
-                    state.ended = line.contains("\"streaming\":false");
-                }
-                // A stream's view shows at once; an action's, once every
-                // action sent has its answer.
-                let stream = !state.ended || state.answered == 0;
-                if stream || state.answered >= state.sent {
-                    state.shown = Some(line);
-                    state.seen += 1;
-                    drop(state);
-                    shared.announce();
+            let mut reader = BufReader::new(out);
+            let mut raw = String::new();
+            loop {
+                raw.clear();
+                match reader.read_line(&mut raw) {
+                    Ok(0) | Err(_) => break,
+                    Ok(_) => {
+                        // A line without a newline means the worker died mid-write;
+                        // keep the last complete view and report the failure.
+                        if !raw.ends_with('\n') {
+                            break;
+                        }
+                        let line = raw.trim_end_matches(['\r', '\n']);
+                        if serde_json::from_str::<Json>(line).is_err() {
+                            break;
+                        }
+                        let mut state = shared.lock();
+                        if state.ended {
+                            state.answered += 1;
+                        } else {
+                            // The last view of a stream says `"streaming":false`.
+                            state.ended = line.contains("\"streaming\":false");
+                        }
+                        // A stream's view shows at once; an action's, once every
+                        // action sent has its answer.
+                        let stream = !state.ended || state.answered == 0;
+                        if stream || state.answered >= state.sent {
+                            state.shown = Some(line.to_string());
+                            state.seen += 1;
+                            drop(state);
+                            shared.announce();
+                        }
+                    }
                 }
             }
             // stdout closed, or failed: end the worker so its stderr closes
@@ -260,6 +276,13 @@ impl Worker {
         let state = self.shared.lock();
         let (seen, failed) = (state.seen, state.failed.clone());
         if let Some((at, was_failed, value)) = &self.cache {
+            // Another keystroke may arrive after the worker published a view
+            // and before the host reads it; hold the cached view until every
+            // sent action has its answer so an older revision cannot overwrite
+            // the field's draft.
+            if failed.is_none() && state.ended && state.answered < state.sent {
+                return Ok(value.clone());
+            }
             if *at == seen && *was_failed == failed.is_some() {
                 return Ok(value.clone());
             }
@@ -271,14 +294,15 @@ impl Worker {
         let value = match (shown, failed) {
             (Some(line), None) => from_json_text(&line, &self.view).map_err(bad)?,
             (shown, failed) => {
+                let fallback = || {
+                    let mut view = empty(&self.view);
+                    view["message"] = json!(name);
+                    view["streaming"] = json!(true);
+                    view
+                };
                 let mut view = match shown {
-                    Some(line) => serde_json::from_str(&line).map_err(|e| bad(e.to_string()))?,
-                    None => {
-                        let mut view = empty(&self.view);
-                        view["message"] = json!(name);
-                        view["streaming"] = json!(true);
-                        view
-                    }
+                    Some(line) => serde_json::from_str(&line).unwrap_or_else(|_| fallback()),
+                    None => fallback(),
                 };
                 if let Some(why) = failed {
                     view = self.failed(view, &why);
