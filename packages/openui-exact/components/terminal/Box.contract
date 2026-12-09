@@ -4,6 +4,24 @@
 // roles, so the host maps them onto the terminal's palette.
 use UINode, OpenUIView from "../../shapes.contract"
 
+// A layout node's list marker ("number", "none", or its own glyph), or "".
+// The GUI's Container.contract words it the same way; the terminal profile
+// refuses that file's views, so it is not imported.
+fn termMarkerOf(ui: OpenUIView, n: UINode): string = n.family != "layout" ? "" : match ui.layout.at(n.props) {
+  case some(l) => l.marker,
+  case none => ""
+}
+
+// A list item's marker: its own, else its list's for its place (`i`) in it.
+fn termItemMarker(ui: OpenUIView, parent: number, n: UINode, i: number): string = termMarkerOf(ui, n) != "" ? termMarkerOf(ui, n) : match ui.nodes.at(parent) {
+  case some(p) => match termMarkerOf(ui, p) {
+    case "none" => "",
+    case "number" => `${i + 1}.`,
+    else => "•"
+  },
+  case none => ""
+}
+
 // A container drawn inside a rounded frame.
 fn framed(n: UINode): bool = n.surface == "card" or n.surface == "soft" or n.surface == "box"
 
@@ -28,17 +46,36 @@ fn termTab(ui: OpenUIView, picked: string[], n: UINode): number = n.surface != "
   case none => 0
 }
 
-// What a container draws above its children: a card's title, or a tab bar
-// whose picked tab is bold and underlined.
+// What a container draws above its children, as the GUI's ContainerChrome:
+// a card's title, a tab bar whose picked tab is bold and underlined, an
+// accordion item's title (its answer always shows: a terminal has no
+// disclosure), and a list item's marker, title and description. `parent` is
+// the index in `ui.nodes` of the node's parent, `place` its place among its
+// siblings.
 component TermChrome
   props
     n: UINode
     ui: OpenUIView
     tab: number
+    parent: number
+    place: number
     pick: action
   view
     if n.surface == "card" and n.label != ""
       text n.label role="heading" aria-level=3 font-weight=700 // no-tells: a terminal's bold is its only heading style
+    if n.surface == "accordionItem" and n.label != ""
+      text n.label role="heading" aria-level=3 font-weight=700 // no-tells: a terminal's bold is its only heading style
+    if n.surface == "listItem"
+      row column-gap="1ch"
+        if termItemMarker(ui, parent, n, place) != ""
+          text termItemMarker(ui, parent, n, place) flex-shrink=0 color="-exact-secondary-label"
+        column flex-grow=1 flex-basis="0" min-width="0"
+          // A titled item (a description under it) is bold; a plain one, body text.
+          if n.secondary != ""
+            text n.label font-weight=700 // no-tells: a terminal's bold marks an item's title
+            text n.secondary color="-exact-secondary-label"
+          if n.secondary == ""
+            text n.label
     if n.surface == "tabs"
       row role="tablist" column-gap="2ch" flex-wrap="wrap"
         for t, i in ui.nodes.slice(n.childStart, n.childStart + n.childCount) key=t.id

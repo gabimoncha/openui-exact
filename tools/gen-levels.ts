@@ -288,7 +288,7 @@ component TermLevel${k}
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
 ${children}
 ${dispatch}
 `;

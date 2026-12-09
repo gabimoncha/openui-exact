@@ -39,7 +39,7 @@ component TermLevel0
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               TermLevel1(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
@@ -177,7 +177,7 @@ component TermLevel1
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               TermLevel2(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
@@ -315,7 +315,7 @@ component TermLevel2
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               TermLevel3(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
@@ -453,7 +453,7 @@ component TermLevel3
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               TermLevel4(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
@@ -591,7 +591,7 @@ component TermLevel4
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               TermLevel5(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
@@ -729,7 +729,7 @@ component TermLevel5
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               TermLevel6(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
@@ -867,7 +867,7 @@ component TermLevel6
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               TermLevel7(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
@@ -1005,7 +1005,7 @@ component TermLevel7
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               TermLevel8(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
@@ -1143,7 +1143,7 @@ component TermLevel8
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               TermLevel9(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
@@ -1281,7 +1281,7 @@ component TermLevel9
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               TermLevel10(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
@@ -1419,7 +1419,7 @@ component TermLevel10
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               TermLevel11(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
@@ -1557,7 +1557,7 @@ component TermLevel11
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, pick=pick)
+              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
               text "…" testId=`${n.testId}/more` color="-exact-secondary-label"
         case "Unknown"
           TermUnknown(n=n)

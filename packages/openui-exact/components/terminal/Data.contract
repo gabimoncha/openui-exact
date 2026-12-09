@@ -1,6 +1,7 @@
 // Tables and charts in a terminal. A chart of any kind draws as text bars:
-// one row per category and series, the bar's length its value over the
-// chart's largest, then the value as the chart's data table words it.
+// one row per category and series (a slice of a pie, a sample of a
+// scatter), the bar's length its value over the chart's largest, then the
+// value as the chart's data table words it.
 use UINode, OpenUIView, ChartProps from "../../shapes.contract"
 use TermTable, termCell from "./Parts.contract"
 
@@ -17,6 +18,36 @@ fn barWidth(c: ChartProps, values: number[], i: number): string = match values.a
   case some(v) => `${floor(max(0, v) / chartTop(c) * 100)}%`,
   case none => "0"
 }
+
+// A slice of a pie or donut: each series is one slice, with one value.
+fn sliced(c: ChartProps): bool = c.kind == "pie" or c.kind == "donut"
+
+// One bar: its label, the bar cut to `width` of the row, and its value.
+component TermChartBar
+  props
+    label: string
+    width: string
+    color: string
+    value: string
+  view
+    row column-gap="1ch"
+      // A terminal's text has one size: a width in columns holds it.
+      // exact-accept lower-text-px-width
+      text label
+        width="10ch"
+        flex-shrink=0
+        text-overflow="ellipsis"
+        white-space="nowrap"
+        color="-exact-secondary-label"
+      // Block glyphs, cut to the bar's share of the row: a bar
+      // shows without colour too (NO_COLOR, a pipe). The track's width 0
+      // keeps the glyphs out of the chart's least width, so a chart in a
+      // grid's narrow card fits it.
+      row flex-grow=1 flex-basis="0" width="0" min-width="0" overflow-x="hidden"
+        row width=width overflow-x="hidden"
+          text bar() white-space="nowrap" flex-shrink=0 color=color
+      // exact-accept lower-text-px-width
+      text value width="8ch" flex-shrink=0 text-align="end"
 
 component TermFixturesTableView
   props
@@ -44,24 +75,56 @@ component TermDefaultChartView
             row column-gap="2ch" flex-wrap="wrap"
               for s in c.series key=s.key
                 text `■ ${s.name}` color=s.color
-          for p, i in c.points key=p.key
-            for s, k in c.series key=s.key
-              row column-gap="1ch"
-                // A terminal's text has one size: a width in columns holds it.
-                // exact-accept lower-text-px-width
-                text (k == 0 ? termCell(p.cells, 0) : "")
-                  width="10ch"
-                  flex-shrink=0
-                  text-overflow="ellipsis"
-                  white-space="nowrap"
-                  color="-exact-secondary-label"
-                // Block glyphs, cut to the bar's share of the row: a bar
-                // shows without colour too (NO_COLOR, a pipe).
-                row flex-grow=1 flex-basis="0" min-width="0"
-                  row width=barWidth(c, s.values, i) overflow-x="hidden"
-                    text bar() white-space="nowrap" flex-shrink=0 color=s.color
-                // exact-accept lower-text-px-width
-                text termCell(p.cells, k + 1) width="8ch" flex-shrink=0 text-align="end"
+          // Bar, line and area: the series share the points, one bar per
+          // category and series, the category named on its first.
+          if not sliced(c) and c.kind != "scatter"
+            for p, i in c.points key=p.key
+              for s, k in c.series key=s.key
+                TermChartBar(
+                  label=(k == 0 ? termCell(p.cells, 0) : ""),
+                  width=barWidth(c, s.values, i),
+                  color=s.color,
+                  value=termCell(p.cells, k + 1)
+                )
+          // Pie and donut: a bar per slice, its row of the data table at `s.point`.
+          if sliced(c)
+            for s in c.series key=s.key
+              match c.points.at(s.point)
+                case some(p)
+                  TermChartBar(
+                    label=termCell(p.cells, 0),
+                    width=barWidth(c, s.values, 0),
+                    color=s.color,
+                    value=termCell(p.cells, 1)
+                  )
+                case none
+                  TermChartBar(
+                    label=s.name,
+                    width=barWidth(c, s.values, 0),
+                    color=s.color,
+                    value=s.share
+                  )
+          // Scatter: a bar per sample of each series, its x as the label; a
+          // sample's dot (keyed by its row) names its row of the data table.
+          if c.kind == "scatter"
+            for s in c.series key=s.key
+              for i in range(s.values.length) key=i
+                for d in s.dots.filter(d => d.key == `${i}`) key=d.key
+                  match c.points.at(d.point)
+                    case some(p)
+                      TermChartBar(
+                        label=termCell(p.cells, 0),
+                        width=barWidth(c, s.values, i),
+                        color=s.color,
+                        value=termCell(p.cells, 1)
+                      )
+                    case none
+                      TermChartBar(
+                        label="",
+                        width=barWidth(c, s.values, i),
+                        color=s.color,
+                        value=""
+                      )
           if c.empty
             text "No data yet" color="-exact-secondary-label"
       case none
