@@ -172,8 +172,7 @@ function liveStream(path: string, run: number): Promise<OpenUIStream> | OpenUISt
       if (cut !== '') state.error = cut;
       else if (event.type === 'end') state.done = true;
       else if (event.type === 'error') {
-        state.done = true;
-        errors.set(body.message, (JSON.parse(event.data) as { message: string }).message);
+        state.error = (JSON.parse(event.data) as { message: string }).message || 'interrupted';
       } else if (event.type === 'message' && event.data !== '') {
         state.text += (JSON.parse(event.data) as { t: string }).t;
         state.chunks += 1;

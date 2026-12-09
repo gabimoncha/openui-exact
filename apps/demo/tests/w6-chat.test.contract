@@ -215,4 +215,5 @@ test "live mode streams the proxy's reply and shows a gateway refusal"
   type "demo-prompt" "Again"
   tap "demo-send"
   clock data
-  expect text "demo-status" == "0 chunks, 0 nodes, done · the gateway refused the request"
+  expect state stream.done == false
+  expect text "demo-status" == "0 chunks, 0 nodes, the gateway refused the request"

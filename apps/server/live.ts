@@ -104,7 +104,8 @@ export async function liveReply(config: LiveConfig, request: LiveRequest, signal
           }
           if (ended) break;
         }
-        controller.enqueue(event({ event: 'end', data: '' }));
+        if (ended) controller.enqueue(event({ event: 'end', data: '' }));
+        else controller.enqueue(event({ event: 'error', data: { message: 'the model stream ended early' } }));
       } catch (error) {
         controller.enqueue(event({ event: 'error', data: { message: (error as Error).message } }));
       } finally {
