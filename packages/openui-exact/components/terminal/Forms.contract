@@ -1,0 +1,196 @@
+// The controls in a terminal. A field is the host's text field under its
+// label; a choice (Select, RadioGroup, Checkbox) is a row of buttons, since a
+// terminal draws no native picker. Tab moves between them, Enter presses.
+use UINode, OpenUIView, FormProps from "../../shapes.contract"
+use TermLabel, TermError from "./Parts.contract"
+
+// A button as its caption in brackets, which reads as one without colour;
+// the screen's main action is in the accent.
+component TermButton
+  props
+    n: UINode
+    press: action
+    caption: string
+    main: bool
+  view
+    button press=press(n.id)
+      disabled=(n.disabled or not n.action)
+      testId=n.testId
+      aria-label=caption
+      align-self="flex-start"
+      text `[ ${caption} ]` color=(main and not n.disabled ? "AccentColor" : "CanvasText")
+
+component TermFixturesButtonView
+  props
+    n: UINode
+    press: action
+  view
+    TermButton(n=n, press=press, caption=n.label, main=(n.variant == "primary"))
+
+component TermDefaultButtonView
+  props
+    n: UINode
+    press: action
+  view
+    TermButton(n=n, press=press, caption=n.label, main=(n.variant == "solid" or n.variant == ""))
+
+component TermDefaultIconButtonView
+  props
+    n: UINode
+    press: action
+  view
+    TermButton(n=n, press=press, caption=(n.label != "" ? n.label : n.icon), main=false)
+
+// A text field under its label: one line, or `rows` lines for a TextArea.
+// Each keystroke goes to the bridge as an edit, whose view comes back a
+// moment later, so once the person types the field shows their draft; until
+// then it shows the bridge's value.
+component TermField
+  props
+    n: UINode
+    f: FormProps
+    edit: action
+    placeholder: string
+    rows: number
+  state touched = false
+  state draft = ""
+  action typed(id: string, value: string)
+    touched = true
+    draft = value
+    edit(id, value)
+  view
+    column
+      TermLabel(f=f)
+      if rows > 0
+        textarea value=(touched ? draft : f.value)
+          placeholder=placeholder
+          aria-label=(f.label != "" ? f.label : f.name)
+          aria-required=f.required
+          rows=rows
+          input=typed(n.id)
+          disabled=n.disabled
+          testId=n.testId
+      else
+        input value=(touched ? draft : f.value)
+          placeholder=placeholder
+          aria-label=(f.label != "" ? f.label : f.name)
+          aria-required=f.required
+          input=typed(n.id)
+          disabled=n.disabled
+          testId=n.testId
+      TermError(n=n, f=f, shown=(touched or f.submitted))
+
+component TermDefaultInputView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        TermField(n=n, f=f, edit=edit, placeholder=f.placeholder, rows=0)
+      case none
+        text n.label testId=n.testId
+
+// A DatePicker takes its day typed as YYYY-MM-DD.
+component TermDefaultDatePickerView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        TermField(n=n, f=f, edit=edit, placeholder="YYYY-MM-DD", rows=0)
+      case none
+        text n.label testId=n.testId
+
+component TermDefaultTextAreaView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        TermField(n=n, f=f, edit=edit, placeholder=f.placeholder, rows=max(2, min(6, f.rows)))
+      case none
+        text n.label testId=n.testId
+
+// A Select as its options in a row of buttons, the chosen one marked.
+component TermDefaultSelectView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  state touched = false
+  action chose(id: string, value: string)
+    touched = true
+    edit(id, value)
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        column
+          TermLabel(f=f)
+          row role="radiogroup"
+            column-gap="2ch"
+            flex-wrap="wrap"
+            aria-label=(f.label != "" ? f.label : f.name)
+            // By place: an option's value grows while it streams in.
+            // exact-accept lower-key-position
+            for o, i in f.options key=i
+              button role="radio"
+                aria-checked=(o.value == f.value)
+                press=chose(n.id, o.value)
+                disabled=n.disabled
+                testId=`${n.testId}/option-${i}`
+                text `${o.value == f.value ? "(•)" : "( )"} ${o.label}`
+          TermError(n=n, f=f, shown=(touched or f.submitted))
+      case none
+        text n.label testId=n.testId
+
+component TermDefaultRadioGroupView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  state touched = false
+  action chose(id: string, value: string)
+    touched = true
+    edit(id, value)
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        column
+          TermLabel(f=f)
+          column role="radiogroup" aria-label=(f.label != "" ? f.label : f.name)
+            // exact-accept lower-key-position
+            for o, i in f.options key=i
+              button role="radio"
+                aria-checked=(o.value == f.value)
+                press=chose(n.id, o.value)
+                disabled=n.disabled
+                testId=`${n.testId}/option-${i}`
+                text `${o.value == f.value ? "(•)" : "( )"} ${o.label}`
+          TermError(n=n, f=f, shown=(touched or f.submitted))
+      case none
+        text n.label testId=n.testId
+
+component TermDefaultCheckboxView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  view
+    match ui.form.at(n.props)
+      case some(f)
+        column
+          button role="checkbox"
+            aria-checked=f.checked
+            press=edit(n.id, f.checked ? "false" : "true")
+            disabled=n.disabled
+            testId=n.testId
+            text `${f.checked ? "[x]" : "[ ]"} ${f.label}`
+          TermError(n=n, f=f, shown=f.submitted)
+      case none
+        text n.label testId=n.testId

@@ -1,0 +1,52 @@
+// What each terminal level (terminal-levels.contract) reads to draw a
+// container in cells: a framed card, a row that wraps its boxes, and the tab
+// bar of a Tabs. Lengths are cells (`ch` a column, `lh` a row), colours are
+// roles, so the host maps them onto the terminal's palette.
+use UINode, OpenUIView from "../../shapes.contract"
+
+// A container drawn inside a rounded frame.
+fn framed(n: UINode): bool = n.surface == "card" or n.surface == "soft" or n.surface == "box"
+
+// Whether the node at index `parent` lays its children out in a row: a row's
+// boxes share its width and wrap below the least width they keep.
+fn inRow(ui: OpenUIView, parent: number): bool = match ui.nodes.at(parent) {
+  case some(p) => p.direction == "row",
+  case none => false
+}
+
+// A blank row between the page's sections only: deeper columns stay dense.
+fn columnGap(n: UINode): string = n.depth == 0 and n.gap != "none" and n.gap != "s" ? "1lh" : "0"
+
+fn rowGap(n: UINode): string = n.gap == "none" ? "0" : (n.gap == "s" ? "1ch" : "2ch")
+
+// The picked tab of Tabs node `n`, by id among its children, as the GUI
+// levels keep it ("<reply>|<id>=<tab id>" entries of `picked`).
+fn tabKey(ui: OpenUIView, n: UINode): string = `${ui.message}|${n.id}=`
+
+fn termTab(ui: OpenUIView, picked: string[], n: UINode): number = n.surface != "tabs" ? 0 : match first(picked.filter(p => p.startsWith(tabKey(ui, n)))) {
+  case some(p) => max(0, ui.nodes.slice(n.childStart, n.childStart + n.childCount).map(c => c.id).indexOf(p.slice(tabKey(ui, n).length))),
+  case none => 0
+}
+
+// What a container draws above its children: a card's title, or a tab bar
+// whose picked tab is bold and underlined.
+component TermChrome
+  props
+    n: UINode
+    ui: OpenUIView
+    tab: number
+    pick: action
+  view
+    if n.surface == "card" and n.label != ""
+      text n.label role="heading" aria-level=3 font-weight=700 // no-tells: a terminal's bold is its only heading style
+    if n.surface == "tabs"
+      row role="tablist" column-gap="2ch" flex-wrap="wrap"
+        for t, i in ui.nodes.slice(n.childStart, n.childStart + n.childCount) key=t.id
+          button role="tab"
+            aria-selected=(i == tab)
+            press=pick(n.id, t.id)
+            testId=`${n.testId}/tab-${i}`
+            text t.label
+              font-weight=(i == tab ? 700 : 400) // no-tells: a terminal marks the picked tab in bold
+              text-decoration-line=(i == tab ? "underline" : "none")
+              color=(i == tab ? "AccentColor" : "-exact-secondary-label")

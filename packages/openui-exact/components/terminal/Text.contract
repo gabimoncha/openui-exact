@@ -1,0 +1,87 @@
+// The text leaves in a terminal: headings in bold, captions in the secondary
+// ink, tags and badges as bracketed words in their tone, metrics as a label
+// over a bold value. Markdown is drawn as its plain text. A text's weight is
+// never bound: Exact's terminal host keeps painting a text's old words after
+// a change of the same width when its `font-weight` is an expression, so a
+// bold text and a plain one are two texts.
+use UINode, OpenUIView from "../../shapes.contract"
+use plain, termInk, termTone from "./Parts.contract"
+
+component TermFixturesTextView
+  props
+    n: UINode
+  view
+    if n.variant == "heading"
+      text n.label testId=n.testId role="heading" aria-level=2 font-weight=700 // no-tells: a terminal's bold is its only heading style
+    else
+      text n.label testId=n.testId
+
+component TermFixturesMetricView
+  props
+    n: UINode
+  view
+    column testId=n.testId
+      text n.label color="-exact-secondary-label"
+      text n.secondary font-weight=700 // no-tells: a terminal's bold marks the value
+
+component TermFixturesTagView
+  props
+    n: UINode
+  view
+    text `[${n.label}]` testId=n.testId color=termTone(n.tone)
+
+component TermDefaultBadgeView
+  props
+    n: UINode
+  view
+    text `[${n.label}]` testId=n.testId color=termTone(n.tone)
+
+component TermDefaultTitleView
+  props
+    n: UINode
+  view
+    text n.label testId=n.testId
+      role="heading"
+      aria-level=(n.size == "sm" ? 4 : (n.size == "md" ? 3 : 2))
+      color=termInk(n.tone)
+      font-weight=700 // no-tells: a terminal's bold is its only heading style
+
+component TermDefaultCaptionView
+  props
+    n: UINode
+  view
+    text n.label testId=n.testId color=(n.tone != "" ? n.tone : "-exact-secondary-label")
+
+component TermDefaultLabelView
+  props
+    n: UINode
+  view
+    text n.label testId=n.testId color="-exact-secondary-label"
+
+component TermDefaultTextView
+  props
+    n: UINode
+  view
+    text plain(n.label) testId=n.testId color=termInk(n.tone)
+
+component TermDefaultMarkdownView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    match (n.family == "text" ? ui.text.at(n.props) : none)
+      case some(t)
+        column testId=n.testId
+          // exact-accept lower-key-position
+          for r, i in t.runs key=i
+            if r.kind == "table"
+              // exact-accept lower-key-position
+              for line, j in r.text.split("\n") key=j
+                if j == 0
+                  text line.replaceAll("\t", "  │  ") font-weight=700 // no-tells: a terminal's bold marks the header
+                else
+                  text line.replaceAll("\t", "  │  ")
+            else
+              text plain(r.text)
+      case none
+        text plain(n.label) testId=n.testId

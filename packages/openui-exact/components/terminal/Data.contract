@@ -1,0 +1,68 @@
+// Tables and charts in a terminal. A chart of any kind draws as text bars:
+// one row per category and series, the bar's length its value over the
+// chart's largest, then the value as the chart's data table words it.
+use UINode, OpenUIView, ChartProps from "../../shapes.contract"
+use TermTable, termCell from "./Parts.contract"
+
+// A bar longer than any terminal row, cut to its width where it is drawn.
+fn bar(): string = "████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████"
+
+// The largest value of the chart, or 1 when nothing is above 0.
+fn chartTop(c: ChartProps): number = match sortBy(c.series.map(s => s.values).flat(), v => v, "desc").at(0) {
+  case some(v) => v > 0 ? v : 1,
+  case none => 1
+}
+
+fn barWidth(c: ChartProps, values: number[], i: number): string = match values.at(i) {
+  case some(v) => `${floor(max(0, v) / chartTop(c) * 100)}%`,
+  case none => "0"
+}
+
+component TermFixturesTableView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    TermTable(n=n, ui=ui)
+
+component TermDefaultTableView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    TermTable(n=n, ui=ui)
+
+component TermDefaultChartView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    match ui.chart.at(n.props)
+      case some(c)
+        column testId=n.testId role="img" aria-label=c.summary
+          if c.series.length > 1
+            row column-gap="2ch" flex-wrap="wrap"
+              for s in c.series key=s.key
+                text `■ ${s.name}` color=s.color
+          for p, i in c.points key=p.key
+            for s, k in c.series key=s.key
+              row column-gap="1ch"
+                // A terminal's text has one size: a width in columns holds it.
+                // exact-accept lower-text-px-width
+                text (k == 0 ? termCell(p.cells, 0) : "")
+                  width="10ch"
+                  flex-shrink=0
+                  text-overflow="ellipsis"
+                  white-space="nowrap"
+                  color="-exact-secondary-label"
+                // Block glyphs, cut to the bar's share of the row: a bar
+                // shows without colour too (NO_COLOR, a pipe).
+                row flex-grow=1 flex-basis="0" min-width="0"
+                  row width=barWidth(c, s.values, i) overflow-x="hidden"
+                    text bar() white-space="nowrap" flex-shrink=0 color=s.color
+                // exact-accept lower-text-px-width
+                text termCell(p.cells, k + 1) width="8ch" flex-shrink=0 text-align="end"
+          if c.empty
+            text "No data yet" color="-exact-secondary-label"
+      case none
+        text n.label testId=n.testId

@@ -1,0 +1,54 @@
+// The package's Contract entry for Exact's terminal host (`"openui-exact/terminal"`):
+// the terminal renderer and the shapes an app declares its resources and
+// actions with. It draws the same snapshot as OpenUIRenderer, in cells, from
+// terminal-levels.contract (generated from components/terminal/).
+//
+//   resource ui = openuiView(…) as shape OpenUIView
+//   mutation acted as shape OpenUIAck queue
+//   action press(id: string)
+//     send acted = openuiAct(id, "press", "")
+//   action edit(id: string, value: string)
+//     send acted = openuiAct(id, "edit", value)
+//   …
+//   OpenUITerminalRenderer(ui=ui, press=press, edit=edit)
+use UINode, TextProps, FieldOption, FormProps, TableColumn, TableProps, ChartSeries, ChartProps, LayoutProps, OpenUIError, HostEvent, StateEntry, OpenUIPerf, OpenUIView, OpenUIStream, OpenUIAck from "./shapes.contract"
+use Family, Direction, Gap, NodeSurface, ErrorSource, ErrorSeverity, ActionKind from "./shapes.contract"
+use ViewType from "./components/generated/views.contract"
+use TermLevel0 from "./terminal-levels.contract"
+
+component OpenUITerminalRenderer
+  props
+    ui: OpenUIView
+    press: action
+    edit: action
+  // The tab each Tabs shows ("<reply>|<id>=<tab id>"), as OpenUIReply keeps it.
+  state picked: string[] = []
+  action pick(id: string, tab: string)
+    let key = `${ui.message}|${id}=`
+    picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
+  // The clock of a running Timer or an interval query, and a look at the
+  // bridge while a query fetches, as OpenUIRenderer's.
+  action tick
+    edit("", "tick")
+  action refresh
+    edit("", "refresh")
+  task clock when ui.ticking
+    every(1000, tick)
+  task fetching when ui.loading
+    every(100, refresh)
+  view
+    column testId=`${ui.message}:renderer`
+      TermLevel0(
+        ui=ui,
+        start=0,
+        count=min(1, ui.nodes.length),
+        parent=-1,
+        press=press,
+        edit=edit,
+        picked=picked,
+        pick=pick
+      )
+      // A finished reply's errors; a streaming one's are its unfinished statements.
+      for e, i in ui.errors.filter(e => e.severity == "error" and not ui.streaming) key=i
+        text `${e.source} error: ${e.message}` testId=`${ui.message}:error-${i}`
+          color="-exact-system-red"

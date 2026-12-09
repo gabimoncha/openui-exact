@@ -1,0 +1,87 @@
+// The leaves the terminal views share: a table of equal columns, a field's
+// label and error, and text with Markdown's inline marks taken out.
+use UINode, OpenUIView, FormProps from "../../shapes.contract"
+
+fn termCell(xs: string[], i: number): string = match xs.at(i) {
+  case some(v) => v,
+  case none => ""
+}
+
+// The rows to draw: a whole count from 0, whatever the number says.
+fn termRows(rows: number): number = max(0, floor(min(rows, 10000)))
+
+// Markdown's inline marks, which the terminal host does not parse, removed.
+fn plain(s: string): string = s.replaceAll("**", "").replaceAll("__", "").replaceAll("`", "")
+
+// A colour role, or the text's own colour for none.
+fn termInk(role: string): string = role != "" ? role : "CanvasText"
+
+// A status word as a system hue.
+fn termTone(tone: string): string = match tone {
+  case "info" => "-exact-system-blue",
+  case "success" => "-exact-system-green",
+  case "green" => "-exact-system-green",
+  case "warning" => "-exact-system-orange",
+  case "danger" => "-exact-system-red",
+  case "red" => "-exact-system-red",
+  case "purple" => "-exact-system-purple",
+  case "pink" => "-exact-system-pink",
+  else => "-exact-secondary-label"
+}
+
+// A table as rows of equal columns, its header in bold over a rule.
+component TermTable
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    match ui.table.at(n.props)
+      case some(t)
+        column testId=n.testId role="table"
+          row role="row"
+            column-gap="1ch"
+            border-bottom-width=1
+            border-bottom-style="solid"
+            border-color="-exact-separator"
+            for c in t.columns key=c.key
+              text c.label role="columnheader"
+                flex-grow=1
+                flex-basis="0"
+                min-width="0"
+                overflow-x="hidden"
+                text-align=(c.numeric ? "end" : "start")
+                text-overflow="ellipsis"
+                white-space="nowrap"
+                font-weight=700 // no-tells: a terminal's bold marks the header
+          for r in range(termRows(t.rows)) key=r
+            row role="row" column-gap="1ch"
+              for c in t.columns key=c.key
+                text termCell(c.cells, r) role="cell"
+                  flex-grow=1
+                  flex-basis="0"
+                  min-width="0"
+                  overflow-x="hidden"
+                  text-align=(c.numeric ? "end" : "start")
+                  text-overflow="ellipsis"
+                  white-space="nowrap"
+                  color=(termCell(c.kinds, r) == "muted" ? "-exact-secondary-label" : (termCell(c.tones, r) != "" ? termCell(c.tones, r) : "CanvasText"))
+      case none
+        text n.label testId=n.testId
+
+// A field's label above it, with a star when it is required.
+component TermLabel
+  props
+    f: FormProps
+  view
+    if f.label != ""
+      text (f.required ? `${f.label} *` : f.label) color="-exact-secondary-label" aria-hidden=true
+
+// A field's error, once it was touched or its form refused a press.
+component TermError
+  props
+    n: UINode
+    f: FormProps
+    shown: bool
+  view
+    if shown and f.error != ""
+      text f.error testId=`${n.testId}/error` color="-exact-system-red"

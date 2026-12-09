@@ -1,0 +1,10 @@
+// What a node draws in a terminal when no terminal view handles its type: its
+// type name and its main text, muted.
+use UINode from "../../shapes.contract"
+
+component TermUnknown
+  props
+    n: UINode
+  view
+    text (n.label != "" ? `${n.type}: ${n.label}` : n.type) testId=n.testId
+      color="-exact-secondary-label"
