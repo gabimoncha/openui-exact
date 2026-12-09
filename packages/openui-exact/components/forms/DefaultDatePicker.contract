@@ -21,7 +21,8 @@ component DefaultDatePickerView
             min=f.minDate
             max=f.maxDate
             max-width="100%"
-            placeholder=(f.placeholder != "" ? f.placeholder : "Choose a date")
+            // No longer than a date: macOS draws it over the field's stepper past that.
+            placeholder=(f.placeholder != "" ? f.placeholder : "Pick a date")
             change=picked(n.id)
             aria-label=(f.label != "" ? f.label : f.name)
             aria-required=f.required
