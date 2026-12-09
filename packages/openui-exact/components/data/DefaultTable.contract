@@ -25,10 +25,7 @@ component DefaultTableView
                 for c in t.columns key=c.key
                   th scope="col"
                     text-align=(c.numeric ? "end" : "start")
-                    padding-top=6
-                    padding-bottom=6
-                    padding-left=8
-                    padding-right=8
+                    padding=6
                     border-bottom-style="solid"
                     border-bottom-width=1
                     border-color="-exact-separator"
@@ -39,10 +36,7 @@ component DefaultTableView
                   for c in t.columns key=c.key
                     td text-align=(c.numeric ? "end" : "start")
                       font-variant-numeric=(c.numeric ? "tabular-nums" : "normal")
-                      padding-top=6
-                      padding-bottom=6
-                      padding-left=8
-                      padding-right=8
+                      padding=6
                       vertical-align="middle"
                       if cell(c.kinds, r) == "badge"
                         // The tone marks a dot; the text keeps the label ink, which reads on the pill's fill.
@@ -60,7 +54,8 @@ component DefaultTableView
                               border-radius=3
                               background-color=cell(c.tones, r)
                               flex-shrink=0
-                            text cell(c.cells, r) font="-exact-caption1" white-space="nowrap"
+                            // A long label wraps, so a phone's table fits its width.
+                            text cell(c.cells, r) font="-exact-caption1"
                       else
                         text cell(c.cells, r)
                           color=(cell(c.kinds, r) == "muted" ? "-exact-secondary-label" : cell(c.tones, r) == "" ? "-exact-label" : cell(c.tones, r))

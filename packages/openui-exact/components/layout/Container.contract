@@ -117,16 +117,18 @@ component ContainerChrome
     column gap=4
       if n.surface == "card" and n.label != ""
         text n.label role="heading" aria-level=3 font="-exact-headline"
+      // Tabs wider than the box scroll sideways: a segmented control would cut their labels.
       if n.surface == "tabs"
-        row role="tablist" gap=4 flex-wrap="wrap"
-          for t, i in ui.nodes.slice(n.childStart, n.childStart + n.childCount) key=t.id
-            button role="tab"
-              id=`${t.testId}/tab`
-              aria-selected=(i == tab)
-              aria-controls=t.testId
-              press=pick(n.id, t.id)
-              testId=`${n.testId}/tab-${i}`
-              text t.label
+        scroll overflow-x="auto" overflow-y="hidden" max-width="100%"
+          row role="tablist" gap=4 width="max-content"
+            for t, i in ui.nodes.slice(n.childStart, n.childStart + n.childCount) key=t.id
+              button role="tab"
+                id=`${t.testId}/tab`
+                aria-selected=(i == tab)
+                aria-controls=t.testId
+                press=pick(n.id, t.id)
+                testId=`${n.testId}/tab-${i}`
+                text t.label
       if n.surface == "accordionItem"
         hr
         button press=toggle(n.id)
