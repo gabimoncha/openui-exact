@@ -14,6 +14,8 @@
 //   lang-core's runtime telemetry sends nothing (tools/check-telemetry.ts)
 // - contract: the demo compiles (with the package's Contract) and Exact
 //   type-checks app.ts against the built package; this writes app.contract.d.ts
+// - contract-terminal: apps/terminal/terminal.contract compiles and the
+//   terminal profile admits every view it reaches
 // - size: the demo's web build stays within its byte budgets (`BUDGET`), and
 //   the heaviest components are named
 // - tsc: TypeScript 7 type-checks the repo's TypeScript, including
@@ -73,6 +75,32 @@ function contractBuild(cwd: string): Promise<Result> {
       cwd,
     );
     return { ok: result.ok && result.out.endsWith('[]'), out: result.out };
+  });
+}
+
+/**
+ * The terminal entry compiles, and its terminal profile admits every view it
+ * reaches: as a terminal surface, what the profile refuses is a `terminal-*`
+ * warning, which the binary's build.rs refuses as an error.
+ */
+function terminalBuild(): Promise<Result> {
+  return withLock('contract build terminal (check)', () => {
+    const result = spawn(
+      [bun, resolve(DEMO, 'exact.mjs'), 'contract', 'build', 'terminal.contract', '--surface', 'terminal', '--json'],
+      TERMINAL,
+    );
+    const json = result.out.slice(result.out.lastIndexOf('\n[') + 1);
+    let found: { id: string; severity: string; message: string; file?: string; line?: number }[];
+    try {
+      found = JSON.parse(json);
+    } catch {
+      return { ok: false, out: result.out };
+    }
+    const bad = found.filter((d) => d.severity === 'error' || d.id.startsWith('terminal-'));
+    return {
+      ok: result.ok && bad.length === 0,
+      out: bad.map((d) => `${d.file ? relative(ROOT, d.file) : ''}:${d.line ?? ''} [${d.id}] ${d.message}`).join('\n'),
+    };
   });
 }
 
@@ -203,6 +231,7 @@ const steps: Step[] = [
   ['build', () => spawn([bun, 'run', 'build'])],
   ['telemetry', () => spawn([bun, 'tools/check-telemetry.ts'])],
   ['contract', () => contractBuild(DEMO)],
+  ['contract-terminal', terminalBuild],
   ['size', size],
   ['tsc', () => spawn([bin('tsc'), '-p', 'tsconfig.json'])],
   [

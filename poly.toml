@@ -49,7 +49,7 @@ preset = "conventional"
 # `contract fmt` takes one file per call.
 [hooks.pre-commit.commands.contract-fmt]
 run = 'for f in "$@"; do bun apps/demo/exact.mjs contract fmt --check "$f" || exit 1; done'
-files = ["packages/openui-exact/**/*.contract", "apps/demo/**/*.contract"]
+files = ["packages/openui-exact/**/*.contract", "apps/demo/**/*.contract", "apps/terminal/*.contract"]
 
 # No trailing whitespace and one final newline, also in the files poly does
 # not format; vendored and recorded files keep their bytes.

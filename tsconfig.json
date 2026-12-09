@@ -22,6 +22,7 @@
     "packages/*/*.ts",
     "tools/**/*.ts",
     "apps/server/**/*.ts",
+    "apps/terminal/*.ts",
     "apps/demo/tools/**/*.ts",
     "apps/demo/e2e/**/*.ts",
     "e2e.config.ts"
