@@ -117,23 +117,20 @@ component ContainerChrome
     column gap=4
       if n.surface == "card" and n.label != ""
         text n.label role="heading" aria-level=3 font="-exact-headline"
-      // Tabs wider than the box scroll sideways: a segmented control would cut
-      // their labels. The trailing 40px fades, so a cut tab reads as more to
-      // scroll to; the row's 40px end padding clears it at the scroll's end.
+      // Up to three tabs are the platform's segmented control. More would cut
+      // its labels at phone width, so they wrap as buttons, the picked one in
+      // the accent: no sideways scroll, whose swipe a segmented control takes as a pick.
       if n.surface == "tabs"
-        scroll overflow-x="auto"
-          overflow-y="hidden"
-          max-width="100%"
-          mask-image="linear-gradient(to left, transparent, black 40px)"
-          row role="tablist" gap=4 width="max-content" padding-right=40
-            for t, i in ui.nodes.slice(n.childStart, n.childStart + n.childCount) key=t.id
-              button role="tab"
-                id=`${t.testId}/tab`
-                aria-selected=(i == tab)
-                aria-controls=t.testId
-                press=pick(n.id, t.id)
-                testId=`${n.testId}/tab-${i}`
-                text t.label
+        row role="tablist" gap=4 flex-wrap="wrap" appearance=(n.childCount < 4 ? "auto" : "none")
+          for t, i in ui.nodes.slice(n.childStart, n.childStart + n.childCount) key=t.id
+            button role="tab"
+              id=`${t.testId}/tab`
+              aria-selected=(i == tab)
+              aria-controls=t.testId
+              press=pick(n.id, t.id)
+              testId=`${n.testId}/tab-${i}`
+              color=(i == tab ? "AccentColor" : "-exact-secondary-label")
+              text t.label
       if n.surface == "accordionItem"
         hr
         button press=toggle(n.id)
