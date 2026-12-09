@@ -1,20 +1,174 @@
 # openui-exact
 
-An [OpenUI Lang](https://www.openui.com/docs/openui-lang/syntax) renderer for [Expo Exact](https://github.com/expo/exact). It renders streamed OpenUI Lang as native UI on every Exact host.
+An [OpenUI Lang](https://www.openui.com/docs/openui-lang/syntax) renderer for [Expo Exact](https://github.com/expo/exact). It parses OpenUI Lang while a model streams it and draws the reply as native UI on every Exact host: the DOM on the web, UIKit on iOS, AppKit on macOS, and Material 3 on Android.
 
-## Quickstart (web, no API key)
+Expo Exact is not React Native. It is a separate framework from Expo: apps describe their UI in Contract, a typed language compiled ahead of time, and native Rust hosts draw it. There is no React, no JSX, and no virtual DOM. Logic runs in a TypeScript data module (Hermes on native hosts, the browser on the web). See [Exact's README](https://github.com/expo/exact#readme) and its [Contract guide](https://github.com/expo/exact/blob/main/docs/contract-for-humans.md).
 
-Needs [Bun](https://bun.sh) 1.4.2 or later and [rustup](https://rustup.rs) (Exact builds its Contract compiler from source).
+openui-exact follows that split. Its views are Contract components in `packages/openui-exact/components/`, and its parser, evaluator and runtime are a TypeScript bridge over [`@openuidev/lang-core`](https://www.npmjs.com/package/@openuidev/lang-core). The package imports no React and no DOM: `bun run check` fails when the web bundle imports React, the DOM or Node (`tools/check-telemetry.ts`), or when a view writes a literal colour, font size or weight (Exact's `no-tells`).
+
+## Quickstart: the web demo, with no API key
+
+You need [Bun](https://bun.sh) 1.4.2 or later, [rustup](https://rustup.rs), and git. Exact has no packaged release, so setup clones it at a pinned commit and builds its Contract compiler from source. mise is optional: every task is also a `bun run` script.
 
 ```sh
 git clone https://github.com/gabimoncha/openui-exact.git && cd openui-exact
-bun run setup:web   # clones Exact at the pinned commit, installs, builds
-bun run dev         # prints: openui-exact dev ready: http://127.0.0.1:8765/
+bun run setup:web   # clones Exact at the pinned commit, installs, builds the Contract compiler
+bun run dev         # prints: openui-exact dev ready: http://127.0.0.1:<port>/ (replay server on :4350)
 ```
 
-Open the URL and press Stream: a recorded reply renders as it arrives.
+Open the URL and pick a scenario. A recorded model reply streams from the local replay server and renders as it arrives.
 
-`bun run test` runs the tests (first `bun run setup:web --browser` for the test browser), `bun run check` the static checks, and `bun run prompt` prints the system prompt for the fixtures library.
+Timed from a fresh clone in a temp folder on an Apple M5 Pro, with this Mac's `~/.cargo` and `~/.rustup` already warm (the pinned Rust toolchain installed and the crates downloaded):
+
+| Step                            | First run | Second run |
+| ------------------------------- | --------- | ---------- |
+| `git clone`                     | 5 s       |            |
+| `bun run setup:web`             | 295 s     |            |
+| `bun run dev` to its ready line | 149 s     | 25 s       |
+
+That is about 7.5 minutes from clone to the first stream. Most of it is a one-time download and build:
+
+- `setup:web` spends 231 s cloning Exact at the pinned commit (a shallow, blobless clone of about 190 MB, so the time follows your network) and 60 s building Exact's Contract compiler in Rust. Bun's packages and openui-exact's own build take about 2 s.
+- The first `dev` builds Exact's web tools in Rust (about 80 s), then compiles the demo for the web (67 s).
+- Each later `dev` compiles the demo again (24 s) and reuses the Rust build.
+
+Without a warm `~/.cargo`, `setup:web` also installs Exact's pinned Rust toolchain and downloads its crates; Exact publishes no prebuilt tools to skip that.
+
+## What to try in the demo
+
+The scenario buttons each start a chat turn that plays a recorded reply. **Dashboard**, **Form**, **Charts**, **Table** and **Edit** are Codex CLI replies in the default library. **Order** is a hand-written program in the spec's fixtures library, and **Gallery** shows every layout and text component.
+
+- **Progressive rendering**: any scenario. Dashboard's recording sends its first KPI card at 0.6 s, the revenue chart at 1.3 s, the product table at 1.8 s, and its last button at 2.6 s, and each draws as it lands.
+- **`$state`**: Order. **Pick B** runs `@Set($sel, "b")`, and the card's text reads `$sel`.
+- **Filters**: Table. Its tabs filter the tickets by status.
+- **Form validation and `@ToAssistant`**: Form. Submit with a required field empty and the form shows its errors and sends nothing. Fill it in and the send shows under the reply.
+- **Charts**: Charts. Line, donut and scatter charts drawn in Exact's SVG, which draw while their data is still partial. Dashboard adds a bar chart.
+- **Tables**: Table and Dashboard.
+- **The edit-patch merge**: Edit, or the Dashboard's weekday button. The patch streams while the old page stays, then merges into it and scrolls to what it added.
+- **The perf overlay**: the speedometer button at the top (**Performance metrics**) shows chunks, nodes, the views created and retired, and the parse, evaluate and flatten p50 and p95 per update.
+
+### Live mode (optional)
+
+To ask a model yourself, put `AI_GATEWAY_API_KEY` (and optionally `AI_GATEWAY_MODEL`) in `.env.local`, as `.env.schema` describes, and start the demo with [varlock](https://varlock.dev): `varlock run -- bun run dev`. The demo then shows a prompt box, and the replay server forwards each turn to Vercel AI Gateway. [`docs/agents/dev-runtime.md`](docs/agents/dev-runtime.md#live-mode-and-recordings) has the details.
+
+## Native hosts: iOS, Android and macOS
+
+The first native build takes 10 to 15 minutes. Ask Exact first what the host lacks; it installs no SDK for you:
+
+```sh
+bun vendor/exact/scripts/exact.mjs setup --check --platform macos   # or ios, android
+```
+
+Then ready the host, run the demo, and run its tests. `setup` and `test` take the host's name; `dev` takes Exact's flag:
+
+| Host          | Ready it                | Run the demo               | Test it                   |
+| ------------- | ----------------------- | -------------------------- | ------------------------- |
+| macOS         | `bun run setup:macos`   | `bun run dev -- --mac`     | `bun run test -- macos`   |
+| iOS simulator | `bun run setup:ios`     | `bun run dev -- --ios`     | `bun run test -- ios`     |
+| Android       | `bun run setup:android` | `bun run dev -- --android` | `bun run test -- android` |
+
+`dev` starts the replay server and Exact's native dev loop, which reloads the app in place on each save. `test android` builds and installs the APK first, then drives the device `ANDROID_SERIAL` names, or the one attached.
+
+## Use it in your own Exact app
+
+openui-exact is not on npm yet. Install it from this repo's packed package:
+
+```sh
+cd packages/openui-exact && bun pm pack         # writes openui-exact-0.1.0.tgz
+cd <your app> && bun add <path to>/openui-exact-0.1.0.tgz
+```
+
+An app holds three things for one reply: a resource that streams the text, a resource the bridge answers with the page, and a queued mutation for presses and edits. `app.contract`:
+
+```text
+use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, ActionKind from "openui-exact"
+
+routes nav
+  home "/"
+
+// Types the action's kind, so app.ts sees "press" | "edit" rather than a string.
+fn kind(k: ActionKind): ActionKind = k
+
+component Reply
+  // The reply as it streams: server-sent events whose data is {"t": "<chunk>"}.
+  resource program = openuiStream("http://127.0.0.1:4350/stream?name=dashboard", 1) as shape OpenUIStream
+  // The page the bridge draws from the text so far.
+  resource ui = openuiView("m1", program.text, program.done, "") as shape OpenUIView
+  mutation acted as shape OpenUIAck queue refreshes ui
+  action press(id: string)
+    send acted = openuiAct("m1", id, kind("press"), "")
+  action edit(id: string, value: string)
+    send acted = openuiAct("m1", id, kind("edit"), value)
+  view
+    OpenUIRenderer(ui=ui, press=press, edit=edit)
+```
+
+`app.ts` answers those sources with a bridge over a library:
+
+```ts
+import { createOpenUIBridge, defaultLibrary } from 'openui-exact';
+import type { Answer, Sources } from './app.contract.d.ts';
+
+export const grants = 'net.fetch http://127.0.0.1:4350';
+
+const bridge = createOpenUIBridge({ library: defaultLibrary });
+const sources: Sources = { ...bridge.sources };
+export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native);
+```
+
+This pair compiles with `bun exact.mjs contract build app.contract` against the packed package. The URL plays the demo's Dashboard recording from the replay server that `bun run dev` starts; point it at your own server of OpenUI Lang chunks.
+
+`OpenUIRenderer` draws one reply and runs its clock (Timers, refreshing queries). A chat that draws several replies in a `for` uses `OpenUIReply` instead, since Exact refuses a task under a `for`, and runs the clock in its root: every 1000 ms while `ui.ticking`, `edit("", "tick")`; every 100 ms while `ui.loading`, `edit("", "refresh")`. `apps/demo/app.contract` does this.
+
+To add components, `extendLibrary(defaultLibrary, { id, components: { add: [...] } })` takes lang-core `defineComponent`s or JSON specs, each with an adapter. `apps/demo/app.ts` extends the fixtures library with a `Note` component.
+
+- [docs/components.md](docs/components.md): the 51 components of the default library and the 12 of the spec's fixtures library, with their signatures.
+- [docs/prompting.md](docs/prompting.md): the system prompt, and how to check what a model writes.
+- `bun run prompt default` prints the default library's system prompt. Bare `bun run prompt` prints the fixtures library's.
+
+## How it works
+
+```mermaid
+flowchart LR
+  S["Model stream<br/>(SSE text chunks)"] --> P
+  subgraph B["Bridge (TypeScript data module)"]
+    P["parse<br/>lang-core streaming parser"] --> E["evaluate<br/>$state, @Each, functions"]
+    E --> F["flatten<br/>breadth-first UINode rows"]
+  end
+  F --> T["OpenUIView<br/>typed rows + companion tables"]
+  T --> L["Level0 … Level11<br/>Contract views, keyed by node id"]
+  L --> H["Exact host<br/>DOM · UIKit · AppKit · Android"]
+  L -- "press / edit" --> R["runtime<br/>actions, forms, queries"]
+  R --> E
+```
+
+Each chunk runs the bridge once. It returns a flat table of nodes, keyed by a stable id, so Exact updates only the views whose rows changed. Contract shapes cannot be recursive, so twelve generated levels each draw one depth of the tree. [`docs/agents/architecture.md`](docs/agents/architecture.md) explains the seams.
+
+## Conformance
+
+`bun test packages/conformance/` runs the [OpenUI Lang 1.0 spec fixtures](https://github.com/thesysdev/openui/tree/main/spec) and the suites of other OpenUI Lang implementations through the bridge. Its pass table on this commit ("listed" is a known failure in `packages/conformance/expected-failures.json`):
+
+| Suite                    | Pass | Listed | Failed |
+| ------------------------ | ---- | ------ | ------ |
+| `level1`                 | 59   | 0      | 0      |
+| `level2`                 | 12   | 0      | 0      |
+| `message` (protocol)     | 20   | 0      | 0      |
+| `oracle-fixtures`        | 73   | 1      | 0      |
+| `oracle-kotlin`          | 29   | 0      | 0      |
+| `iui-examples`           | 66   | 0      | 0      |
+| `iui-replay`             | 59   | 0      | 0      |
+| `iui-prompt`, `iui-spec` | 10   | 0      | 0      |
+| `prompt`                 | 9    | 0      | 0      |
+| `sse`                    | 16   | 0      | 0      |
+| `wenod-spec_1_1`         | 12   | 0      | 0      |
+| `wenod-hostile`          | 8    | 0      | 0      |
+| Total                    | 373  | 1      | 0      |
+
+- **Level 1 and Level 2**: every program, validation and interaction fixture of `spec/fixtures/1.0`.
+- **Differential oracle**: at every chunk boundary of every fixture and recording, the streamed snapshot equals a fresh parse of the same prefix, and the bridge's parse equals lang-core's. One case is a known upstream failure: `oracle-fixtures:evaluation/004-duplicate-later-wins`, where lang-core 1.2.1's streaming parser counts a redefined statement twice (`packages/conformance/expected-failures.json`).
+- **Intelligent UI parity**: the upstream examples, function replays and prompts of the library the default library vendors.
+- **Kotlin programs**: the 29 programs of thesysdev/openui's Kotlin port, through the oracle.
+- **wenod**: the spec 1.1 cases and hostile programs of the `wenod/openui-lang` Rust crate. On a hostile program, the bridge must stop with the guard error that wenod reports.
 
 ## Performance
 
@@ -51,3 +205,18 @@ The iOS feel probe (`vendor/exact/host/apple/feel/probe.mjs`) on `bun apps/demo/
 | Scroll the streamed gallery          | p95 4.1 ms a frame   | hitch ratio 0.9 ms/s, longest 33 ms | 19 of 19 checks ok             |
 
 `agent <host> "perf frames live 3000"` reads no frames while a reply streams on iOS, Android and macOS: Exact's display link runs only for animation, and a streamed update requests none. The web host has no live frame reading.
+
+## Known gaps
+
+- The Travel recording (`fixtures/streams/travel.jsonl`) plays from the replay server, but the demo's picker has no button for it.
+- At the largest text size, Exact's Badge does not wrap its label, and a segmented control's labels do not fit.
+- Exact's `verify` reports a `lower-key-position` finding on the Select view that is a false positive.
+- One Timer statement used twice (`root = Col([t, t])`) shares one running state through flatten's repeat memo. Two Timer statements run apart.
+- An `@Each` row keeps its old text when its item changes from `null` to `1e309`, or to a value that looks like a `StateRef`: the repeat memo reads both as the same JSON.
+- On iOS, a Popover's text is clipped at the largest text size.
+- Exact's terminal host does not run the demo yet.
+- The demo has had no QA on an Android device.
+
+## Develop
+
+`bun run check` runs the static checks, `bun run test` the unit and Exact tests, and `bun run test:e2e` the browser journeys. `AGENTS.md` lists every command; `docs/agents/` holds the how-tos for coding agents.
