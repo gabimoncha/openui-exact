@@ -179,57 +179,27 @@ component Demo
           inset=0
           display="flex"
           flex-direction="column"
-          header display="flex" align-items="center"
-            h1 "OpenUI Exact" flex = 1
-            button press=pick(scenario) testId="demo-stream"
-              text (run == 0 ? "Stream" : "Stream again")
-          // The scenario picker, then the source, speed and perf switches: on
-          // iOS a top bar the chat scrolls under, blurred by its edge effect.
-          // The Mac lays a bar out above the header, so there it stays in flow.
-          column -exact-safe-area-bar=(page.platform == "ios" ? "top edge-effect" : "none")
-            position="relative"
-            z-index=1
+          // The only pinned bar, the title and the perf switch, one row at every
+          // text size: on iOS the chat scrolls under it, blurred by its edge
+          // effect. The other controls sit at the top of the chat and scroll
+          // away with it.
+          header display="flex"
+            align-items="center"
             gap=8
             padding=12
-            row role="radiogroup" aria-label="Scenario" gap=6 flex-wrap="wrap"
-              for r in ["dashboard", "form", "charts", "table", "edit-patch", "order", "gallery"] key=r
-                button role="radio"
-                  aria-checked=(scenario == r)
-                  press=pick(r)
-                  testId=pickId(r)
-                  white-space="nowrap"
-                  text label(r)
-            row gap=12 align-items="center" flex-wrap="wrap"
-              if info.live != ""
-                row role="radiogroup" aria-label="Source" gap=4 flex-wrap="wrap"
-                  button role="radio"
-                    aria-checked=(mode == "replay")
-                    press=setMode("replay")
-                    testId="demo-mode-replay"
-                    text "Recorded"
-                  button role="radio"
-                    aria-checked=(mode == "live")
-                    press=setMode("live")
-                    testId="demo-mode-live"
-                    text `Live · ${info.live}`
-              if mode == "replay"
-                row role="radiogroup" aria-label="Replay speed" gap=4 flex-wrap="wrap"
-                  for x in [0.5, 1, 2] key=x
-                    button role="radio"
-                      aria-checked=(speed == x)
-                      press=setSpeed(x)
-                      testId=`demo-speed-${x}`
-                      text `${x}×`
-              // Controls only, so on iOS the chat passes under this bar's blur.
-              button aria-pressed=perfOn
-                press=setPerf(!perfOn)
-                testId="demo-perf-toggle"
-                aria-label="Performance metrics"
-                buttonStyle=(perfOn ? "filled" : "gray")
-                image "symbol:speed"
+            position="relative"
+            z-index=1
+            -exact-safe-area-bar=(page.platform == "ios" ? "top edge-effect" : "none")
+            h1 "OpenUI Exact" flex = 1 min-width = 0
+            button aria-pressed=perfOn
+              press=setPerf(!perfOn)
+              testId="demo-perf-toggle"
+              aria-label="Performance metrics"
+              buttonStyle=(perfOn ? "filled" : "gray")
+              image "symbol:speed"
           // An inner scroller on every host: as the web page's scroller, it would
-          // pass under the toolbar the page holds over it, and so would the turn
-          // a new turn scrolls to.
+          // pass under the bar the page holds over it, and so would the turn a
+          // new turn scrolls to.
           scroll document=false
             id="content"
             testId="content"
@@ -239,6 +209,37 @@ component Demo
             resize=fit
             -exact-scroll-edge-effect-style="top soft"
             column gap=12
+              row role="radiogroup" aria-label="Scenario" gap=6 flex-wrap="wrap"
+                for r in ["dashboard", "form", "charts", "table", "edit-patch", "order", "gallery"] key=r
+                  button role="radio"
+                    aria-checked=(scenario == r)
+                    press=pick(r)
+                    testId=pickId(r)
+                    white-space="nowrap"
+                    text label(r)
+              row gap=12 align-items="center" flex-wrap="wrap"
+                button press=pick(scenario) testId="demo-stream"
+                  text (run == 0 ? "Stream" : "Stream again")
+                if info.live != ""
+                  row role="radiogroup" aria-label="Source" gap=4 flex-wrap="wrap"
+                    button role="radio"
+                      aria-checked=(mode == "replay")
+                      press=setMode("replay")
+                      testId="demo-mode-replay"
+                      text "Recorded"
+                    button role="radio"
+                      aria-checked=(mode == "live")
+                      press=setMode("live")
+                      testId="demo-mode-live"
+                      text `Live · ${info.live}`
+                if mode == "replay"
+                  row role="radiogroup" aria-label="Replay speed" gap=4 flex-wrap="wrap"
+                    for x in [0.5, 1, 2] key=x
+                      button role="radio"
+                        aria-checked=(speed == x)
+                        press=setSpeed(x)
+                        testId=`demo-speed-${x}`
+                        text `${x}×`
               if run == 0
                 text "Pick a scenario, or press Stream, to play a recorded reply." testId="demo-status"
                   font="-exact-footnote"
@@ -296,5 +297,6 @@ component Demo
                 aria-label="Prompt"
                 testId="demo-prompt"
                 flex=1
+                min-width=0
               button press=send disabled=(draft.trim() == "") testId="demo-send"
                 text "Send"
