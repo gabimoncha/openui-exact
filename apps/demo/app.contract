@@ -251,8 +251,10 @@ component Demo
                     white-space="nowrap"
                     text label(r)
               row gap=12 align-items="center" flex-wrap="wrap"
+                // One label before and after the first play, so the button's
+                // width, and the controls that wrap after it, stay put.
                 button press=pick(scenario) testId="demo-stream" min-height=target
-                  text (run == 0 ? "Stream" : "Stream again")
+                  text "Stream"
                 if info.live != ""
                   row role="radiogroup"
                     aria-label="Source"
