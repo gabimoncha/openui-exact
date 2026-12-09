@@ -120,6 +120,7 @@ type Session = {
   guardErrors: OpenUIError[];
   runtime: OpenUIRuntime;
   memo: AdapterMemo;
+  eaches: EachMemo;
   /** The program (markers stripped) the parser holds. */
   content: string;
   done: boolean;
@@ -223,6 +224,128 @@ function substitute(ast: unknown, scope: Map<string, unknown>): unknown {
   return Object.fromEntries(Object.entries(ast).map(([key, item]) => [key, substitute(item, scope)]));
 }
 
+/** Expression kinds that compute a value from their operands alone. */
+const PURE = new Set([
+  'Str',
+  'Num',
+  'Bool',
+  'Null',
+  'Ph',
+  'Arr',
+  'Obj',
+  'Member',
+  'Index',
+  'BinOp',
+  'UnaryOp',
+  'Ternary',
+]);
+
+/**
+ * Whether `ast` reads nothing but its operands, the references `refs` allows,
+ * and, with `components`, calls of those components: no state, query, function
+ * or action, so its value stays while they stay.
+ */
+function pure(ast: unknown, refs: (kind: string, name: string) => boolean, components?: object): boolean {
+  if (!ast || typeof ast !== 'object') return true;
+  if (Array.isArray(ast)) return ast.every((item) => pure(item, refs, components));
+  const node = ast as { k?: unknown; n?: unknown; name?: unknown; args?: unknown; mappedProps?: object };
+  if (typeof node.k !== 'string') return false;
+  if (node.k === 'Ref' || node.k === 'StateRef' || node.k === 'RuntimeRef') return refs(node.k, String(node.n));
+  if (node.k === 'Comp') {
+    // A component call holds its arguments twice: in order, and named by prop.
+    return (
+      !!components &&
+      !!node.mappedProps &&
+      Object.hasOwn(components, String(node.name)) &&
+      pure(node.args, refs, components) &&
+      pure(Object.values(node.mappedProps), refs, components)
+    );
+  }
+  if (!PURE.has(node.k)) return false;
+  for (const key in node)
+    if (key !== 'k' && !pure((node as Record<string, unknown>)[key], refs, components)) return false;
+  return true;
+}
+
+type EvalCtx = Parameters<typeof evaluateRoot>[1];
+/** Evaluated `@Each` rows by template, position and item, from one render to the next. */
+export type EachMemo = Map<string, unknown>;
+const EACH_ITEMS = '\u0000each';
+
+/**
+ * `root` with each `@Each` whose template reads only its item replaced by its
+ * evaluated rows: a row whose item and template are unchanged since the last
+ * render is the same object, and only new or changed rows evaluate. lang-core
+ * evaluates every row of every `@Each` again on each chunk, and a list that
+ * streams in grows by a row or two per chunk. A row is the element lang-core's
+ * own evaluation gives, marked as having no dynamic props so the evaluator
+ * passes it through. An `@Each` that fails or reports an error is left to
+ * lang-core.
+ */
+export function reuseEaches(root: ElementNode, evalCtx: EvalCtx, memo: EachMemo, next: EachMemo): ElementNode {
+  const { ctx } = evalCtx;
+  const components = (evalCtx.library as { components: object }).components;
+  const errors = evalCtx.errors ?? [];
+  const each = (node: CompNode): unknown[] | null => {
+    if (node.args.length < 3) return null;
+    const [items, name, template] = node.args as [ASTNode, ASTNode, ASTNode];
+    const item = name.k === 'Ref' ? name.n : name.k === 'Str' ? name.v : '';
+    if (!item || !pure(items, () => true) || !pure(template, (k, n) => k === 'Ref' && n === item, components)) {
+      return null;
+    }
+    const list = evaluate(items, ctx);
+    if (!Array.isArray(list)) return null;
+    const key = JSON.stringify(node.args.slice(1));
+    const reported = errors.length;
+    const rows: unknown[] = [];
+    try {
+      for (let i = 0; i < list.length; i++) {
+        const value = list[i];
+        const id = `${key}\u0001${i}\u0001${JSON.stringify(value)}`;
+        let row = memo.get(id) ?? next.get(id);
+        if (row === undefined) {
+          const before = errors.length;
+          const single = evaluate(
+            { k: 'Comp', name: 'Each', args: [{ k: 'Ref', n: EACH_ITEMS }, name, template] } as ASTNode,
+            { ...ctx, resolveRef: (ref: string) => (ref === EACH_ITEMS ? [value] : ctx.resolveRef(ref)) },
+            { library: evalCtx.library },
+          ) as unknown[];
+          row = single[0];
+          if (isElementNode(row)) row = { ...evaluateElementProps(row, evalCtx), hasDynamicProps: false };
+          if (errors.length !== before) {
+            rows.push(row);
+            continue;
+          }
+        }
+        next.set(id, row);
+        rows.push(row);
+      }
+    } catch {
+      errors.length = reported;
+      return null;
+    }
+    return rows;
+  };
+  const prop = (value: unknown): unknown => {
+    if (isComp(value)) return value.name === 'Each' ? (each(value) ?? value) : value;
+    if (Array.isArray(value)) {
+      const out = value.map(prop);
+      return out.some((item, i) => item !== value[i]) ? out : value;
+    }
+    return isElementNode(value) ? element(value) : value;
+  };
+  const element = (el: ElementNode): ElementNode => {
+    if (el.hasDynamicProps === false) return el;
+    let props: Record<string, unknown> | null = null;
+    for (const name in el.props) {
+      const value = prop(el.props[name]);
+      if (value !== el.props[name]) (props ??= { ...el.props })[name] = value;
+    }
+    return props ? { ...el, props } : el;
+  };
+  return element(root);
+}
+
 /** Whether a step sends the form on: to the assistant, to a tool, or as a custom action. */
 const sendsForm = (step: ActionStep) =>
   step.type === 'continue_conversation' ||
@@ -290,6 +413,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         guardErrors: [],
         runtime: createRuntime(library, { tools: options.tools }),
         memo: new Map(),
+        eaches: new Map(),
         content: '',
         done: false,
         chunks: 0,
@@ -412,13 +536,18 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     const nested = s.content.indexOf('@Each') !== s.content.lastIndexOf('@Each');
     const budget = evaluationBudget(ctx.functions ?? {}, nested);
     let root: ElementNode | null = null;
+    const evalCtx: EvalCtx = {
+      ctx: { ...ctx, functions: budget.functions },
+      library: reactive(),
+      store: s.runtime.store,
+      errors: evalErrors,
+    };
+    // Rows are reused only where the budget counts nothing, so it counts every call.
+    const eaches: EachMemo = new Map();
     try {
-      root = evaluateRoot(result, {
-        ctx: { ...ctx, functions: budget.functions },
-        library: reactive(),
-        store: s.runtime.store,
-        errors: evalErrors,
-      });
+      const page =
+        !nested && result.root ? { ...result, root: reuseEaches(result.root, evalCtx, s.eaches, eaches) } : result;
+      root = evaluateRoot(page, evalCtx);
     } catch (error) {
       if (!(error instanceof RangeError || error instanceof TooLarge)) throw error;
       if (error instanceof RangeError) {
@@ -432,6 +561,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         guardError('too-large', `the page makes more than ${MAX_EVALUATIONS} component calls; nothing is drawn`),
       );
     }
+    s.eaches = eaches;
     const t1 = clock();
     options.inspect?.(message, { result, root, ctx });
     const flat = flatten({

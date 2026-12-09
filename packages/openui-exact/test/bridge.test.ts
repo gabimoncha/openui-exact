@@ -216,4 +216,49 @@ describe('cost per chunk', () => {
     // Each chunk re-adapts the growing tail and the root whose child list it is in.
     expect(calls / views.length).toBeLessThanOrEqual(3);
   });
+
+  test('an @Each list that streams in adapts only its new rows', () => {
+    // Bug: the adapter memo was keyed by component id, so the rows of one
+    // @Each overwrote each other and every row adapted again on each chunk.
+    let calls = 0;
+    const counted = {
+      ...fixturesLibrary,
+      adapters: Object.fromEntries(
+        Object.entries(fixturesLibrary.adapters).map(([name, adapter]) => [
+          name,
+          { ...adapter, adapt: (ctx: Parameters<typeof adapter.adapt>[0]) => (calls++, adapter.adapt(ctx)) },
+        ]),
+      ),
+    };
+    const items = Array.from({ length: 100 }, (_, i) => `{t: "row ${i}"}`).join(', ');
+    const views = trickle(
+      createOpenUIBridge({ library: counted }),
+      'e',
+      `root = Stack(@Each(items, "it", Card(it.t, [Text(it.t)])))\nitems = [${items}]\n`,
+    );
+    expect(views.at(-1)?.nodes.length).toBe(201);
+    expect(calls / views.length).toBeLessThanOrEqual(3);
+  });
+
+  test('a streamed @Each page equals the same text rendered whole, at every chunk', () => {
+    // Guards the reuse of evaluated @Each rows: a reused row must never be stale.
+    const items = Array.from({ length: 12 }, (_, i) => `{t: "r${i}", n: ${i}}`).join(', ');
+    const text = `root = Stack([Stack(@Each(items, "it", Card(it.t, [Text(it.t + " " + it.n), Tag(it.n > 5 ? "big" : "small")]))), Text(Upper(items[0].t))])\nitems = [${items}]\n`;
+    const bridge = createOpenUIBridge({ library: fixturesLibrary });
+    for (let i = 1; i <= text.length; i++) {
+      const streamed = bridge.view('s', text.slice(0, i), i === text.length);
+      const whole = createOpenUIBridge({ library: fixturesLibrary }).view('s', text.slice(0, i), i === text.length);
+      expect({ ...streamed, revision: 0, perf: null }).toEqual({ ...whole, revision: 0, perf: null });
+    }
+  });
+
+  test('@Each rows follow the state their list and their template read', async () => {
+    const text =
+      '$items = [{t: "a"}]\n$suffix = ""\nroot = Stack([Stack(@Each($items, "it", Text(it.t + $suffix))), add])\nadd = Button("Add", Action([@Set($items, [{t: "a"}, {t: "b"}]), @Set($suffix, "!")]))\n';
+    const bridge = createOpenUIBridge({ library: fixturesLibrary });
+    const view = bridge.view('st', text, true);
+    expect(textLabels(view)).toEqual(['a']);
+    await press(bridge, view, 'add');
+    expect(textLabels(bridge.view('st', text, true))).toEqual(['a!', 'b!']);
+  });
 });
