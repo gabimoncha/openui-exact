@@ -261,4 +261,13 @@ describe('cost per chunk', () => {
     await press(bridge, view, 'add');
     expect(textLabels(bridge.view('st', text, true))).toEqual(['a!', 'b!']);
   });
+
+  test('an @Each list that fails to evaluate is a runtime error, and its siblings still draw', () => {
+    // Bug: the reuse of @Each rows evaluated the list outside its fallback, so the error aborted the view.
+    const text =
+      'root = Stack([Text("Still here"), Stack(@Each({a: ["first"]}[$pick], "it", Text(it)))])\n$pick = {toString: "a"}\n';
+    const view = createOpenUIBridge({ library: fixturesLibrary }).view('f', text, true);
+    expect(textLabels(view)).toEqual(['Still here']);
+    expect(view.errors.map((e) => e.code)).toContain('runtime-error');
+  });
 });

@@ -268,9 +268,19 @@ function pure(ast: unknown, refs: (kind: string, name: string) => boolean, compo
 }
 
 type EvalCtx = Parameters<typeof evaluateRoot>[1];
-/** Evaluated `@Each` rows by template, position and item, from one render to the next. */
-export type EachMemo = Map<string, unknown>;
+/** Evaluated `@Each` rows by template, then by position and item, from one render to the next. */
+export type EachMemo = Map<string, Map<string, unknown>>;
 const EACH_ITEMS = '\u0000each';
+
+/**
+ * A template's key. A component call holds its arguments twice, in order and
+ * named by prop, and lang-core evaluates the named ones, so the ordered ones
+ * are left out: with both, the key doubles at each level of nesting.
+ */
+const templateKey = (args: ASTNode[]) =>
+  JSON.stringify(args, function (this: { mappedProps?: unknown }, key, value: unknown) {
+    return key === 'args' && this.mappedProps ? undefined : value;
+  });
 
 /**
  * `root` with each `@Each` whose template reads only its item replaced by its
@@ -286,6 +296,8 @@ export function reuseEaches(root: ElementNode, evalCtx: EvalCtx, memo: EachMemo,
   const { ctx } = evalCtx;
   const components = (evalCtx.library as { components: object }).components;
   const errors = evalCtx.errors ?? [];
+  // The rows kept for the next render; past MAX_EVALUATIONS, lang-core evaluates the rest.
+  let kept = 0;
   const each = (node: CompNode): unknown[] | null => {
     if (node.args.length < 3) return null;
     const [items, name, template] = node.args as [ASTNode, ASTNode, ASTNode];
@@ -293,16 +305,24 @@ export function reuseEaches(root: ElementNode, evalCtx: EvalCtx, memo: EachMemo,
     if (!item || !pure(items, () => true) || !pure(template, (k, n) => k === 'Ref' && n === item, components)) {
       return null;
     }
-    const list = evaluate(items, ctx);
-    if (!Array.isArray(list)) return null;
-    const key = JSON.stringify(node.args.slice(1));
     const reported = errors.length;
     const rows: unknown[] = [];
     try {
+      // A list that fails or reports an error is left to lang-core, which reports it once.
+      const list = evaluate(items, ctx);
+      if (!Array.isArray(list) || errors.length !== reported || kept + list.length > MAX_EVALUATIONS) {
+        errors.length = reported;
+        return null;
+      }
+      kept += list.length;
+      const key = templateKey(node.args.slice(1));
+      const old = memo.get(key);
+      let fresh = next.get(key);
+      if (!fresh) next.set(key, (fresh = new Map()));
       for (let i = 0; i < list.length; i++) {
         const value = list[i];
-        const id = `${key}\u0001${i}\u0001${JSON.stringify(value)}`;
-        let row = memo.get(id) ?? next.get(id);
+        const id = `${i}\u0001${JSON.stringify(value)}`;
+        let row = old?.get(id) ?? fresh.get(id);
         if (row === undefined) {
           const before = errors.length;
           const single = evaluate(
@@ -317,7 +337,7 @@ export function reuseEaches(root: ElementNode, evalCtx: EvalCtx, memo: EachMemo,
             continue;
           }
         }
-        next.set(id, row);
+        fresh.set(id, row);
         rows.push(row);
       }
     } catch {
