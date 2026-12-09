@@ -13,7 +13,9 @@
     "skipLibCheck": true,
     "types": ["bun"]
   },
+  "contentMappers": [{ "package": "@exact/contract-content-mapper", "extensions": [".contract"] }],
   "include": [
+    "apps/demo/**/*.contract",
     "packages/*/src/**/*.ts",
     "packages/*/test/**/*.ts",
     "packages/*/bench/**/*.ts",

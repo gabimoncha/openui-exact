@@ -9,8 +9,9 @@
 //
 // 1. Install this repo's packages, poly's engine components and the git hooks
 //    of poly.toml.
-// 2. Reuse or clone the pinned Exact (tools/pin-exact.ts), and point the
-//    demo's `.exact/checkout` link at it, so a pin change retargets it.
+// 2. Reuse or clone the pinned Exact (tools/pin-exact.ts), point the demo's
+//    `.exact/checkout` link at it, so a pin change retargets it, and link its
+//    Contract content mapper into node_modules.
 // 3. Build openui-exact's dist/.
 // 4. Ask Exact what the platform lacks (`setup --check`) and run Exact's own
 //    setup only when something is missing. The web demo needs no test
@@ -20,8 +21,8 @@
 //    checkout, so `bun run dev` starts at once.
 //
 // Steps 4 and 5 can build Rust, so they run under the heavy lock.
-import { existsSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { DEMO, ROOT, run } from './exact.ts';
 import { runHeld } from './heavy-lock.ts';
 import { ensureExact, reinstallExact } from './pin-exact.ts';
@@ -53,6 +54,12 @@ const exact = ensureExact();
 const cli = resolve(exact, 'scripts/exact.mjs');
 // `EXACT` makes the demo's launcher point `.exact/checkout` at this checkout.
 const env = { EXACT: exact, EXACT_APP_DIR: DEMO };
+// tsconfig.json names Exact's Contract content mapper by package, so
+// TypeScript 7.1's language server resolves it from node_modules.
+const mapper = resolve(ROOT, 'node_modules/@exact/contract-content-mapper');
+rmSync(mapper, { force: true });
+mkdirSync(dirname(mapper), { recursive: true });
+symlinkSync(resolve(exact, 'editors/content-mapper'), mapper);
 
 step('openui-exact dist');
 run([process.execPath, 'run', 'build']);
