@@ -1,12 +1,15 @@
 // A button that runs the node's action. "primary" is the screen's main action.
 use UINode from "../../shapes.contract"
+use TargetPage, target from "../core/target.contract"
 
 component FixturesButtonView
   props
     n: UINode
     press: action
+  resource page = exactPage() as shape TargetPage
   view
     button press=press(n.id)
+      min-height=target(page.platform)
       disabled=(n.disabled or not n.action)
       testId=n.testId
       buttonStyle=(n.variant == "primary" ? "filled" : "bordered")

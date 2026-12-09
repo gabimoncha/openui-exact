@@ -1,0 +1,10 @@
+// Touch targets for controls: at least Android's 48 dp and Apple's 44 pt.
+// Material's buttons are 40 dp tall and an iOS button 34 pt, so a button
+// takes `target`, and the web and macOS keep the control's own size (0).
+// A small control the views size themselves keeps 44 there (`tapTarget`).
+
+shape TargetPage
+  platform: string
+
+fn target(platform: string): number = platform == "android" ? 48 : platform == "ios" ? 44 : 0
+fn tapTarget(platform: string): number = platform == "android" ? 48 : 44

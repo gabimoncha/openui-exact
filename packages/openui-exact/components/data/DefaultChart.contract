@@ -10,6 +10,7 @@
 // Previous and Next buttons, shows it in a status line a screen reader
 // announces; the Data button shows every value as a table.
 use UINode, OpenUIView, ChartProps from "../../shapes.contract"
+use TargetPage, tapTarget from "../core/target.contract"
 
 fn pct(v: number): string = `${v}%`
 
@@ -67,6 +68,7 @@ component ChartBody
   props
     n: UINode
     c: ChartProps
+  resource page = exactPage() as shape TargetPage
   state active = -1
   state data = false
   action peek(i: number, over: bool)
@@ -85,8 +87,8 @@ component ChartBody
           aria-label="Previous point"
           testId=`${n.testId}/prev`
           buttonStyle="borderless"
-          min-width=44
-          min-height=44
+          min-width=tapTarget(page.platform)
+          min-height=tapTarget(page.platform)
           text "‹"
         // A space keeps the line's height while no point is picked.
         text (active < 0 ? " " : said(c, active)) role="status"
@@ -101,13 +103,14 @@ component ChartBody
           aria-label="Next point"
           testId=`${n.testId}/next`
           buttonStyle="borderless"
-          min-width=44
-          min-height=44
+          min-width=tapTarget(page.platform)
+          min-height=tapTarget(page.platform)
           text "›"
         button press=toggleData
           aria-expanded=data
           testId=`${n.testId}/data-toggle`
           buttonStyle="borderless"
+          min-height=tapTarget(page.platform)
           text "Data"
       if c.kind == "pie" or c.kind == "donut"
         row flex-wrap="wrap" align-items="center" gap=16

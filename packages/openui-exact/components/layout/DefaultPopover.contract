@@ -4,6 +4,7 @@
 // Android opens a popover that is no menu only when its author paints its
 // surface, so there the panel has its own background.
 use UINode, OpenUIView from "../../shapes.contract"
+use tapTarget from "../core/target.contract"
 
 shape PopoverPage
   platform: string
@@ -20,8 +21,8 @@ component DefaultPopoverView
     row testId=n.testId
       button popovertarget=`${n.testId}/panel`
         testId=`${n.testId}/trigger`
-        min-width=44
-        min-height=44
+        min-width=tapTarget(page.platform)
+        min-height=tapTarget(page.platform)
         aria-label=(n.label != "" ? n.label : "More")
         if n.icon != ""
           image n.icon alt=""

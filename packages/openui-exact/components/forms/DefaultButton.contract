@@ -5,13 +5,16 @@
 // so "success" and `size` draw as the default.
 use UINode from "../../shapes.contract"
 use formSymbol from "./field.contract"
+use TargetPage, target from "../core/target.contract"
 
 component DefaultButtonView
   props
     n: UINode
     press: action
+  resource page = exactPage() as shape TargetPage
   view
     button press=press(n.id)
+      min-height=target(page.platform)
       disabled=(n.disabled or not n.action)
       buttonStyle=(n.variant == "outline" ? "bordered" : n.variant == "soft" ? "bordered-tinted" : n.variant == "ghost" ? "borderless" : "filled")
       destructive=(n.tone == "danger")
