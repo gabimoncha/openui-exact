@@ -4,7 +4,8 @@
     "ios": {
       "minimumOS": "17.0",
       "deviceFamily": ["iphone", "ipad"]
-    }
+    },
+    "android": {}
   },
   "deploy": {
     "store": {

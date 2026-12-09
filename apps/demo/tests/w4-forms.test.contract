@@ -287,10 +287,16 @@ test "a Pressable tile runs its action when pressed"
   tap "demo-library-default"
   clock +400
   expect text "demo-status" == "4 chunks, 18 nodes, done"
-  expect name "default-1:tile/press" == "Pick Pro"
   tap "default-1:tile/press"
   clock data
   expect state ui.state.7.value == "\"pro\""
+
+// Catches: a Pressable tile's button that a screen reader reaches without its
+// label. Android's accessibility tree has no element for the button.
+test "a Pressable tile's button is named by its label" on web, ios, macos
+  tap "demo-library-default"
+  clock +400
+  expect name "default-1:tile/press" == "Pick Pro"
 
 // Catches: a number Input that rewrites the person's unfinished text ("-",
 // "1.") with the parsed number, or moves the caret, while they type key by key.

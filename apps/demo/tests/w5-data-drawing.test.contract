@@ -64,8 +64,9 @@ test "the table and every chart type draw as their rows stream in, and no node i
   expect state ui.perf.retired == 0
 
 // Catches: a mark that streams in with no height or width. The iOS host draws
-// an svg's shapes inside the svg's own view, so a shape has no box there.
-test "each mark of the streamed charts has real geometry" on web, macos, android
+// an svg's shapes inside the svg's own view, so a shape has no box there;
+// so does Android's painter.
+test "each mark of the streamed charts has real geometry" on web, macos
   tap "demo-library-default"
   clock +700
   expect layout "default-1:sales/s-0/1" height >= 10
@@ -77,7 +78,7 @@ test "each mark of the streamed charts has real geometry" on web, macos, android
   expect layout "default-1:sources/s-2" width >= 20
   expect layout "default-1:tickets/s-3" width >= 5
 
-test "a point is picked by pointer or by the Previous and Next buttons, and the Data button shows every value" on web, macos, android
+test "a point is picked by pointer or by the Previous and Next buttons, and the Data button shows every value" on web, macos
   tap "demo-library-default"
   clock +700
   expect text "default-1:sales/readout" == " "
@@ -101,12 +102,28 @@ test "a point is picked by pointer or by the Previous and Next buttons, and the 
   expect tree has "default-1:sales/data"
   expect text "default-1:sales/data" == "monthsalescostJan3022Feb4530Mar3828Apr5235May6140"
 
-// iOS has no box for a shape, so the drive presses the plot where March's
-// column is, as a finger does.
-test "a point is picked by a press on the plot" on ios
+// iOS and Android draw an svg's shapes inside the svg's own view, with no box
+// of their own, so the drive presses the plot where March's column is, as a
+// finger does.
+test "a point is picked by a press on the plot or by the Previous and Next buttons" on ios, android
   tap "demo-library-default"
   clock +700
   expect text "default-1:sales/readout" == " "
   tap "default-1:sales/plot" at 162 100
   clock data
   expect text "default-1:sales/readout" == "Mar: sales 38, cost 28"
+  tap "default-1:sales/next"
+  clock data
+  expect text "default-1:sales/readout" == "Apr: sales 52, cost 35"
+  // From none, Previous starts at the last point.
+  tap "default-1:temps/prev"
+  clock data
+  expect text "default-1:temps/readout" == "Sat: high 24, low 14"
+  tap "default-1:sources/next"
+  clock data
+  expect text "default-1:sources/readout" == "Search: 45, 45%"
+  expect tree missing "default-1:sales/data"
+  tap "default-1:sales/data-toggle"
+  clock data
+  expect tree has "default-1:sales/data"
+  expect text "default-1:sales/data" == "monthsalescostJan3022Feb4530Mar3828Apr5235May6140"
