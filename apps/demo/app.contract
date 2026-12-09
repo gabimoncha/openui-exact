@@ -207,7 +207,11 @@ component Demo
               // message, a reply keeps its views when the next turn starts.
               for t, i in all key=t.message
                 if t.message != ""
-                  column id=`turn-${t.message}` gap=12
+                  // The current turn is at least a screen tall, so its start
+                  // scrolls to the top while its reply is still short.
+                  column id=`turn-${t.message}`
+                    gap=12
+                    min-height=(t.message == cur.message ? "100vh" : "0px")
                     if t.prompt != ""
                       text t.prompt testId=`${t.message}:prompt`
                         align-self="flex-end"
