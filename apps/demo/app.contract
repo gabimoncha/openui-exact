@@ -93,6 +93,13 @@ component Demo
   }
   derive lastTicks = turns.length > 0 and last.ticking
   resource page = exactPage() as shape Page
+  // Touch targets, at least Android's 48 dp and Apple's 44 pt; the web and
+  // macOS keep their own sizes. Material's buttons and icon buttons are
+  // 40 dp and an iOS button 34 pt, so the buttons take `target`. iOS draws
+  // a radiogroup as one UISegmentedControl, 31 pt tall whatever its box, and
+  // 48 pt at the large control size.
+  derive target = page.platform == "android" ? 48 : page.platform == "ios" ? 44 : 0
+  derive segments = page.platform == "ios" ? "large" : "medium"
   resource info = demoInfo(cur.message, ui.revision, stream.done) as shape Info
   mutation acted as shape OpenUIAck queue refreshes ui, past
   // The current reply's sends to the assistant. Each one starts the next turn
@@ -194,6 +201,8 @@ component Demo
             button aria-pressed=perfOn
               press=setPerf(!perfOn)
               testId="demo-perf-toggle"
+              min-width=target
+              min-height=target
               aria-label="Performance metrics"
               buttonStyle=(perfOn ? "filled" : "gray")
               image "symbol:speed"
@@ -209,36 +218,52 @@ component Demo
             resize=fit
             -exact-scroll-edge-effect-style="top soft"
             column gap=12
-              row role="radiogroup" aria-label="Scenario" gap=6 flex-wrap="wrap"
+              row role="radiogroup"
+                aria-label="Scenario"
+                gap=6
+                flex-wrap="wrap"
+                -exact-control-size=segments
                 for r in ["dashboard", "form", "charts", "table", "edit-patch", "order", "gallery"] key=r
                   button role="radio"
                     aria-checked=(scenario == r)
                     press=pick(r)
                     testId=pickId(r)
+                    min-height=target
                     white-space="nowrap"
                     text label(r)
               row gap=12 align-items="center" flex-wrap="wrap"
-                button press=pick(scenario) testId="demo-stream"
+                button press=pick(scenario) testId="demo-stream" min-height=target
                   text (run == 0 ? "Stream" : "Stream again")
                 if info.live != ""
-                  row role="radiogroup" aria-label="Source" gap=4 flex-wrap="wrap"
+                  row role="radiogroup"
+                    aria-label="Source"
+                    gap=4
+                    flex-wrap="wrap"
+                    -exact-control-size=segments
                     button role="radio"
                       aria-checked=(mode == "replay")
                       press=setMode("replay")
                       testId="demo-mode-replay"
+                      min-height=target
                       text "Recorded"
                     button role="radio"
                       aria-checked=(mode == "live")
                       press=setMode("live")
                       testId="demo-mode-live"
+                      min-height=target
                       text `Live · ${info.live}`
                 if mode == "replay"
-                  row role="radiogroup" aria-label="Replay speed" gap=4 flex-wrap="wrap"
+                  row role="radiogroup"
+                    aria-label="Replay speed"
+                    gap=4
+                    flex-wrap="wrap"
+                    -exact-control-size=segments
                     for x in [0.5, 1, 2] key=x
                       button role="radio"
                         aria-checked=(speed == x)
                         press=setSpeed(x)
                         testId=`demo-speed-${x}`
+                        min-height=target
                         text `${x}×`
               if run == 0
                 text "Pick a scenario, or press Stream, to play a recorded reply." testId="demo-status"
