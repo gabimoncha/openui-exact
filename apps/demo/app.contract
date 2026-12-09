@@ -35,6 +35,9 @@ shape Info
   added: string
   end: bool
 
+shape Page
+  platform: string
+
 // What a press or an edit asks of the bridge, typed so the source takes only these.
 fn kind(k: ActionKind): ActionKind = k
 
@@ -89,6 +92,7 @@ component Demo
     case none => ui
   }
   derive lastTicks = turns.length > 0 and last.ticking
+  resource page = exactPage() as shape Page
   resource info = demoInfo(cur.message, ui.revision, stream.done) as shape Info
   mutation acted as shape OpenUIAck queue refreshes ui, past
   // The current reply's sends to the assistant. Each one starts the next turn
@@ -150,12 +154,11 @@ component Demo
     after(800, follow)
   // A new turn scrolls to its start, so its reply streams in view; a merged
   // edit patch then scrolls to what it added, unless the reader scrolled up
-  // from the turn's start, which then sits below the toolbar's bottom.
+  // from the turn's start, which then sits below the scroller's top.
   action toTurn
     scrollIntoView(`turn-${cur.message}`, block="start")
   action toAdded
-    let bar = frame("bar")
-    if frame(`turn-${cur.message}`).y <= bar.y + bar.height + 1
+    if frame(`turn-${cur.message}`).y <= frame("content").y + 1
       if info.end
         scrollIntoView(info.added, block="end")
       else
@@ -180,8 +183,14 @@ component Demo
             h1 "OpenUI Exact" flex = 1
             button press=pick(scenario) testId="demo-stream"
               text (run == 0 ? "Stream" : "Stream again")
-          // The scenario picker, then the source, speed and perf switches.
-          column id="bar" gap=8 padding=12
+          // The scenario picker, then the source, speed and perf switches: on
+          // iOS a top bar the chat scrolls under, blurred by its edge effect.
+          // The Mac lays a bar out above the header, so there it stays in flow.
+          column -exact-safe-area-bar=(page.platform == "ios" ? "top edge-effect" : "none")
+            position="relative"
+            z-index=1
+            gap=8
+            padding=12
             row role="radiogroup" aria-label="Scenario" gap=6 flex-wrap="wrap"
               for r in ["dashboard", "form", "charts", "table", "edit-patch", "order", "gallery"] key=r
                 button role="radio"
@@ -227,6 +236,7 @@ component Demo
             min-height=0
             padding=16
             resize=fit
+            -exact-scroll-edge-effect-style="top soft"
             column gap=12
               if run == 0
                 text "Pick a scenario, or press Stream, to play a recorded reply." testId="demo-status"
