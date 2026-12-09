@@ -42,10 +42,10 @@ export type Flat = {
 };
 
 /**
- * Adapter results by component id, kept from one flatten to the next with the
- * props they were made from. lang-core 1.2 builds a new tree for every chunk,
- * so identity cannot tell an unchanged element; equal props can. Only the
- * current page's entries are kept.
+ * Adapter results by node id, kept from one flatten to the next with the props
+ * they were made from. lang-core 1.2 builds a new tree for every chunk, so
+ * identity cannot tell an unchanged element; equal props can. Only the current
+ * page's entries are kept.
  */
 export type AdapterMemo = Map<string, MemoEntry>;
 type MemoEntry = {
@@ -265,6 +265,8 @@ export function flatten(input: FlattenInput): Flat {
     memo: new Map(),
   };
   const kept = flat.memo;
+  /** This page's adapter results by component id, for a component used more than once. */
+  const repeats = new Map<string, MemoEntry>();
   if (!input.root) return flat;
 
   const actionProp = (type: string) =>
@@ -306,12 +308,12 @@ export function flatten(input: FlattenInput): Flat {
       });
       continue;
     }
-    // A repeat on this page first, then this component in the previous flatten,
-    // whose entry holds that flatten's child elements.
-    let entry = kept.get(component);
+    // A repeat of this component on this page first, then this node in the
+    // previous flatten, whose entry holds that flatten's child elements.
+    let entry = repeats.get(component);
     let reused = fits(entry, el, form, adapter, input.stateVersion);
     if (!reused) {
-      entry = memo.get(component);
+      entry = memo.get(id);
       reused = fits(entry, el, form, adapter, input.stateVersion);
       if (!reused) {
         const { props, binding, boundProp } = unbind(el.props, ctx);
@@ -333,8 +335,9 @@ export function flatten(input: FlattenInput): Flat {
           type,
         };
       }
-      kept.set(component, entry!);
+      repeats.set(component, entry!);
     }
+    kept.set(id, entry!);
     const { adapted, binding, type } = entry!;
 
     Object.assign(node, adapted.node);
