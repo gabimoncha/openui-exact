@@ -76,6 +76,36 @@ test "a send to the assistant starts the follow-up, which keeps the page while i
   expect state ui.errors == []
   expect text "demo-status" == "2 chunks, 17 nodes, done"
 
+// Catches: a new scenario that streams below the fold while the chat stays
+// on the reply above it.
+test "a new scenario scrolls to its turn, so its reply streams in view"
+  size 390x844
+  tap "demo-scenario-dashboard"
+  clock +400
+  tap "demo-stream"
+  clock +400
+  tap "demo-stream"
+  clock +400
+  tap "demo-scenario-form"
+  clock +100
+  expect layout "default-4:prompt" top >= 0
+  expect layout "default-4:prompt" bottom <= 844
+
+// Catches: a follow-up whose merged chart lands out of view.
+test "a merged follow-up scrolls to what it added"
+  size 390x844
+  tap "demo-scenario-dashboard"
+  clock +400
+  tap "demo-stream"
+  clock +400
+  tap "default-2:weekdayButton"
+  clock +400
+  clock data
+  clock +200
+  clock data
+  expect layout "default-3:weekdaySales" top >= 0
+  expect layout "default-3:weekdaySales" top <= 844
+
 // Catches: the recorded Edit scenario stopping after the dashboard.
 test "the Edit scenario plays the dashboard, then its patch"
   tap "demo-scenario-edit-patch"

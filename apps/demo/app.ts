@@ -48,6 +48,22 @@ const bridgeOf = (message: string) => (message.startsWith('default-') ? defaultB
 const views = new Map<string, OpenUIView>();
 const times = new Map<string, number[]>();
 const errors = new Map<string, string>();
+const added = new Map<string, string>();
+
+/**
+ * A merged edit patch's first new container, which the demo scrolls to: the
+ * shallowest node the base page lacks that draws as a container, whose
+ * element id is its testId. While the patch streams, `view` is the base's.
+ */
+function merged(view: OpenUIView, base: string): OpenUIView {
+  const before = views.get(base);
+  if (before && view.message !== base && !added.has(view.message)) {
+    const ids = new Set(before.nodes.map((n) => n.id));
+    const node = view.nodes.find((n) => n.view === 'Container' && !ids.has(n.id));
+    added.set(view.message, node?.testId ?? '');
+  }
+  return view;
+}
 
 function viewed(view: OpenUIView): OpenUIView {
   const before = views.get(view.message);
@@ -91,6 +107,7 @@ async function info(message: string, liveModel: Promise<string>): Promise<Result
         : 'parse + eval + flatten: n/a (virtual clock)',
     error: error ? ` · ${error}` : '',
     live,
+    added: added.get(message) ?? '',
   };
 }
 
@@ -161,7 +178,10 @@ async function probeLive(): Promise<string> {
 let live: Promise<string> | null = null;
 
 const sources: Sources = {
-  openuiView: (args) => viewed(bridgeOf(args[0]).view(...args)),
+  openuiView: (args) => {
+    const view = viewed(bridgeOf(args[0]).view(...args));
+    return args[3] ? merged(view, args[3]) : view;
+  },
   openuiAct: (args) => bridgeOf(args[0]).sources.openuiAct(args),
   // A recording plays from the replay server; `/live?…` posts the conversation to its proxy.
   openuiStream: ([path, run]) =>

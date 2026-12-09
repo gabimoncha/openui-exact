@@ -24,12 +24,14 @@ shape Turn
 // What app.ts words for the current reply: the perf overlay's counts and
 // parse + evaluate + flatten p50/p95 (n/a under a frozen clock), and why a
 // live reply stopped (" · <reason>", or ""). `live` is the live mode's model,
-// "" while the replay server has no gateway key (its GET /live).
+// "" while the replay server has no gateway key (its GET /live). `added` is
+// the id of the first container a merged edit patch added to its page, else "".
 shape Info
   counts: string
   timing: string
   error: string
   live: string
+  added: string
 
 // What a press or an edit asks of the bridge, typed so the source takes only these.
 fn kind(k: ActionKind): ActionKind = k
@@ -138,6 +140,16 @@ component Demo
     after(400, follow)
   task chained when chain and stream.done and cur.rec == "dashboard" key=cur.message
     after(800, follow)
+  // A new turn scrolls to its start, so its reply streams in view; a merged
+  // edit patch then scrolls to what it added.
+  action toTurn
+    scrollIntoView(`turn-${cur.message}`, block="start")
+  action toAdded
+    scrollIntoView(info.added, block="start")
+  task turned when cur.message != "" key=cur.message
+    after(1, toTurn)
+  task added when info.added != "" key=info.added
+    after(1, toAdded)
   view
     main testId="demo" navigationKey=`${top(nav).id}` width="100%" height="100%"
       for e in stack(nav) key=e.id
@@ -195,40 +207,41 @@ component Demo
               // message, a reply keeps its views when the next turn starts.
               for t, i in all key=t.message
                 if t.message != ""
-                  if t.prompt != ""
-                    text t.prompt testId=`${t.message}:prompt`
-                      align-self="flex-end"
-                      padding=10
-                      border-radius=12
-                      background-color="-exact-secondary-background"
-                  match views.at(i)
-                    case some(v)
-                      // The current reply keeps the demo's own test ids; the
-                      // ones above take their message.
-                      text `${status(t.message == cur.message ? stream : turnStream(t), v)}${t.message == cur.message ? info.error : edited.includes(t.message) ? " · edited below" : ""}`
-                        testId=(t.message == cur.message ? "demo-status" : `${t.message}:status`)
-                        font="-exact-footnote"
-                        color="-exact-secondary-label"
-                      if t.message == cur.message and perfOn
-                        column testId="demo-perf"
-                          padding=10
-                          gap=2
-                          border-radius=8
-                          background-color="-exact-secondary-background"
-                          text info.counts font="-exact-footnote" testId="demo-perf-counts"
-                          text info.timing
-                            testId="demo-perf-timing"
-                            font="-exact-footnote"
-                            color="-exact-secondary-label"
-                      // A reply that a later turn edits shows its page there only.
-                      if !edited.includes(t.message)
-                        OpenUIReply(ui=v, press=press(v.message), edit=edit(v.message))
-                      for ev in v.events key=ev.seq
-                        text `Sent: ${ev.message}`
-                          testId=(t.message == cur.message ? `demo-event-${ev.seq}` : `${t.message}:event-${ev.seq}`)
+                  column id=`turn-${t.message}` gap=12
+                    if t.prompt != ""
+                      text t.prompt testId=`${t.message}:prompt`
+                        align-self="flex-end"
+                        padding=10
+                        border-radius=12
+                        background-color="-exact-secondary-background"
+                    match views.at(i)
+                      case some(v)
+                        // The current reply keeps the demo's own test ids; the
+                        // ones above take their message.
+                        text `${status(t.message == cur.message ? stream : turnStream(t), v)}${t.message == cur.message ? info.error : edited.includes(t.message) ? " · edited below" : ""}`
+                          testId=(t.message == cur.message ? "demo-status" : `${t.message}:status`)
                           font="-exact-footnote"
-                    case none
-                      text ""
+                          color="-exact-secondary-label"
+                        if t.message == cur.message and perfOn
+                          column testId="demo-perf"
+                            padding=10
+                            gap=2
+                            border-radius=8
+                            background-color="-exact-secondary-background"
+                            text info.counts font="-exact-footnote" testId="demo-perf-counts"
+                            text info.timing
+                              testId="demo-perf-timing"
+                              font="-exact-footnote"
+                              color="-exact-secondary-label"
+                        // A reply that a later turn edits shows its page there only.
+                        if !edited.includes(t.message)
+                          OpenUIReply(ui=v, press=press(v.message), edit=edit(v.message))
+                        for ev in v.events key=ev.seq
+                          text `Sent: ${ev.message}`
+                            testId=(t.message == cur.message ? `demo-event-${ev.seq}` : `${t.message}:event-${ev.seq}`)
+                            font="-exact-footnote"
+                      case none
+                        text ""
           if mode == "live"
             row gap=8 padding=12
               input value=draft
