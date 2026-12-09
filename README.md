@@ -249,7 +249,7 @@ The iOS feel probe (`vendor/exact/host/apple/feel/probe.mjs`) on `bun apps/demo/
 - On iOS, a Popover's text is clipped at the largest text size.
 - The terminal demo plays one recording per launch: it has no chat, no live mode, and no edit patch. It draws a chart of any kind as text bars, Markdown as plain text, a Select or a RadioGroup as a row of buttons, and a DatePicker as a field for a typed `YYYY-MM-DD` date. An accordion item is always open, and the components it has no view for (Svg, Image, Slider, Timer and others) show their type and label.
 - Exact builds Android apps for `arm64-v8a` and `x86_64` only, so a phone with only 32-bit ARM cannot install the demo: the install fails with `INSTALL_FAILED_NO_MATCHING_ABIS`.
-- The demo has had no QA on an Android device.
+- On Android at 200% system font size, Exact's Material textarea draws its placeholder as a single-line floating label that clips at the right edge.
 
 ## Develop
 
