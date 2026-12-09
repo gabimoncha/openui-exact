@@ -70,6 +70,12 @@ component Demo
   state pace = 1
   state perfOn = false
   state pane = 0
+  // The last turn scrolled to its start (`shown`), and the turn `toTurn`
+  // scrolls to: how many times, and its top when it last did.
+  state shown = ""
+  state aim = ""
+  state tries = 0
+  state at = 0
   state draft = ""
   // A recorded Edit plays the dashboard, then its patch once it ends.
   state chain = false
@@ -163,8 +169,18 @@ component Demo
   // A new turn scrolls to its start, so its reply streams in view; a merged
   // edit patch then scrolls to what it added, unless the reader scrolled up
   // from the turn's start, which then sits below the scroller's top.
+  // Android's host scrolls only to a node it has drawn, which the turn may not
+  // be yet one step after it starts, and then moves nothing. So the scroll
+  // repeats, at most 10 times, while the turn stays where the last one found
+  // it; once it moves, by this scroll or the reader's, the turn is shown.
   action toTurn
-    scrollIntoView(`turn-${cur.message}`, block="start")
+    if aim == cur.message and frame(`turn-${cur.message}`).y != at
+      shown = cur.message
+    else
+      tries = aim == cur.message ? tries + 1 : 1
+      aim = cur.message
+      at = frame(`turn-${cur.message}`).y
+      scrollIntoView(`turn-${cur.message}`, block="start")
   action toAdded
     if frame(`turn-${cur.message}`).y <= frame("content").y + 1
       if info.end
@@ -176,6 +192,8 @@ component Demo
     pane = h
   task turned when cur.message != "" key=cur.message
     after(1, toTurn)
+  task returned when aim == cur.message and shown != cur.message and tries < 10 key=cur.message
+    every(50, toTurn)
   task added when info.added != "" key=info.added
     after(1, toAdded)
   view
