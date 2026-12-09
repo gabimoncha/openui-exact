@@ -15,8 +15,13 @@ const leaf = <P>(adapt: Adapter<P>['adapt']): Adapter<P> => ({ adapt });
 const control = <P>(adapt: Adapter<P>['adapt']): Adapter<P> => ({ control: true, adapt });
 
 export const fixturesAdapters: AdapterMap<FixturesProps> = {
+  // A row wraps, so its children stay inside it at a large text size.
   Stack: container(({ props }) => ({
-    node: { direction: oneOf(props.direction, ['row', 'column'] as const, 'column'), gap: 'm' },
+    node: {
+      direction: oneOf(props.direction, ['row', 'column'] as const, 'column'),
+      gap: 'm',
+      wrap: props.direction === 'row',
+    },
     children: list(props.children),
   })),
   Card: container(({ props }) => ({
