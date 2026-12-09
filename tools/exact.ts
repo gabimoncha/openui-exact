@@ -8,6 +8,8 @@ import { resolve } from 'node:path';
 
 export const ROOT = resolve(import.meta.dir, '..');
 export const DEMO = resolve(ROOT, 'apps/demo');
+/** The demo on Exact's terminal host: a Rust binary of its own, outside the web app's folder. */
+export const TERMINAL = resolve(ROOT, 'apps/terminal');
 export const PACKAGE = resolve(ROOT, 'packages/openui-exact');
 
 type Pin = { repository: string; commit: string };

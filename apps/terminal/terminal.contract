@@ -1,0 +1,28 @@
+// The demo on Exact's terminal host: one recorded reply streams into the
+// terminal as it plays. The recording is the launch location (`/dashboard`,
+// or `--scenario dashboard`; `order` by default) and `--speed 4` plays it four
+// times as fast. The Rust binary of this folder answers both sources from a Bun
+// worker that runs the openui-exact bridge over fixtures/streams/<name>.jsonl.
+use OpenUITerminalRenderer, OpenUIView, OpenUIAck from "openui-exact/terminal"
+
+routes nav
+  home "/"
+  play "/:name"
+
+fn count(n: number, noun: string): string = n == 1 ? `1 ${noun}` : `${n} ${noun}s`
+
+component OpenUITerminal
+  derive scenario = top(nav).params.name != "" ? top(nav).params.name : (searchParam(top(nav), "scenario") != "" ? searchParam(top(nav), "scenario") : "order")
+  derive speed = searchParam(top(nav), "speed")
+  resource ui = openuiView(scenario, speed) as shape OpenUIView
+  mutation acted as shape OpenUIAck queue
+  action press(id: string)
+    send acted = openuiAct(id, "press", "")
+  action edit(id: string, value: string)
+    send acted = openuiAct(id, "edit", value)
+  view
+    column testId="terminal" padding="0 1ch" aria-busy=ui.streaming
+      text (ui.streaming ? `${scenario} · streaming · ${count(ui.perf.chunks, "chunk")}` : `${scenario} · ${count(ui.perf.chunks, "chunk")} · ${count(ui.perf.nodeCount, "node")}`)
+        testId="status"
+        color="-exact-secondary-label"
+      OpenUITerminalRenderer(ui=ui, press=press, edit=edit)

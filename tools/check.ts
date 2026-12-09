@@ -33,7 +33,7 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, relative, resolve } from 'node:path';
 import { LibrarySpecSchema } from '../packages/openui-exact/src/wire/library-spec.ts';
 import { parseRecording } from '../packages/openui-exact/src/wire/recording.ts';
-import { DEMO, PACKAGE, PIN, ROOT } from './exact.ts';
+import { DEMO, PACKAGE, PIN, ROOT, TERMINAL } from './exact.ts';
 import { withLock } from './heavy-lock.ts';
 import { lintFile, type Problem } from './oui-lint.ts';
 import { ensureExact } from './pin-exact.ts';
@@ -104,9 +104,11 @@ async function files(pattern: string, cwd = ROOT): Promise<string[]> {
 }
 
 async function contractFmt(): Promise<Result> {
-  const all = [...(await files('**/*.contract', PACKAGE)), ...(await files('**/*.contract', DEMO))].filter(
-    (f) => !/\/(node_modules|dist|\.exact|target)\//.test(f),
-  );
+  const all = [
+    ...(await files('**/*.contract', PACKAGE)),
+    ...(await files('**/*.contract', DEMO)),
+    ...(await files('*.contract', TERMINAL)),
+  ].filter((f) => !/\/(node_modules|dist|\.exact|target)\//.test(f));
   const bad = all.filter((f) => !spawn([bun, resolve(DEMO, 'exact.mjs'), 'contract', 'fmt', '--check', f], DEMO).ok);
   return {
     ok: bad.length === 0,
@@ -203,7 +205,10 @@ const steps: Step[] = [
   ['contract', () => contractBuild(DEMO)],
   ['size', size],
   ['tsc', () => spawn([bin('tsc'), '-p', 'tsconfig.json'])],
-  ['no-tells', () => spawn([bun, resolve(exact, 'scripts/no-tells.mjs'), PACKAGE, DEMO])],
+  [
+    'no-tells',
+    () => spawn([bun, resolve(exact, 'scripts/no-tells.mjs'), PACKAGE, DEMO, resolve(TERMINAL, 'terminal.contract')]),
+  ],
   ['oui-lint', ouiLint],
   ['wire', wire],
   ['links', () => spawn([bun, 'tools/check-links.ts'])],

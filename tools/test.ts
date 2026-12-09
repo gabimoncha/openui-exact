@@ -6,6 +6,7 @@
 //   bun run test -- macos   macOS
 //   bun run test -- ios     the iOS simulator
 //   bun run test -- android the device ANDROID_SERIAL names, or the one attached
+//   bun run test -- terminal the demo's terminal binary, driven headless
 //
 // Exact's test run builds (Rust tools on a cold checkout, an app for a native
 // host), so it runs under the heavy lock from start to end. `test android`
@@ -14,18 +15,42 @@
 // missing test browser is provisioned first through Exact's own setup, which
 // downloads Playwright's Chromium unless CHROME names one.
 import { resolve } from 'node:path';
-import { DEMO, run } from './exact.ts';
+import { DEMO, TERMINAL, run } from './exact.ts';
 import { runHeld } from './heavy-lock.ts';
 import { ensureExact, reinstallExact } from './pin-exact.ts';
 
 const host = process.argv[2] ?? 'web';
-if (!['web', 'macos', 'ios', 'android'].includes(host)) {
-  console.error('usage: bun tools/test.ts [web|macos|ios|android]');
+if (!['web', 'macos', 'ios', 'android', 'terminal'].includes(host)) {
+  console.error('usage: bun tools/test.ts [web|macos|ios|android|terminal]');
   process.exit(2);
 }
 
 run([process.execPath, 'test']);
 const exact = ensureExact();
+
+// The terminal host has no `exact test`: build the demo's terminal binary
+// under the heavy lock, then drive it headless (apps/terminal/checks.ts).
+if (host === 'terminal') {
+  const crate = TERMINAL;
+  // The crate builds Exact's crates by path, with the Rust Exact pins.
+  const toolchain = await Bun.file(resolve(exact, 'rust-toolchain.toml')).text();
+  const channel = /^channel = "([^"]+)"/m.exec(toolchain)?.[1];
+  const built = await runHeld(
+    'cargo build --profile host-dev (terminal)',
+    ['cargo', 'build', '--profile', 'host-dev'],
+    {
+      cwd: crate,
+      env: { ...process.env, RUSTUP_TOOLCHAIN: channel },
+    },
+  );
+  if (built !== 0) process.exit(built);
+  const proc = Bun.spawnSync([process.execPath, 'test', './checks.ts'], {
+    cwd: crate,
+    stdout: 'inherit',
+    stderr: 'inherit',
+  });
+  process.exit(proc.exitCode ?? 1);
+}
 // The tests answer the stream at the default origin, so the build must not take another.
 const env = { ...process.env, EXACT: exact, EXACT_APP_DIR: DEMO, OPENUI_STREAM_ORIGIN: undefined };
 run([process.execPath, 'run', 'build']);

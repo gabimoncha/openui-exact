@@ -1,0 +1,48 @@
+# The demo on Exact's terminal host (LLP 1101): the terminal entry
+# (terminal.contract), compiled into the binary, over a data source that
+# runs the openui-exact bridge in a Bun worker (worker.ts). Build it with
+# `cargo build --profile host-dev` here; `bun run test -- terminal` does.
+[package]
+name = "openui-terminal"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "openui-terminal"
+path = "src/main.rs"
+
+[dependencies]
+exact-terminal = { path = "../../vendor/exact/host/terminal" }
+exact-runner = { path = "../../vendor/exact/runner" }
+exact-plan = { path = "../../vendor/exact/plan" }
+exact-js-value = { path = "../../vendor/exact/js/value" }
+serde_json = "1"
+
+[build-dependencies]
+contract = { path = "../../vendor/exact/contract/cli" }
+
+# Its own workspace: Exact's patches and its development profile, as Exact's
+# Cargo.toml declares them.
+[workspace]
+
+[patch.crates-io]
+accesskit_windows = { path = "../../vendor/exact/vendor/accesskit-windows" }
+taffy = { path = "../../vendor/exact/vendor/taffy" }
+parley = { path = "../../vendor/exact/vendor/parley" }
+fontique = { path = "../../vendor/exact/vendor/fontique" }
+wgpu-hal = { path = "../../vendor/exact/vendor/wgpu-hal" }
+
+[profile.release]
+opt-level = 3
+panic = "abort"
+
+[profile.host-dev]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true
+
+[profile.host-dev.build-override]
+strip = false
