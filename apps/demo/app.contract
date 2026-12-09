@@ -71,11 +71,16 @@ component Demo
   state perfOn = false
   state pane = 0
   // The last turn scrolled to its start (`shown`), and the turn `toTurn`
-  // scrolls to: how many times, and its top when it last did.
+  // scrolls to: how many times, and its top and height when it last did.
   state shown = ""
   state aim = ""
   state tries = 0
   state at = 0
+  state seenH = 0
+  // The last merged edit card scrolled into view (`addedShown`), and its retries.
+  state addedShown = ""
+  state addedAim = ""
+  state addedTries = 0
   state draft = ""
   // A recorded Edit plays the dashboard, then its patch once it ends.
   state chain = false
@@ -105,7 +110,7 @@ component Demo
   // 40 dp and an iOS button 34 pt, so the buttons take `target`. iOS draws
   // a radiogroup as one UISegmentedControl, 31 pt tall whatever its box, and
   // 48 pt at the large control size.
-  derive target = page.platform == "android" ? 48 : page.platform == "ios" ? 44 : 0
+  derive target = page.platform == "android" ? "48px" : page.platform == "ios" ? "44px" : ""
   derive segments = page.platform == "ios" ? "large" : "medium"
   resource info = demoInfo(cur.message, ui.revision, stream.done) as shape Info
   mutation acted as shape OpenUIAck queue refreshes ui, past
@@ -169,24 +174,34 @@ component Demo
   // A new turn scrolls to its start, so its reply streams in view; a merged
   // edit patch then scrolls to what it added, unless the reader scrolled up
   // from the turn's start, which then sits below the scroller's top.
-  // Android's host scrolls only to a node it has drawn, which the turn may not
-  // be yet one step after it starts, and then moves nothing. So the scroll
-  // repeats, at most 10 times, while the turn stays where the last one found
-  // it; once it moves, by this scroll or the reader's, the turn is shown.
+  // Android's host scrolls only to a node it has drawn, which the turn or
+  // added card may not be yet one step after it arrives, and then moves
+  // nothing. Both retry at most 10 times every 50 ms until the target is
+  // laid out and aligned, stopping early if the reader scrolls up.
   action toTurn
-    if aim == cur.message and frame(`turn-${cur.message}`).y != at
+    if !frame(`turn-${cur.message}`).unavailable and frame(`turn-${cur.message}`).height > 0 and frame(`turn-${cur.message}`).y >= frame("content").y - 1 and frame(`turn-${cur.message}`).y <= frame("content").y + 17
+      shown = cur.message
+    else if aim == cur.message and seenH > 0 and !frame(`turn-${cur.message}`).unavailable and frame(`turn-${cur.message}`).y > at + 2
       shown = cur.message
     else
       tries = aim == cur.message ? tries + 1 : 1
       aim = cur.message
       at = frame(`turn-${cur.message}`).y
+      seenH = frame(`turn-${cur.message}`).unavailable ? 0 : frame(`turn-${cur.message}`).height
       scrollIntoView(`turn-${cur.message}`, block="start")
   action toAdded
-    if frame(`turn-${cur.message}`).y <= frame("content").y + 1
-      if info.end
-        scrollIntoView(info.added, block="end")
+    if shown == cur.message or tries >= 10
+      if !frame(`turn-${cur.message}`).unavailable and frame(`turn-${cur.message}`).y > frame("content").y + 17
+        addedShown = info.added
+      else if addedAim == info.added and !frame(info.added).unavailable and frame(info.added).height > 0 and frame(info.added).y >= frame("content").y - 1 and (info.end ? frame(info.added).y + frame(info.added).height <= frame("content").y + frame("content").height + 1 : frame(info.added).y <= frame("content").y + 17)
+        addedShown = info.added
       else
-        scrollIntoView(info.added, block="start")
+        addedTries = addedAim == info.added ? addedTries + 1 : 1
+        addedAim = info.added
+        if info.end
+          scrollIntoView(info.added, block="end")
+        else
+          scrollIntoView(info.added, block="start")
   // The scroller's content height, which sizes the current turn.
   action fit(w: number, h: number)
     pane = h
@@ -196,6 +211,8 @@ component Demo
     every(50, toTurn)
   task added when info.added != "" key=info.added
     after(1, toAdded)
+  task readded when info.added != "" and addedShown != info.added and addedTries < 10 key=info.added
+    every(50, toAdded)
   view
     main testId="demo" navigationKey=`${top(nav).id}` width="100%" height="100%"
       for e in stack(nav) key=e.id

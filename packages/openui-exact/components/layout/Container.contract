@@ -4,6 +4,7 @@
 // accordion item's disclosure button, a list item's marker and title). The
 // children themselves are the next level's, so they are never drawn here.
 use UINode, OpenUIView, LayoutProps from "../../shapes.contract"
+use TargetPage, tapTarget from "../core/target.contract"
 
 fn layoutOf(ui: OpenUIView, n: UINode): option<LayoutProps> = n.family == "layout" ? ui.layout.at(n.props) : none
 
@@ -113,6 +114,7 @@ component ContainerChrome
     line: bool
     pick: action
     toggle: action
+  resource page = exactPage() as shape TargetPage
   view
     column gap=4
       if n.surface == "card" and n.label != ""
@@ -135,7 +137,7 @@ component ContainerChrome
         hr
         button press=toggle(n.id)
           aria-expanded=open
-          min-height=44
+          min-height=tapTarget(page.platform)
           testId=`${n.testId}/toggle`
           aria-label=n.label
           display="flex"

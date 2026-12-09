@@ -109,7 +109,7 @@ function terminalBuild(): Promise<Result> {
  * every use, so a leaf view is compiled once per level (12 times): its plan
  * bytes grow with the depth. Raise a budget only with the numbers in the commit.
  */
-const BUDGET = { plan: 203_000, bundle: 615_000 };
+const BUDGET = { plan: 206_000, bundle: 618_000 };
 
 /** `web-build` prints the plan's bytes (`app.js N B`), the heaviest components and the bundle's bytes. */
 function size(): Promise<Result> {

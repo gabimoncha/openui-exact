@@ -3,6 +3,7 @@
 // circle. `lineThrough` strikes the label when checked.
 use UINode, OpenUIView from "../../shapes.contract"
 use FieldError, showsError from "./field.contract"
+use TargetPage, tapTarget from "../core/target.contract"
 
 component DefaultCheckboxView
   props
@@ -10,6 +11,7 @@ component DefaultCheckboxView
     ui: OpenUIView
     edit: action
   state touched = false
+  resource page = exactPage() as shape TargetPage
   action toggled(id: string, on: bool)
     touched = true
     edit(id, on ? "true" : "false")
@@ -26,7 +28,7 @@ component DefaultCheckboxView
             disabled=n.disabled
             appearance="none"
             align-self="stretch"
-            min-height=44
+            min-height=tapTarget(page.platform)
             testId=n.testId
             row display="flex" align-items="center" gap=8 padding="6px 0"
               image (f.checked ? "symbol:select-fill" : "symbol:circle")
