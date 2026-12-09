@@ -199,13 +199,12 @@ component Demo
                       press=setSpeed(x)
                       testId=`demo-speed-${x}`
                       text `${x}×`
-              row gap=6 align-items="center"
-                text "Perf"
-                input type="checkbox" switch
-                  checked=perfOn
-                  change=setPerf
-                  testId="demo-perf-toggle"
-                  aria-label="Perf"
+              // Controls only, so on iOS the chat passes under this bar's blur.
+              input type="checkbox" switch
+                checked=perfOn
+                change=setPerf
+                testId="demo-perf-toggle"
+                aria-label="Perf"
           // An inner scroller on every host: as the web page's scroller, it would
           // pass under the toolbar the page holds over it, and so would the turn
           // a new turn scrolls to.
