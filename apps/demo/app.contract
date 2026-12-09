@@ -59,6 +59,9 @@ component Demo
   state scenario = "order"
   state mode = "replay"
   state speed = 1
+  // The speed the current turn plays at, taken from `speed` as it starts: a
+  // change applies to the next replay and leaves this one as it is.
+  state pace = 1
   state perfOn = false
   state draft = ""
   // A recorded Edit plays the dashboard, then its patch once it ends.
@@ -70,7 +73,7 @@ component Demo
   // The chat once the current turn closes, with its stream as it stands.
   derive closed = turns.concat([archived(cur, stream)])
   // A recording, or in live mode the conversation, which app.ts posts to the proxy.
-  resource program = openuiStream(cur.live ? `/live?e=${cur.base == "" ? 0 : 1}${all.map(t => `&m=${t.message}&q=${encodeURIComponent(t.prompt)}`).join("")}` : `/stream?name=${cur.rec}&speed=${speed}`, run) as shape OpenUIStream
+  resource program = openuiStream(cur.live ? `/live?e=${cur.base == "" ? 0 : 1}${all.map(t => `&m=${t.message}&q=${encodeURIComponent(t.prompt)}`).join("")}` : `/stream?name=${cur.rec}&speed=${pace}`, run) as shape OpenUIStream
   // A resource whose request is not answered yet still holds the previous
   // turn's stream: the new turn reads nothing until its own arrives.
   derive stream = current(program) ? program : OpenUIStream(text="", done=false, chunks=0)
@@ -100,6 +103,7 @@ component Demo
     chain = rec == "edit-patch" and mode != "live"
     turns = run == 0 ? turns : closed
     cur = fresh(message(rec, run + 1), rec, mode == "live" ? "" : rec, mode == "live" and rec == "edit-patch" ? cur.message : "")
+    pace = speed
     run = run + 1
   // The next turn after a send to the assistant, or after the recorded
   // dashboard of an Edit: an edit patch over the current reply.
@@ -107,6 +111,7 @@ component Demo
     chain = false
     turns = closed
     cur = Turn(message=message("edit-patch", run + 1), prompt=asks.length > 0 ? asks.slice(-1).map(e => e.message).join("") : prompt("edit-patch"), base=cur.message, rec=mode == "live" ? "" : "edit-patch", live=mode == "live", text="", done=false, chunks=0)
+    pace = speed
     run = run + 1
   action send
     turns = run == 0 ? turns : closed

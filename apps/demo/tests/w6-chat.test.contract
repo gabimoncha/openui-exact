@@ -91,6 +91,16 @@ test "a new scenario scrolls to its turn, so its reply streams in view"
   expect layout "default-4:prompt" top >= layout "demo-perf-toggle" bottom within 1
   expect layout "default-4:prompt" bottom <= 844
 
+// Catches: a speed change that plays the finished reply again.
+test "a speed change leaves a finished reply as it is"
+  tap "demo-scenario-dashboard"
+  clock +400
+  expect text "demo-status" == "4 chunks, 15 nodes, done"
+  tap "demo-speed-2"
+  clock data
+  clock +100
+  expect text "demo-status" == "4 chunks, 15 nodes, done"
+
 // Catches: a follow-up whose merged chart lands out of view.
 test "a merged follow-up scrolls to what it added"
   size 390x844
