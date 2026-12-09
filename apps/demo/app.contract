@@ -201,7 +201,7 @@ component Demo
                   text label(r)
             row gap=12 align-items="center" flex-wrap="wrap"
               if info.live != ""
-                row role="radiogroup" aria-label="Source" gap=4
+                row role="radiogroup" aria-label="Source" gap=4 flex-wrap="wrap"
                   button role="radio"
                     aria-checked=(mode == "replay")
                     press=setMode("replay")
@@ -213,7 +213,7 @@ component Demo
                     testId="demo-mode-live"
                     text `Live · ${info.live}`
               if mode == "replay"
-                row role="radiogroup" aria-label="Replay speed" gap=4
+                row role="radiogroup" aria-label="Replay speed" gap=4 flex-wrap="wrap"
                   for x in [0.5, 1, 2] key=x
                     button role="radio"
                       aria-checked=(speed == x)
