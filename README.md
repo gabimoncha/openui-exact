@@ -215,6 +215,7 @@ The iOS feel probe (`vendor/exact/host/apple/feel/probe.mjs`) on `bun apps/demo/
 - An `@Each` row keeps its old text when its item changes from `null` to `1e309`, or to a value that looks like a `StateRef`: the repeat memo reads both as the same JSON.
 - On iOS, a Popover's text is clipped at the largest text size.
 - Exact's terminal host does not run the demo yet.
+- Exact builds Android apps for `arm64-v8a` and `x86_64` only, so a phone with only 32-bit ARM cannot install the demo: the install fails with `INSTALL_FAILED_NO_MATCHING_ABIS`.
 - The demo has had no QA on an Android device.
 
 ## Develop
