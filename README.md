@@ -69,6 +69,39 @@ Then ready the host, run the demo, and run its tests. `setup` and `test` take th
 
 `dev` starts the replay server and Exact's native dev loop, which reloads the app in place on each save. `test android` builds and installs the APK first, then drives the device `ANDROID_SERIAL` names, or the one attached.
 
+### Terminal
+
+Exact's terminal host draws the same reply in cells. The terminal demo is a Rust binary that plays one recording as it streams. It runs the bridge in a Bun worker, so it needs Bun on `PATH` when it runs. The first build takes about 2 minutes.
+
+| Host     | Build it                                                                      | Run the demo                                               | Test it                    |
+| -------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------- |
+| Terminal | `bun run heavy -- sh -c 'cd apps/terminal && cargo build --profile host-dev'` | `apps/terminal/target/host-dev/openui-terminal /dashboard` | `bun run test -- terminal` |
+
+The recording is the location: `/order` (the default), `/dashboard`, `/form` or `/table`. `--speed 4` plays it four times as fast. Tab moves between controls, Enter presses, and Ctrl-\ quits. `--print` waits for the reply to end and writes it once:
+
+```text
+$ openui-terminal /order --print --columns 60
+ order · 93 chunks · 14 nodes
+ Order 1042
+
+ ╭────────────────────────────────────────────────────────╮
+ │ Order                                                  │
+ │ Pick one   [ Pick B ]    [ Save ]                      │
+ │ a                                                      │
+ ╰────────────────────────────────────────────────────────╯
+
+ ╭────────────────────────────────────────────────────────╮
+ │ Details                                                │
+ │ Items  Total  [Paid]                                   │
+ │ 3      42.5                                            │
+ │ Item                                               Qty │
+ │ ────────────────────────────────────────────────────── │
+ │ Tea                                                  2 │
+ │ Cups                                                 4 │
+ │ Tray                                                 1 │
+ ╰────────────────────────────────────────────────────────╯
+```
+
 ## Use it in your own Exact app
 
 openui-exact is not on npm yet. Install it from this repo's packed package:
@@ -214,7 +247,7 @@ The iOS feel probe (`vendor/exact/host/apple/feel/probe.mjs`) on `bun apps/demo/
 - One Timer statement used twice (`root = Col([t, t])`) shares one running state through flatten's repeat memo. Two Timer statements run apart.
 - An `@Each` row keeps its old text when its item changes from `null` to `1e309`, or to a value that looks like a `StateRef`: the repeat memo reads both as the same JSON.
 - On iOS, a Popover's text is clipped at the largest text size.
-- Exact's terminal host does not run the demo yet.
+- The terminal demo plays one recording per launch: it has no chat, no live mode, and no edit patch. It draws a chart of any kind as text bars, Markdown as plain text, a Select or a RadioGroup as a row of buttons, and a DatePicker as a field for a typed `YYYY-MM-DD` date. An accordion item is always open, and the components it has no view for (Svg, Image, Slider, Timer and others) show their type and label.
 - Exact builds Android apps for `arm64-v8a` and `x86_64` only, so a phone with only 32-bit ARM cannot install the demo: the install fails with `INSTALL_FAILED_NO_MATCHING_ABIS`.
 - The demo has had no QA on an Android device.
 

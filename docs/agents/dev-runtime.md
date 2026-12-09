@@ -62,3 +62,14 @@ true
 `bun vendor/exact/scripts/exact.mjs setup --check --platform <macos|ios|android>` names what a host lacks; Exact installs no SDK. `bun run setup:macos`, `setup:ios` or `setup:android` readies a host. Each native build, simulator run and `verify` goes through `bun run heavy -- <command>`; `bun run heavy -- --status` names the holder.
 
 `bun run dev -- --mac`, `-- --ios` or `-- --android` starts the replay server with Exact's `dev --<flag>`, which builds the app, runs it, and reloads it on each save. It holds the heavy lock until it stops. `setup` and `test` take the host's name (`macos`, `ios`, `android`); `dev` takes Exact's flag.
+
+## Terminal host
+
+The terminal demo plays one recording, with no server and no live mode. `apps/terminal/` is a Rust binary over Exact's terminal host: `build.rs` compiles its `terminal.contract` into it, and its data source spawns `bun worker.ts <recording> <speed>`, which runs the bridge and writes one `OpenUIView` JSON per line; an action goes back as one `{ id, kind, value }` line on its stdin. The binary needs Bun on `PATH` (or `BUN`) at run time and reads `worker.ts` from its source folder.
+
+- Build: `bun run heavy -- sh -c 'cd apps/terminal && cargo build --profile host-dev'`, with the Rust of `vendor/exact/rust-toolchain.toml`. Rebuild after a change to a Contract file; `worker.ts` and the bridge need none.
+- Run: `apps/terminal/target/host-dev/openui-terminal /dashboard` (`--scenario <name>` works too; `order` by default; `--speed 4` plays four times as fast). Tab moves, Enter presses, Ctrl-\ quits.
+- Drive: `… /order --size 100x40 --drive until nodes key Tab key Enter until "│ b " print`. The status line reads `<name> · streaming · …` until the stream ends, then `<name> · <n> chunks · <n> nodes`: wait on `until nodes` before a key or a tap, since controls stay disabled while the reply streams. `tree` lists each node's testId; `layout` and `node <id>` read the kernel's.
+- Print: `--print` and `--json` wait for the end of the stream (the root is `aria-busy` while it streams) and exit 0.
+- Test: `bun run test -- terminal` builds the binary under the heavy lock and runs `apps/terminal/checks.ts`.
+- Views: the terminal levels are `packages/openui-exact/terminal-levels.contract`, generated from `components/terminal/` (`Term<Library><Type>View`, or `TermUnknown`). Give a text's weight as a literal on its own text, never as an expression: Exact's terminal host keeps painting a text's old words after a same-width change when its `font-weight` is bound.
