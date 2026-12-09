@@ -1,0 +1,82 @@
+{"name":"table","source":"codex-cli (gpt-6.2-sol); synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"A table of eight open support tickets with their status, priority and owner, and tabs to filter by status."}
+{"t":47,"text":"root = Col([heading,"}
+{"t":97,"text":" statusTabs], 3)\nhead"}
+{"t":142,"text":"ing = Title(\"Open suppor"}
+{"t":182,"text":"t tickets\", \"lg\")"}
+{"t":230,"text":"\nstatusTabs = Tabs"}
+{"t":269,"text":"([TabItem(\"A"}
+{"t":316,"text":"ll (8)\", [allT"}
+{"t":365,"text":"ickets]), TabItem(\"New"}
+{"t":408,"text":" (3)\", [newTickets]), T"}
+{"t":443,"text":"abItem(\"In p"}
+{"t":489,"text":"rogress (3)\""}
+{"t":533,"text":", [activeTickets"}
+{"t":575,"text":"]), TabItem(\"Waiting "}
+{"t":620,"text":"on customer (2)\", [wait"}
+{"t":663,"text":"ingTickets])])\nallTick"}
+{"t":702,"text":"ets = Table(columns"}
+{"t":740,"text":", @Concat(@Concat("}
+{"t":776,"text":"newRows, activeR"}
+{"t":820,"text":"ows), waitingRows))\n"}
+{"t":859,"text":"newTickets = Table(col"}
+{"t":907,"text":"umns, newRows)\n"}
+{"t":954,"text":"activeTickets = Table("}
+{"t":994,"text":"columns, active"}
+{"t":1029,"text":"Rows)\nwaitingTick"}
+{"t":1072,"text":"ets = Table(colu"}
+{"t":1120,"text":"mns, waitingRo"}
+{"t":1170,"text":"ws)\ncolumns = [\"Ticket"}
+{"t":1219,"text":"\", \"Status\", \"Prio"}
+{"t":1265,"text":"rity\", \"Owner\"]\nne"}
+{"t":1315,"text":"wRows = [[\"S"}
+{"t":1359,"text":"UP-1042 · Invoice"}
+{"t":1401,"text":" download fails\","}
+{"t":1436,"text":" newStatus, high, \"Maya"}
+{"t":1476,"text":" Chen\"], [\"SUP"}
+{"t":1525,"text":"-1041 · Invit"}
+{"t":1564,"text":"e email never"}
+{"t":1600,"text":" arrived\", newStatus, me"}
+{"t":1648,"text":"dium, \"Jordan Lee\"], "}
+{"t":1694,"text":"[\"SUP-1040 · Update bil"}
+{"t":1739,"text":"ling contact\", newStatus"}
+{"t":1780,"text":", low, \"Sam Rivera\"]]"}
+{"t":1816,"text":"\nactiveRows "}
+{"t":1852,"text":"= [[\"SUP-103"}
+{"t":1894,"text":"9 · Sign-in loop a"}
+{"t":1942,"text":"fter password rese"}
+{"t":1981,"text":"t\", activeStatus, urge"}
+{"t":2017,"text":"nt, \"Priya Shah\"], [\"SUP"}
+{"t":2066,"text":"-1038 · CSV exp"}
+{"t":2114,"text":"ort omits rece"}
+{"t":2158,"text":"nt records\", ac"}
+{"t":2201,"text":"tiveStatus, high, \"Jorda"}
+{"t":2236,"text":"n Lee\"], [\"SUP-1037 ·"}
+{"t":2279,"text":" Duplicate s"}
+{"t":2321,"text":"hipment notifications\""}
+{"t":2368,"text":", activeStat"}
+{"t":2404,"text":"us, medium, \"Maya Chen\""}
+{"t":2446,"text":"]]\nwaitingRows ="}
+{"t":2486,"text":" [[\"SUP-1036 · Refu"}
+{"t":2529,"text":"nd missing fro"}
+{"t":2570,"text":"m statement\", waitingSt"}
+{"t":2613,"text":"atus, high, \""}
+{"t":2658,"text":"Sam Rivera\"], [\"SUP-"}
+{"t":2702,"text":"1035 · Profile pho"}
+{"t":2744,"text":"to upload fails\", w"}
+{"t":2787,"text":"aitingStatus, low, \"Pri"}
+{"t":2834,"text":"ya Shah\"]]\nn"}
+{"t":2884,"text":"ewStatus = Badge("}
+{"t":2924,"text":"\"New\", \"info\")\n"}
+{"t":2960,"text":"activeStatus"}
+{"t":3000,"text":" = Badge(\"In progres"}
+{"t":3036,"text":"s\", \"purple\")\nwai"}
+{"t":3080,"text":"tingStatus = B"}
+{"t":3116,"text":"adge(\"Waiting on "}
+{"t":3152,"text":"customer\", \"neu"}
+{"t":3192,"text":"tral\")\nurgent = Badge("}
+{"t":3230,"text":"\"Urgent\", \"danger\")\nhi"}
+{"t":3270,"text":"gh = Badge(\"High\","}
+{"t":3312,"text":" \"warning\")\nmedi"}
+{"t":3352,"text":"um = Text(\"Medium\", \"sm\""}
+{"t":3402,"text":")\nlow = Text(\"Low\", \""}
+{"t":3446,"text":"sm\")\n"}

@@ -1,0 +1,4 @@
+{"type":"thread.started","thread_id":"01a257c9-7ef4-71f0-a54a-2853be80caa4"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"root = Col([t])\nt = TextContent(\"hi\")"}}
+{"type":"turn.completed","usage":{"input_tokens":25086,"cached_input_tokens":13440,"cache_write_input_tokens":0,"output_tokens":17,"reasoning_output_tokens":0}}

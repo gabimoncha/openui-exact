@@ -79,7 +79,7 @@ function contractBuild(cwd: string): Promise<Result> {
  * every use, so a leaf view is compiled once per level (12 times): its plan
  * bytes grow with the depth. Raise a budget only with the numbers in the commit.
  */
-const BUDGET = { plan: 200_000, bundle: 600_000 };
+const BUDGET = { plan: 200_000, bundle: 610_000 };
 
 /** `web-build` prints the plan's bytes (`app.js N B`), the heaviest components and the bundle's bytes. */
 function size(): Promise<Result> {

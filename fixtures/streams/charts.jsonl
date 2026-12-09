@@ -1,0 +1,72 @@
+{"name":"charts","source":"codex-cli (gpt-6.2-sol); synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"Charts of a website's traffic: visits by month, sources as a share, and sign-ups against visits."}
+{"t":45,"text":"root = Col([heade"}
+{"t":82,"text":"r, visitsCard, deta"}
+{"t":131,"text":"ilGrid], 5)\nhead"}
+{"t":181,"text":"er = Col([Title(\"Web"}
+{"t":230,"text":"site traffic\", \"x"}
+{"t":270,"text":"l\"), Caption(\"Sample da"}
+{"t":318,"text":"ta · January–Ju"}
+{"t":358,"text":"ne 2026\")], 1)\nvi"}
+{"t":408,"text":"sitsCard = Card([Tit"}
+{"t":454,"text":"le(\"Visits by mon"}
+{"t":491,"text":"th\", \"md\"), v"}
+{"t":536,"text":"isitsChart], \"ou"}
+{"t":586,"text":"tline\", 3, 5)\nvisi"}
+{"t":635,"text":"tsChart = Chart(\"li"}
+{"t":684,"text":"ne\", monthlyTraffic, \"mo"}
+{"t":731,"text":"nth\", [\"Visits\"]"}
+{"t":768,"text":", null, false, 220)\nde"}
+{"t":813,"text":"tailGrid = Grid(["}
+{"t":852,"text":"sourcesCard, signu"}
+{"t":894,"text":"pCard], 2, 300"}
+{"t":939,"text":", 4)\nsourcesC"}
+{"t":985,"text":"ard = Card([Ti"}
+{"t":1032,"text":"tle(\"Traffic sources\""}
+{"t":1069,"text":", \"md\"), Caption(\"Shar"}
+{"t":1108,"text":"e of total visits\"),"}
+{"t":1151,"text":" sourcesChart], "}
+{"t":1193,"text":"\"outline\", 3, 5)\nsources"}
+{"t":1232,"text":"Chart = Chart(\""}
+{"t":1277,"text":"donut\", sourceTraff"}
+{"t":1315,"text":"ic, \"Source\", [\"Visits"}
+{"t":1362,"text":"\"], \"percent\")\n"}
+{"t":1408,"text":"signupCard = Card([Tit"}
+{"t":1443,"text":"le(\"Sign-ups vs"}
+{"t":1493,"text":". visits\", \"md\"), Ca"}
+{"t":1531,"text":"ption(\"Each dot represen"}
+{"t":1566,"text":"ts one month\"), signupC"}
+{"t":1611,"text":"hart], \"outli"}
+{"t":1655,"text":"ne\", 3, 5)\ns"}
+{"t":1704,"text":"ignupChart = Chart"}
+{"t":1739,"text":"(\"scatter\", m"}
+{"t":1788,"text":"onthlyTraffic,"}
+{"t":1837,"text":" \"Visits\", [\"Sign"}
+{"t":1872,"text":"-ups\"], null,"}
+{"t":1922,"text":" false, 240)\nmonth"}
+{"t":1961,"text":"lyTraffic = [{month"}
+{"t":2007,"text":":\"Jan\", Visits:8200"}
+{"t":2052,"text":", \"Sign-ups\":246}, {mo"}
+{"t":2100,"text":"nth:\"Feb\", Visits:9600, "}
+{"t":2149,"text":"\"Sign-ups\":307}"}
+{"t":2185,"text":", {month:\"Mar\", "}
+{"t":2231,"text":"Visits:11100, \"Sign-up"}
+{"t":2269,"text":"s\":366}, {month:\"A"}
+{"t":2318,"text":"pr\", Visits:10"}
+{"t":2366,"text":"500, \"Sign-ups\":"}
+{"t":2408,"text":"315}, {month"}
+{"t":2446,"text":":\"May\", Visits:12800"}
+{"t":2486,"text":", \"Sign-ups\":448}, {mon"}
+{"t":2529,"text":"th:\"Jun\", Visits:13800"}
+{"t":2567,"text":", \"Sign-ups\":511}]\nsour"}
+{"t":2603,"text":"ceTraffic = [{Sou"}
+{"t":2642,"text":"rce:\"Organic searc"}
+{"t":2679,"text":"h\", Visits:264"}
+{"t":2721,"text":"00}, {Source"}
+{"t":2764,"text":":\"Direct\", Visits:"}
+{"t":2811,"text":"16500}, {Source:\"Soci"}
+{"t":2856,"text":"al\", Visits:"}
+{"t":2899,"text":"9900}, {Source:\"Refe"}
+{"t":2948,"text":"rral\", Visits:6"}
+{"t":2983,"text":"600}, {Source:\"Ema"}
+{"t":3020,"text":"il\", Visits:6600}"}
+{"t":3058,"text":"]\n"}

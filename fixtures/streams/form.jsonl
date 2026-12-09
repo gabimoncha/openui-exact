@@ -1,0 +1,43 @@
+{"name":"form","source":"codex-cli (gpt-6.2-sol); synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"A booking form for a bike repair shop: name, email, a service to pick, a date, notes, and a submit button, with required fields checked."}
+{"t":36,"text":"root = Col([heading, b"}
+{"t":73,"text":"ookingForm], 4)\n"}
+{"t":122,"text":"heading = Ti"}
+{"t":165,"text":"tle(\"Book a bike"}
+{"t":202,"text":" repair\", \"xl\")\nbookingF"}
+{"t":246,"text":"orm = Form([nameF"}
+{"t":291,"text":"ield, emailField, servic"}
+{"t":338,"text":"eField, dateField, "}
+{"t":387,"text":"notesField, su"}
+{"t":437,"text":"bmit])\nnameField "}
+{"t":479,"text":"= Input($name, \"Name\", \""}
+{"t":520,"text":"text\", \"Your full "}
+{"t":565,"text":"name\", {require"}
+{"t":614,"text":"d: true})\nemailFie"}
+{"t":653,"text":"ld = Input($email"}
+{"t":691,"text":", \"Email\", \"text\", \""}
+{"t":738,"text":"Your email address"}
+{"t":781,"text":"\", {required: t"}
+{"t":825,"text":"rue, email: tru"}
+{"t":860,"text":"e})\nserviceField = Sel"}
+{"t":907,"text":"ect($service"}
+{"t":946,"text":", [\"Tune-up\", \"Flat "}
+{"t":995,"text":"tire repair\", \"Br"}
+{"t":1033,"text":"ake service\", "}
+{"t":1075,"text":"\"Gear adjustment\", \"Oth"}
+{"t":1116,"text":"er repair\"], \"S"}
+{"t":1152,"text":"ervice\", \"Choose a ser"}
+{"t":1196,"text":"vice\", {required: tr"}
+{"t":1240,"text":"ue})\ndateField = Date"}
+{"t":1286,"text":"Picker($date, \"Preferre"}
+{"t":1326,"text":"d date\", @Today(), n"}
+{"t":1363,"text":"ull, {required: true})\nn"}
+{"t":1398,"text":"otesField = TextAr"}
+{"t":1435,"text":"ea($notes, \"Not"}
+{"t":1477,"text":"es (optional)\", \"Tel"}
+{"t":1515,"text":"l us what needs atten"}
+{"t":1553,"text":"tion.\", 3)\nsubmit = Bu"}
+{"t":1592,"text":"tton(\"Request"}
+{"t":1639,"text":" booking\", @ToAssistant"}
+{"t":1682,"text":"(\"I'd like to request "}
+{"t":1728,"text":"a bike repair book"}
+{"t":1775,"text":"ing.\"))\n"}
