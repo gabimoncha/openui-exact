@@ -24,10 +24,10 @@ The bridge's cost per chunk (parse, evaluate and flatten) on the 10 KB `@Each` d
 
 | Engine                                    | Build                                                 | p50     | p95     | Max     |
 | ----------------------------------------- | ----------------------------------------------------- | ------- | ------- | ------- |
-| Bun (JavaScriptCore JIT), `bun run bench` | release                                               | 0.28 ms | 0.57 ms |         |
-| Hermes, the VM of Exact's native hosts    | release, timed outside the VM around `Module::answer` | 4.7 ms  | 8.9 ms  | 12.2 ms |
+| Bun (JavaScriptCore JIT), `bun run bench` | release                                               | 0.26 ms | 0.52 ms |         |
+| Hermes, the VM of Exact's native hosts    | release, timed outside the VM around `Module::answer` | 4.2 ms  | 7.7 ms  | 12.2 ms |
 
-On release Hermes that is parse 2.1 ms, evaluate 0.8 ms and flatten 1.3 ms at p50. An `@Each` row whose item and template are unchanged since the last chunk is not evaluated again. Exact refuses a native data-module turn over 100 ms; the demo raises `openuiView` and `openuiAct` to 400 ms (`turnBudgets` in `apps/demo/app.ts`) for slower phones. The bridge caps a page at 3,000 component calls: the hostile fan-out of `apps/demo/tests/w7-hostile.test.contract` stops in 42 ms of release Hermes.
+On release Hermes that is parse 2.0 ms, evaluate 0.6 ms and flatten 1.3 ms at p50. An `@Each` row whose item and template are unchanged since the last chunk is not evaluated again. Exact refuses a native data-module turn over 100 ms; the demo raises `openuiView` and `openuiAct` to 400 ms (`turnBudgets` in `apps/demo/app.ts`) for slower phones. The bridge draws nothing for a page that expands to more than 50,000 elements, and, in a program with two or more `@Each`s, which can nest, it stops evaluating after 3,000 component calls: the hostile fan-out of `apps/demo/tests/w7-hostile.test.contract` stops in 42 ms of release Hermes.
 
 What streaming each recording rebuilds, from `agent web perf` read before and after the stream (development build):
 
