@@ -27,7 +27,8 @@ component DefaultSelectView
             testId=n.testId
             min-height=44
             option (f.placeholder != "" ? f.placeholder : "Choose…") value=""
-            for o in f.options key=o.value
+            // By place: an option's value grows while it streams in.
+            for o, i in f.options key=i
               option o.label value=o.value
           FieldError(n=n, f=f, shown=showsError(f, touched))
       case none

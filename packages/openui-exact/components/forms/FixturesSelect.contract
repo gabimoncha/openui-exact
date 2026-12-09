@@ -10,7 +10,8 @@ component FixturesSelectView
     match ui.form.at(n.props)
       case some(f)
         select value=f.value change=edit(n.id) aria-label=f.name disabled=n.disabled testId=n.testId
-          for o in f.options key=o.value
+          // By place: an option's value grows while it streams in.
+          for o, i in f.options key=i
             option o.label value=o.value
       case none
         text n.label testId=n.testId
