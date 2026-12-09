@@ -20,6 +20,7 @@ shape Turn
   text: string
   done: bool
   chunks: number
+  error: string
 
 // What app.ts words for the current reply: the perf overlay's counts and
 // parse + evaluate + flatten p50/p95 (n/a under a frozen clock), and why a
@@ -43,7 +44,7 @@ fn kind(k: ActionKind): ActionKind = k
 
 // The chunk count is the stream's own: each server-sent event is one.
 // "done" is the stream's: while an edit patch streams, `ui` is the finished page it edits.
-fn status(program: OpenUIStream, ui: OpenUIView): string = `${program.chunks} ${program.chunks == 1 ? "chunk" : "chunks"}, ${ui.perf.nodeCount} ${ui.perf.nodeCount == 1 ? "node" : "nodes"}${program.done ? ", done" : ""}`
+fn status(program: OpenUIStream, ui: OpenUIView): string = `${program.chunks} ${program.chunks == 1 ? "chunk" : "chunks"}, ${ui.perf.nodeCount} ${ui.perf.nodeCount == 1 ? "node" : "nodes"}${program.done ? ", done" : program.error != "" ? `, ${program.error}` : ""}`
 
 // The scenarios: Codex CLI recordings of the default library
 // (tools/record-stream.ts holds the same prompts), then the two hand-written
@@ -53,11 +54,11 @@ fn label(rec: string): string = rec == "edit-patch" ? "Edit" : rec == "order" ? 
 // The picker's test id; the two hand-written demos keep their library's.
 fn pickId(rec: string): string = rec == "order" ? "demo-library-fixtures" : rec == "gallery" ? "demo-library-default" : `demo-scenario-${rec}`
 fn message(rec: string, run: number): string = `${rec == "order" ? "demo" : "default"}-${run}`
-fn turnStream(t: Turn): OpenUIStream = OpenUIStream(text=t.text, done=t.done, chunks=t.chunks)
-fn archived(t: Turn, s: OpenUIStream): Turn = Turn(message=t.message, prompt=t.prompt, base=t.base, rec=t.rec, live=t.live, text=s.text, done=s.done, chunks=s.chunks)
+fn turnStream(t: Turn): OpenUIStream = OpenUIStream(text=t.text, done=t.done, chunks=t.chunks, error=t.error)
+fn archived(t: Turn, s: OpenUIStream): Turn = Turn(message=t.message, prompt=t.prompt, base=t.base, rec=t.rec, live=t.live, text=s.text, done=s.done, chunks=s.chunks, error=s.error)
 // A new turn of scenario `pick`: its recording `rec`, or live when `rec` is "".
 // A recorded Edit starts with the dashboard.
-fn fresh(message: string, pick: string, rec: string, base: string): Turn = Turn(message=message, prompt=prompt(rec == "edit-patch" ? "dashboard" : pick), base=base, rec=rec == "edit-patch" ? "dashboard" : rec, live=rec == "", text="", done=false, chunks=0)
+fn fresh(message: string, pick: string, rec: string, base: string): Turn = Turn(message=message, prompt=prompt(rec == "edit-patch" ? "dashboard" : pick), base=base, rec=rec == "edit-patch" ? "dashboard" : rec, live=rec == "", text="", done=false, chunks=0, error="")
 
 component Demo
   state run = 0
@@ -74,7 +75,7 @@ component Demo
   state chain = false
   // The turns before the current one, and the current one.
   state turns: Turn[] = []
-  state cur = Turn(message="", prompt="", base="", rec="", live=false, text="", done=false, chunks=0)
+  state cur = Turn(message="", prompt="", base="", rec="", live=false, text="", done=false, chunks=0, error="")
   derive all = turns.concat([cur])
   // The chat once the current turn closes, with its stream as it stands.
   derive closed = turns.concat([archived(cur, stream)])
@@ -82,7 +83,7 @@ component Demo
   resource program = openuiStream(cur.live ? `/live?e=${cur.base == "" ? 0 : 1}${all.map(t => `&m=${t.message}&q=${encodeURIComponent(t.prompt)}`).join("")}` : `/stream?name=${cur.rec}&speed=${pace}`, run) as shape OpenUIStream
   // A resource whose request is not answered yet still holds the previous
   // turn's stream: the new turn reads nothing until its own arrives.
-  derive stream = current(program) ? program : OpenUIStream(text="", done=false, chunks=0)
+  derive stream = current(program) ? program : OpenUIStream(text="", done=false, chunks=0, error="")
   resource ui = openuiView(cur.message, stream.text, stream.done, cur.base) as shape OpenUIView
   resource past = openuiView(t.message, t.text, t.done, t.base) for t in turns key=t.message as shape OpenUIView
   // The reply just before the current one (the current one before any), which
@@ -124,12 +125,12 @@ component Demo
   action follow
     chain = false
     turns = closed
-    cur = Turn(message=message("edit-patch", run + 1), prompt=asks.length > 0 ? asks.slice(-1).map(e => e.message).join("") : prompt("edit-patch"), base=cur.message, rec=mode == "live" ? "" : "edit-patch", live=mode == "live", text="", done=false, chunks=0)
+    cur = Turn(message=message("edit-patch", run + 1), prompt=asks.length > 0 ? asks.slice(-1).map(e => e.message).join("") : prompt("edit-patch"), base=cur.message, rec=mode == "live" ? "" : "edit-patch", live=mode == "live", text="", done=false, chunks=0, error="")
     pace = speed
     run = run + 1
   action send
     turns = run == 0 ? turns : closed
-    cur = Turn(message=message("", run + 1), prompt=draft, base="", rec="", live=true, text="", done=false, chunks=0)
+    cur = Turn(message=message("", run + 1), prompt=draft, base="", rec="", live=true, text="", done=false, chunks=0, error="")
     run = run + 1
     draft = ""
   action setMode(m: string)

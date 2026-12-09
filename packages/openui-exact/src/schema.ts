@@ -477,6 +477,9 @@ export type OpenUIStream = {
   text: string;
   done: boolean;
   chunks: number;
+  /** Why the connection closed before the stream's end ("" while it streams
+   * and after a clean end). `done` stays false, so the reply stays disabled. */
+  error: string;
 };
 
 export type OpenUIAck = {

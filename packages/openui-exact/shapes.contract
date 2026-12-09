@@ -421,6 +421,9 @@ shape OpenUIStream
   text: string
   done: bool
   chunks: number
+  // Why the connection closed before the stream's end ("" while it streams
+  // and after a clean end). `done` stays false, so the reply stays disabled.
+  error: string
 
 shape OpenUIAck
   seq: number

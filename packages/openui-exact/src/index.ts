@@ -1,5 +1,5 @@
-export { createOpenUIBridge, streamProgram } from './bridge/bridge.ts';
-export type { ActKind, BridgeOptions, OpenUIBridge, OpenUISourceArgs } from './bridge/bridge.ts';
+export { createOpenUIBridge, interrupted, streamProgram } from './bridge/bridge.ts';
+export type { ActKind, BridgeOptions, OpenUIBridge, OpenUISourceArgs, StreamEvent } from './bridge/bridge.ts';
 export { MAX_DEPTH } from './bridge/flatten.ts';
 export { createRuntime } from './runtime/runtime.ts';
 export type { ActionSource, OpenUIRuntime, RuntimeOptions, ToolProvider } from './runtime/runtime.ts';

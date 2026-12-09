@@ -781,24 +781,44 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
 }
 
 /**
+ * An event `exactStream` hands its mapper. The host ends every stream with an
+ * `error` event that carries a `kind` (`Network` when the connection closed);
+ * a server's own `event: error` has none.
+ */
+export type StreamEvent = { type: string; data: string; kind?: string; message?: string };
+
+/**
+ * Why a stream stopped before its `end` event, from the host's closing `error`
+ * event, or "" for any other event.
+ */
+export function interrupted(event: StreamEvent): string {
+  return event.type === 'error' && event.kind !== undefined ? 'interrupted' : '';
+}
+
+/**
  * Reads an OpenUI Lang stream as server-sent events through Exact's
  * `exactStream`, folding each `data` event's `t` field into the text. An `end`
- * or `error` event ends it. `run` 0 asks for nothing.
+ * or a server's `error` event ends it; a connection that closes before either
+ * leaves it not done, with `error` saying so. `run` 0 asks for nothing.
  */
 export function streamProgram(url: string, run: number): Promise<OpenUIStream> | OpenUIStream {
-  if (run === 0) return { text: '', done: false, chunks: 0 };
-  let text = '';
-  let chunks = 0;
-  let done = false;
+  if (run === 0) return { text: '', done: false, chunks: 0, error: '' };
+  const state: OpenUIStream = { text: '', done: false, chunks: 0, error: '' };
   const at = url.includes('?') ? '&' : '?';
   return fetch(`${url}${at}run=${run}`, {
-    exactStream(event: { type: string; data: string }) {
-      if (event.type === 'end' || event.type === 'error') done = true;
-      else if (event.type === 'message' && event.data !== '') {
-        text += (JSON.parse(event.data) as { t: string }).t;
-        chunks += 1;
-      }
-      return { text, done, chunks };
-    },
+    exactStream: (event: StreamEvent) => foldEvent(state, event),
   } as RequestInit) as unknown as Promise<OpenUIStream>;
+}
+
+/** Folds one `exactStream` event of a replay stream into `state`, and returns a copy. */
+function foldEvent(state: OpenUIStream, event: StreamEvent): OpenUIStream {
+  if (state.done || state.error !== '') return { ...state };
+  const cut = interrupted(event);
+  if (cut !== '') state.error = cut;
+  else if (event.type === 'end' || event.type === 'error') state.done = true;
+  else if (event.type === 'message' && event.data !== '') {
+    state.text += (JSON.parse(event.data) as { t: string }).t;
+    state.chunks += 1;
+  }
+  return { ...state };
 }

@@ -8,8 +8,10 @@ import {
   defaultLibrary,
   extendLibrary,
   fixturesLibrary,
+  interrupted,
   streamProgram,
   type OpenUIStream,
+  type StreamEvent,
   type OpenUIView,
 } from 'openui-exact';
 import { z } from 'zod';
@@ -157,15 +159,18 @@ function conversation(path: string): {
  * status line (`demoTiming`).
  */
 function liveStream(path: string, run: number): Promise<OpenUIStream> | OpenUIStream {
-  const state = { text: '', done: false, chunks: 0 };
+  const state: OpenUIStream = { text: '', done: false, chunks: 0, error: '' };
   if (run === 0) return state;
   const body = conversation(path);
   return fetch(`${ORIGIN}/live?run=${run}`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ messages: body.messages, edit: body.edit }),
-    exactStream(event: { type: string; data: string }) {
-      if (event.type === 'end') state.done = true;
+    exactStream(event: StreamEvent) {
+      if (state.done || state.error !== '') return { ...state };
+      const cut = interrupted(event);
+      if (cut !== '') state.error = cut;
+      else if (event.type === 'end') state.done = true;
       else if (event.type === 'error') {
         state.done = true;
         errors.set(body.message, (JSON.parse(event.data) as { message: string }).message);
