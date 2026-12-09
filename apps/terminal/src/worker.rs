@@ -6,11 +6,16 @@
 //!   wrote and announces the topic, and the runner reads again. The JSON is
 //!   decoded on the runner's thread, by the shape the plan declares.
 //! - `openuiAct(id, kind, value)` → `OpenUIAck`: the action goes to the
-//!   worker's stdin; the view it causes arrives as the next line.
+//!   worker's stdin; the worker answers each with exactly one view.
+//!
+//! Once the stream ended, a view shows only when the worker has answered
+//! every action sent: a view from before a keystroke would otherwise replace
+//! the text a field holds, since a field shows the bridge's value.
 //!
 //! Until the first line, the view is an empty one that is `streaming`, so a
-//! `--print` waits. When the worker cannot start or ends early, the view
-//! stops streaming and holds one error that says why.
+//! `--print` waits. When the worker cannot start, stops, or takes no more
+//! actions, the view stops streaming and holds one error that says why, and
+//! [`FAILED`] makes the binary exit non-zero.
 
 use exact_js_value::{from_json, from_json_text, Shape};
 use exact_plan::{Plan, Value};
@@ -18,19 +23,29 @@ use exact_runner::{Answer, Changed, DataError, DataSource, Store};
 use serde_json::{json, Value as Json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 const TOPIC: &str = "ui";
+
+/// Why the worker failed, once it did: `main` exits non-zero with it.
+pub static FAILED: OnceLock<String> = OnceLock::new();
 
 /// What the reader threads share with the source.
 #[derive(Default)]
 struct State {
-    /// The last view the worker wrote, as JSON text.
-    line: Option<String>,
-    /// Bumped with each line, so the source decodes each line once.
+    /// The view the source shows, as JSON text.
+    shown: Option<String>,
+    /// Bumped with each shown line, so the source decodes each line once.
     seen: u64,
-    /// Why the worker stopped before its stream ended.
+    /// Whether the worker wrote its stream's last view.
+    ended: bool,
+    /// Actions written to the worker, and the views it answered them with.
+    sent: u64,
+    answered: u64,
+    /// Why the worker stopped or cannot take an action.
     failed: Option<String>,
+    /// The source is being dropped: the worker's end is no failure.
+    closing: bool,
     changed: Option<Changed>,
     pending: bool,
 }
@@ -55,16 +70,28 @@ impl Shared {
             None => state.pending = true,
         }
     }
+
+    /// Record the first reason the worker failed, and show it.
+    fn fail(&self, why: String) {
+        let mut state = self.lock();
+        if state.closing || state.failed.is_some() {
+            return;
+        }
+        let _ = FAILED.set(why.clone());
+        state.failed = Some(why);
+        drop(state);
+        self.announce();
+    }
 }
 
 pub struct Worker {
     view: Shape,
     ack: Shape,
     shared: Arc<Shared>,
-    child: Option<Child>,
+    child: Arc<Mutex<Option<Child>>>,
     stdin: Option<ChildStdin>,
-    /// The decoded view and the line count it came from.
-    cache: Option<(u64, Value)>,
+    /// The decoded view, and the line count and failure it came from.
+    cache: Option<(u64, bool, Value)>,
     started: bool,
 }
 
@@ -102,6 +129,18 @@ fn field<'a>(shape: &'a Shape, name: &str) -> Option<&'a Shape> {
     }
 }
 
+fn lock_child(child: &Mutex<Option<Child>>) -> MutexGuard<'_, Option<Child>> {
+    child.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Kill the worker if it still runs, and reap it.
+fn end(child: &Mutex<Option<Child>>) {
+    if let Some(mut child) = lock_child(child).take() {
+        let _ = child.kill();
+        let _ = child.wait();
+    }
+}
+
 impl Worker {
     pub fn new(plan: &[u8]) -> Worker {
         let plan = Plan::decode_terminal(plan).expect("the embedded terminal plan decodes");
@@ -109,32 +148,32 @@ impl Worker {
             view: answer_shape(&plan, "openuiView"),
             ack: answer_shape(&plan, "openuiAct"),
             shared: Arc::default(),
-            child: None,
+            child: Arc::default(),
             stdin: None,
             cache: None,
             started: false,
         }
     }
 
-    /// The view before the worker's first line, or after it failed.
-    fn placeholder(&self, message: &str, failed: Option<&str>) -> Result<Value, DataError> {
-        let mut view = empty(&self.view);
-        view["message"] = json!(message);
-        view["streaming"] = json!(failed.is_none());
-        if let Some(why) = failed {
-            let mut error = field(&self.view, "errors")
-                .and_then(|list| match list {
-                    Shape::List(item) => Some(empty(item)),
-                    _ => None,
-                })
-                .unwrap_or_else(|| json!({}));
-            error["source"] = json!("runtime");
-            error["severity"] = json!("error");
-            error["code"] = json!("worker");
-            error["message"] = json!(why);
-            view["errors"] = json!([error]);
+    /// `view` with the worker's failure added: no longer streaming, and one
+    /// more error that says why.
+    fn failed(&self, mut view: Json, why: &str) -> Json {
+        let mut error = field(&self.view, "errors")
+            .and_then(|list| match list {
+                Shape::List(item) => Some(empty(item)),
+                _ => None,
+            })
+            .unwrap_or_else(|| json!({}));
+        error["source"] = json!("runtime");
+        error["severity"] = json!("error");
+        error["code"] = json!("worker");
+        error["message"] = json!(why);
+        view["streaming"] = json!(false);
+        match view.get_mut("errors").and_then(Json::as_array_mut) {
+            Some(errors) => errors.push(error),
+            None => view["errors"] = json!([error]),
         }
-        from_json(&view, &self.view).map_err(DataError::BadArguments)
+        view
     }
 
     fn start(&mut self, name: &str, speed: &str) {
@@ -153,7 +192,7 @@ impl Worker {
         let mut child = match spawned {
             Ok(child) => child,
             Err(e) => {
-                self.shared.lock().failed = Some(format!(
+                self.shared.fail(format!(
                     "cannot start {} (the terminal demo runs its bridge in Bun): {e}",
                     bun.to_string_lossy()
                 ));
@@ -168,36 +207,43 @@ impl Worker {
                 text
             })
         });
-        if let Some(out) = child.stdout.take() {
-            let shared = self.shared.clone();
-            std::thread::spawn(move || {
-                let mut ended = false;
-                for line in BufReader::new(out).lines() {
-                    let Ok(line) = line else { break };
+        let out = child.stdout.take();
+        *lock_child(&self.child) = Some(child);
+        let Some(out) = out else { return };
+        let shared = self.shared.clone();
+        let slot = self.child.clone();
+        std::thread::spawn(move || {
+            for line in BufReader::new(out).lines() {
+                let Ok(line) = line else { break };
+                let mut state = shared.lock();
+                if state.ended {
+                    state.answered += 1;
+                } else {
                     // The last view of a stream says `"streaming":false`.
-                    ended |= line.contains("\"streaming\":false");
-                    let mut state = shared.lock();
-                    state.line = Some(line);
+                    state.ended = line.contains("\"streaming\":false");
+                }
+                // A stream's view shows at once; an action's, once every
+                // action sent has its answer.
+                let stream = !state.ended || state.answered == 0;
+                if stream || state.answered >= state.sent {
+                    state.shown = Some(line);
                     state.seen += 1;
                     drop(state);
                     shared.announce();
                 }
-                if !ended {
-                    // stderr closes with the worker, so its reader ends too.
-                    let text = stderr.and_then(|h| h.join().ok()).unwrap_or_default();
-                    let why = text.trim().lines().last().unwrap_or("").to_string();
-                    let mut state = shared.lock();
-                    state.failed = Some(if why.is_empty() {
-                        "the Bun worker stopped before the reply ended".into()
-                    } else {
-                        why
-                    });
-                    drop(state);
-                    shared.announce();
-                }
+            }
+            // stdout closed, or failed: end the worker so its stderr closes
+            // and it is reaped now, then say why it stopped.
+            end(&slot);
+            let text = stderr.and_then(|h| h.join().ok()).unwrap_or_default();
+            let why = text.trim().lines().last().unwrap_or("").to_string();
+            let ended = shared.lock().ended;
+            shared.fail(match (why.is_empty(), ended) {
+                (false, _) => why,
+                (true, false) => "the Bun worker stopped before the reply ended".into(),
+                (true, true) => "the Bun worker stopped".into(),
             });
-        }
-        self.child = Some(child);
+        });
     }
 
     fn view(&mut self, args: &[Value]) -> Result<Value, DataError> {
@@ -212,24 +258,35 @@ impl Worker {
             self.start(&name, &text(1));
         }
         let state = self.shared.lock();
-        if let Some(why) = state.failed.clone() {
-            drop(state);
-            return self.placeholder(&name, Some(&why));
-        }
-        let seen = state.seen;
-        if let Some((at, value)) = &self.cache {
-            if *at == seen {
+        let (seen, failed) = (state.seen, state.failed.clone());
+        if let Some((at, was_failed, value)) = &self.cache {
+            if *at == seen && *was_failed == failed.is_some() {
                 return Ok(value.clone());
             }
         }
-        let Some(line) = state.line.clone() else {
-            drop(state);
-            return self.placeholder(&name, None);
-        };
+        let shown = state.shown.clone();
         drop(state);
-        let value = from_json_text(&line, &self.view)
-            .map_err(|e| DataError::BadArguments(format!("the worker's view: {e}")))?;
-        self.cache = Some((seen, value.clone()));
+        let is_failed = failed.is_some();
+        let bad = |e: String| DataError::BadArguments(format!("the worker's view: {e}"));
+        let value = match (shown, failed) {
+            (Some(line), None) => from_json_text(&line, &self.view).map_err(bad)?,
+            (shown, failed) => {
+                let mut view = match shown {
+                    Some(line) => serde_json::from_str(&line).map_err(|e| bad(e.to_string()))?,
+                    None => {
+                        let mut view = empty(&self.view);
+                        view["message"] = json!(name);
+                        view["streaming"] = json!(true);
+                        view
+                    }
+                };
+                if let Some(why) = failed {
+                    view = self.failed(view, &why);
+                }
+                from_json(&view, &self.view).map_err(bad)?
+            }
+        };
+        self.cache = Some((seen, is_failed, value.clone()));
         Ok(value)
     }
 
@@ -241,15 +298,19 @@ impl Worker {
                 .to_string()
         };
         let line = json!({ "id": text(0), "kind": text(1), "value": text(2) });
-        let sent = self.stdin.as_mut().is_some_and(|stdin| {
-            writeln!(stdin, "{line}")
-                .and_then(|_| stdin.flush())
-                .is_ok()
-        });
+        let sent = match self.stdin.as_mut() {
+            Some(stdin) => {
+                self.shared.lock().sent += 1;
+                writeln!(stdin, "{line}").and_then(|_| stdin.flush())
+            }
+            None => Err(std::io::Error::other("it is not running")),
+        };
         let mut ack = empty(&self.ack);
-        ack["ok"] = json!(sent);
-        if !sent {
-            ack["error"] = json!("the Bun worker is not running");
+        ack["ok"] = json!(sent.is_ok());
+        if let Err(e) = sent {
+            let why = format!("cannot send an action to the Bun worker: {e}");
+            ack["error"] = json!(why);
+            self.shared.fail(why);
         }
         from_json(&ack, &self.ack).map_err(DataError::BadArguments)
     }
@@ -257,12 +318,10 @@ impl Worker {
 
 impl Drop for Worker {
     fn drop(&mut self) {
+        self.shared.lock().closing = true;
         // Closing stdin ends the worker; kill it in case it is mid-stream.
         self.stdin = None;
-        if let Some(mut child) = self.child.take() {
-            let _ = child.kill();
-            let _ = child.wait();
-        }
+        end(&self.child);
     }
 }
 

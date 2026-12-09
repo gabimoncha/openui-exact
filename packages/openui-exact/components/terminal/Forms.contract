@@ -43,26 +43,33 @@ component TermDefaultIconButtonView
 
 // A text field under its label: one line, or `rows` lines for a TextArea.
 // Each keystroke goes to the bridge as an edit, whose view comes back a
-// moment later, so once the person types the field shows their draft; until
-// then it shows the bridge's value.
+// moment later, so the field shows the person's draft until a view newer
+// than their last keystroke (`revision`, the view's) arrives; then it shows
+// the bridge's value: the draft once the bridge has it, or what an @Set or
+// another control on the same state put there. The terminal binary's data
+// source holds views back while an edit is unanswered, so no view from
+// before a keystroke counts as newer.
 component TermField
   props
     n: UINode
     f: FormProps
+    revision: number
     edit: action
     placeholder: string
     rows: number
   state touched = false
   state draft = ""
+  state typedAt = -1
   action typed(id: string, value: string)
     touched = true
     draft = value
+    typedAt = revision
     edit(id, value)
   view
     column
       TermLabel(f=f)
       if rows > 0
-        textarea value=(touched ? draft : f.value)
+        textarea value=(revision == typedAt ? draft : f.value)
           placeholder=placeholder
           aria-label=(f.label != "" ? f.label : f.name)
           aria-required=f.required
@@ -71,7 +78,7 @@ component TermField
           disabled=n.disabled
           testId=n.testId
       else
-        input value=(touched ? draft : f.value)
+        input value=(revision == typedAt ? draft : f.value)
           placeholder=placeholder
           aria-label=(f.label != "" ? f.label : f.name)
           aria-required=f.required
@@ -88,7 +95,7 @@ component TermDefaultInputView
   view
     match ui.form.at(n.props)
       case some(f)
-        TermField(n=n, f=f, edit=edit, placeholder=f.placeholder, rows=0)
+        TermField(n=n, f=f, revision=ui.revision, edit=edit, placeholder=f.placeholder, rows=0)
       case none
         text n.label testId=n.testId
 
@@ -101,7 +108,7 @@ component TermDefaultDatePickerView
   view
     match ui.form.at(n.props)
       case some(f)
-        TermField(n=n, f=f, edit=edit, placeholder="YYYY-MM-DD", rows=0)
+        TermField(n=n, f=f, revision=ui.revision, edit=edit, placeholder="YYYY-MM-DD", rows=0)
       case none
         text n.label testId=n.testId
 
@@ -113,7 +120,14 @@ component TermDefaultTextAreaView
   view
     match ui.form.at(n.props)
       case some(f)
-        TermField(n=n, f=f, edit=edit, placeholder=f.placeholder, rows=max(2, min(6, f.rows)))
+        TermField(
+          n=n,
+          f=f,
+          revision=ui.revision,
+          edit=edit,
+          placeholder=f.placeholder,
+          rows=max(2, min(6, f.rows))
+        )
       case none
         text n.label testId=n.testId
 

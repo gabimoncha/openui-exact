@@ -3,8 +3,9 @@
 //
 //   bun worker.ts <name> [speed]
 //
-// stdout: one OpenUIView per line, each time the snapshot changes (as the
-//   recording plays, then after each action).
+// stdout: one OpenUIView per line: each time the snapshot changes as the
+//   recording plays, the last one with `"streaming":false`, then exactly one
+//   after each action, so the binary can count its answers.
 // stdin: one `{ "id", "kind", "value" }` per line, an action on node `id`
 //   ("press" or "edit"); the worker runs it and writes the next view.
 // It exits when stdin closes, so it never outlives the terminal binary.
@@ -18,8 +19,12 @@ function fail(why: string): never {
 }
 
 const [name = 'order', speedArg = ''] = process.argv.slice(2);
-const speed = Number(speedArg) > 0 ? Number(speedArg) : 1;
-if (!/^[\w-]+$/.test(name)) fail(`no recording named ${JSON.stringify(name)}`);
+// A speed is a decimal number above 0, as src/main.rs checks it; none plays
+// the recording as recorded.
+const speed = speedArg === '' ? 1 : Number(speedArg);
+if (!/^\d*\.?\d+$/.test(speedArg || '1') || speed <= 0)
+  fail(`--speed takes a number above 0, not ${JSON.stringify(speedArg)}`);
+if (!/^\w[\w-]*$/.test(name)) fail(`no recording named ${JSON.stringify(name)}`);
 const file = Bun.file(new URL(`../../fixtures/streams/${name}.jsonl`, import.meta.url));
 if (!(await file.exists())) fail(`no recording fixtures/streams/${name}.jsonl`);
 const { recording, issues } = parseRecording(await file.text(), name);
@@ -30,8 +35,8 @@ const library =
 
 const bridge = createOpenUIBridge({ library });
 let last: OpenUIView | null = null;
-const write = (view: OpenUIView) => {
-  if (view === last) return;
+const write = (view: OpenUIView, always = false) => {
+  if (view === last && !always) return;
   last = view;
   process.stdout.write(`${JSON.stringify(view)}\n`);
 };
@@ -54,18 +59,26 @@ const Action = (line: string) => JSON.parse(line) as { id: string; kind: 'press'
 
 // Actions wait for the stream's end, as the bridge refuses them before it.
 const played = play();
+async function run(line: string) {
+  const text = await played;
+  const { id, kind, value } = Action(line);
+  await bridge.act(name, id, kind, value);
+  write(bridge.view(name, text, true), true);
+}
+
+// One decoder for the whole stream: a character split across two reads
+// stays whole.
+const decoder = new TextDecoder();
 let buffered = '';
 for await (const bytes of Bun.stdin.stream()) {
-  buffered += new TextDecoder().decode(bytes);
+  buffered += decoder.decode(bytes, { stream: true });
   let at: number;
   while ((at = buffered.indexOf('\n')) >= 0) {
     const line = buffered.slice(0, at).trim();
     buffered = buffered.slice(at + 1);
-    if (!line) continue;
-    const text = await played;
-    const { id, kind, value } = Action(line);
-    await bridge.act(name, id, kind, value);
-    write(bridge.view(name, text, true));
+    if (line) await run(line);
   }
 }
+buffered += decoder.decode();
+if (buffered.trim()) await run(buffered.trim());
 process.exit(0);

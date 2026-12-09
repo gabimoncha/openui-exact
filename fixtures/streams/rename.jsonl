@@ -1,0 +1,28 @@
+{"name":"rename","source":"synthetic: a hand-written program split into chunks 40 ms apart; not a model recording","library":"openui-exact@0.1.0","prompt":"A field to name a project, with buttons that set and clear it."}
+{"t":40,"text":"$title = \"\"\n"}
+{"t":80,"text":"root = Col(["}
+{"t":120,"text":"heading, nam"}
+{"t":160,"text":"eField, acti"}
+{"t":200,"text":"ons], 4)\nhea"}
+{"t":240,"text":"ding = Title"}
+{"t":280,"text":"(\"Name the p"}
+{"t":320,"text":"roject\", \"lg"}
+{"t":360,"text":"\")\nnameField"}
+{"t":400,"text":" = Input($ti"}
+{"t":440,"text":"tle, \"Projec"}
+{"t":480,"text":"t name\", \"te"}
+{"t":520,"text":"xt\", \"A shor"}
+{"t":560,"text":"t name\")\nact"}
+{"t":600,"text":"ions = Row(["}
+{"t":640,"text":"useDefault, "}
+{"t":680,"text":"clear], 2)\nu"}
+{"t":720,"text":"seDefault = "}
+{"t":760,"text":"Button(\"Use "}
+{"t":800,"text":"the default\""}
+{"t":840,"text":", @Set($titl"}
+{"t":880,"text":"e, \"Atlas\"))"}
+{"t":920,"text":"\nclear = But"}
+{"t":960,"text":"ton(\"Clear\","}
+{"t":1000,"text":" @Set($title"}
+{"t":1040,"text":", \"\"), \"outl"}
+{"t":1080,"text":"ine\")\n"}
