@@ -201,11 +201,12 @@ component ChartBody
                     stroke-width=2
                     hover=peek(d.point)
                     press=pick(d.point)
+              // A scatter's end ticks sit near the plot's edges, which clip a centred label.
               for t in c.xTicks key=t.key
                 text t.label x=pct(t.at)
                   y="100%"
                   dominant-baseline="text-bottom"
-                  text-anchor="middle"
+                  text-anchor=(c.kind != "scatter" ? "middle" : t.at < 10 ? "start" : t.at > 90 ? "end" : "middle")
                   fill="-exact-secondary-label"
                   font-size="-exact-caption2"
         if c.series.length > 1
