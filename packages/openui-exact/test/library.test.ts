@@ -74,3 +74,15 @@ describe('extendLibrary with a zod component', () => {
     expect(shipped.spec.components).toEqual(built.spec.components);
   });
 });
+
+describe('extendLibrary remove', () => {
+  // Bug: removing a component from the shipped (JSON) default library dropped it
+  // from the schema but left it in its parents' signatures, so the prompt still
+  // offered `Svg([Circle(…)])`, which the parser then refused.
+  test('drops the component from its parents signatures in the prompt', () => {
+    const shipped = extendLibrary(defaultLibrary, { components: { remove: ['Circle'] } });
+    expect(shipped.spec.components.Svg?.signature).toStartWith('Svg(children: (Ellipse | Rect |');
+    expect(shipped.spec.components.G?.signature).not.toContain('Circle');
+    expect(generatePrompt(shipped)).not.toMatch(/\bCircle\b/);
+  });
+});

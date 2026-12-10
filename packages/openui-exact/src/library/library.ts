@@ -197,6 +197,26 @@ function joinSignature(signature: string, prop: string, name: string): string {
 }
 
 /**
+ * The parent's signature without `name` in its props' unions, the reverse of
+ * `joinSignature`: `(A | Name)[]` becomes `A[]`, and `A | Name` becomes `A`.
+ */
+function dropSignature(signature: string, name: string): string {
+  const open = signature.indexOf('(');
+  if (open < 0 || !signature.endsWith(')')) return signature;
+  const dropped = params(signature.slice(open + 1, -1)).map((param) => {
+    const m = /^(\w+\??): (.+)$/.exec(param);
+    if (!m) return param;
+    const list = /^\((.+)\)\[\]$/.exec(m[2]!);
+    const members = (list ? list[1]! : m[2]!).split(' | ');
+    const kept = members.filter((t) => t !== name && t !== `${name}[]`);
+    if (kept.length === members.length || kept.length === 0) return param;
+    if (!list) return `${m[1]}: ${kept.join(' | ')}`;
+    return `${m[1]}: ${kept.length === 1 ? `${kept[0]}[]` : `(${kept.join(' | ')})[]`}`;
+  });
+  return `${signature.slice(0, open)}(${dropped.join(', ')})`;
+}
+
+/**
  * Adds `name` to the union of each slot ("Parent.prop", or "Parent" with one
  * slot), in the schema the parser validates with and in the parent's signature
  * the prompt shows.
@@ -286,6 +306,8 @@ function extendNow(base: OpenUILibrary, extension: LibraryExtension): OpenUILibr
     delete properties[name];
     if (Array.isArray(top.required)) top.required = top.required.filter((n) => n !== name);
     dropRefs(defs, name);
+    for (const [parent, component] of Object.entries(spec.components))
+      spec.components[parent] = { ...component, signature: dropSignature(component.signature, name) };
     spec.componentGroups = spec.componentGroups
       ?.map((group) => ({ ...group, components: group.components.filter((c) => c !== name) }))
       .filter((group) => group.components.length > 0);

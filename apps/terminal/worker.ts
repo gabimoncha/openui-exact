@@ -9,8 +9,12 @@
 // stdin: one `{ "id", "kind", "value" }` per line, an action on node `id`
 //   ("press" or "edit"); the worker runs it and writes the next view.
 // It exits when stdin closes, so it never outlives the terminal binary.
-import { createOpenUIBridge, parseRecording, type OpenUIView } from '../../packages/openui-exact/src/index.ts';
-import { findLibrary } from '../../packages/openui-exact/src/library/libraries.ts';
+import {
+  createOpenUIBridge,
+  findLibrary,
+  parseRecording,
+  type OpenUIView,
+} from '../../packages/openui-exact/src/index.ts';
 
 /** Why the worker cannot play, on one stderr line, which the terminal shows. */
 function fail(why: string): never {
