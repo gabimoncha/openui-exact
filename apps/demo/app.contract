@@ -3,7 +3,7 @@
 // replay server (apps/server) plays, or, in live mode, from a model through
 // the server's gateway proxy. `ui` is the bridge's snapshot of the current
 // reply; a press or an edit goes back to the bridge through `acted`.
-use OpenUIReply, OpenUIView, OpenUIStream, OpenUIAck, ActionKind from "openui-exact"
+use OpenUIReply, OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact"
 
 routes nav
   home "/"
@@ -23,15 +23,14 @@ shape Turn
   error: string
 
 // What app.ts words for the current reply: the perf overlay's counts and
-// parse + evaluate + flatten p50/p95 (n/a under a frozen clock), and why a
-// live reply stopped (" · <reason>", or ""). `live` is the live mode's model,
-// "" while the replay server has no gateway key (its GET /live). `added` is
-// the element a merged edit patch scrolls to, else "": the first container it
-// added, or, with `end`, the parent of the first leaf it added.
+// parse + evaluate + flatten p50/p95 (n/a under a frozen clock). `live` is
+// the live mode's model, "" while the replay server has no API key (its
+// GET /live). `added` is the element a merged edit patch scrolls to, else "":
+// the first container it added, or, with `end`, the parent of the first leaf
+// it added.
 shape Info
   counts: string
   timing: string
-  error: string
   live: string
   added: string
   end: bool
@@ -39,21 +38,26 @@ shape Info
 shape Page
   platform: string
 
-// What a press or an edit asks of the bridge, typed so the source takes only these.
-fn kind(k: ActionKind): ActionKind = k
-
 // The chunk count is the stream's own: each server-sent event is one.
 // "done" is the stream's: while an edit patch streams, `ui` is the finished page it edits.
 fn status(program: OpenUIStream, ui: OpenUIView): string = `${program.chunks} ${program.chunks == 1 ? "chunk" : "chunks"}, ${ui.perf.nodeCount} ${ui.perf.nodeCount == 1 ? "node" : "nodes"}${program.done ? ", done" : program.error != "" ? `, ${program.error}` : ""}`
 
 // The scenarios: Codex CLI recordings of the default library
-// (tools/record-stream.ts holds the same prompts), then the two hand-written
-// demos. `order` plays the fixtures library, every other one the default.
-fn prompt(rec: string): string = rec == "dashboard" ? "A sales dashboard for a coffee roaster: four KPI cards, monthly revenue as a chart, the top products in a table, and a button that asks you to add sales by weekday." : rec == "form" ? "A booking form for a bike repair shop: name, email, a service to pick, a date, notes, and a submit button, with required fields checked." : rec == "charts" ? "Charts of a website's traffic: visits by month, sources as a share, and sign-ups against visits." : rec == "table" ? "A table of eight open support tickets with their status, priority and owner, and tabs to filter by status." : rec == "edit-patch" ? "Add a chart of sales by weekday under the revenue chart." : ""
+// (tools/record-stream.ts holds the same prompts), the Travel example, then
+// the two hand-written demos. `order` plays the fixtures library, every other
+// one the default.
+fn prompt(rec: string): string = rec == "dashboard" ? "A sales dashboard for a coffee roaster: four KPI cards, monthly revenue as a chart, the top products in a table, and a button that asks you to add sales by weekday." : rec == "form" ? "A booking form for a bike repair shop: name, email, a service to pick, a date, notes, and a submit button, with required fields checked." : rec == "charts" ? "Charts of a website's traffic: visits by month, sources as a share, and sign-ups against visits." : rec == "table" ? "A table of eight open support tickets with their status, priority and owner, and tabs to filter by status." : rec == "travel" ? "Plan three days in Lisbon: where to go each day, where to eat, and what to pack." : rec == "edit-patch" ? "Add a chart of sales by weekday under the revenue chart." : ""
 fn label(rec: string): string = rec == "edit-patch" ? "Edit" : rec == "order" ? "Order" : `${rec.slice(0, 1).toUpperCase()}${rec.slice(1)}`
 // The picker's test id; the two hand-written demos keep their library's.
 fn pickId(rec: string): string = rec == "order" ? "demo-library-fixtures" : rec == "gallery" ? "demo-library-default" : `demo-scenario-${rec}`
-fn message(rec: string, run: number): string = `${rec == "order" ? "demo" : "default"}-${run}`
+// A live turn always asks for the default library, so it is a `default-` message.
+fn message(rec: string, run: number, live: bool): string = `${rec == "order" and !live ? "demo" : "default"}-${run}`
+// What a live turn can ask for: a scenario with a prompt, and Edit only over a
+// default-library reply. The hand-written demos have no prompt to send.
+fn offered(rec: string, live: bool, last: string): bool = !live or (prompt(rec) != "" and (rec != "edit-patch" or last.startsWith("default-")))
+// A send to the assistant shows its words; another event (an @OpenUrl, a
+// custom action) its type and parameters.
+fn sentText(type: string, words: string, params: string): string = words != "" ? `Sent: ${words}` : `Sent: ${type} ${params}`
 fn turnStream(t: Turn): OpenUIStream = OpenUIStream(text=t.text, done=t.done, chunks=t.chunks, error=t.error)
 fn archived(t: Turn, s: OpenUIStream): Turn = Turn(message=t.message, prompt=t.prompt, base=t.base, rec=t.rec, live=t.live, text=s.text, done=s.done, chunks=s.chunks, error=s.error)
 // A new turn of scenario `pick`: its recording `rec`, or live when `rec` is "".
@@ -70,17 +74,6 @@ component Demo
   state pace = 1
   state perfOn = false
   state pane = 0
-  // The last turn scrolled to its start (`shown`), and the turn `toTurn`
-  // scrolls to: how many times, and its top and height when it last did.
-  state shown = ""
-  state aim = ""
-  state tries = 0
-  state at = 0
-  state seenH = 0
-  // The last merged edit card scrolled into view (`addedShown`), and its retries.
-  state addedShown = ""
-  state addedAim = ""
-  state addedTries = 0
   state draft = ""
   // A recorded Edit plays the dashboard, then its patch once it ends.
   state chain = false
@@ -128,7 +121,7 @@ component Demo
     scenario = rec
     chain = rec == "edit-patch" and mode != "live"
     turns = run == 0 ? turns : closed
-    cur = fresh(message(rec, run + 1), rec, mode == "live" ? "" : rec, mode == "live" and rec == "edit-patch" ? cur.message : "")
+    cur = fresh(message(rec, run + 1, mode == "live"), rec, mode == "live" ? "" : rec, mode == "live" and rec == "edit-patch" ? cur.message : "")
     pace = speed
     run = run + 1
   // The next turn after a send to the assistant, or after the recorded
@@ -136,12 +129,12 @@ component Demo
   action follow
     chain = false
     turns = closed
-    cur = Turn(message=message("edit-patch", run + 1), prompt=asks.length > 0 ? asks.slice(-1).map(e => e.message).join("") : prompt("edit-patch"), base=cur.message, rec=mode == "live" ? "" : "edit-patch", live=mode == "live", text="", done=false, chunks=0, error="")
+    cur = Turn(message=message("edit-patch", run + 1, mode == "live"), prompt=asks.length > 0 ? asks.slice(-1).map(e => e.message).join("") : prompt("edit-patch"), base=cur.message, rec=mode == "live" ? "" : "edit-patch", live=mode == "live", text="", done=false, chunks=0, error="")
     pace = speed
     run = run + 1
   action send
     turns = run == 0 ? turns : closed
-    cur = Turn(message=message("", run + 1), prompt=draft, base="", rec="", live=true, text="", done=false, chunks=0, error="")
+    cur = Turn(message=message("", run + 1, true), prompt=draft, base="", rec="", live=true, text="", done=false, chunks=0, error="")
     run = run + 1
     draft = ""
   action setMode(m: string)
@@ -173,46 +166,23 @@ component Demo
     after(800, follow)
   // A new turn scrolls to its start, so its reply streams in view; a merged
   // edit patch then scrolls to what it added, unless the reader scrolled up
-  // from the turn's start, which then sits below the scroller's top.
-  // Android's host scrolls only to a node it has drawn, which the turn or
-  // added card may not be yet one step after it arrives, and then moves
-  // nothing. Both retry at most 10 times every 50 ms until the target is
-  // laid out and aligned, stopping early if the reader scrolls up.
+  // from the turn's start, which then sits below the scroller's top. Each
+  // host holds a scroll to a node it has not drawn yet until it draws it.
   action toTurn
-    if !frame(`turn-${cur.message}`).unavailable and frame(`turn-${cur.message}`).height > 0 and frame(`turn-${cur.message}`).y >= frame("content").y - 1 and frame(`turn-${cur.message}`).y <= frame("content").y + 17
-      shown = cur.message
-    else if aim == cur.message and seenH > 0 and !frame(`turn-${cur.message}`).unavailable and frame(`turn-${cur.message}`).y > at + 2
-      shown = cur.message
-    else
-      tries = aim == cur.message ? tries + 1 : 1
-      aim = cur.message
-      at = frame(`turn-${cur.message}`).y
-      seenH = frame(`turn-${cur.message}`).unavailable ? 0 : frame(`turn-${cur.message}`).height
-      scrollIntoView(`turn-${cur.message}`, block="start")
+    scrollIntoView(`turn-${cur.message}`, block="start")
   action toAdded
-    if shown == cur.message or tries >= 10
-      if !frame(`turn-${cur.message}`).unavailable and frame(`turn-${cur.message}`).y > frame("content").y + 17
-        addedShown = info.added
-      else if addedAim == info.added and !frame(info.added).unavailable and frame(info.added).height > 0 and frame(info.added).y >= frame("content").y - 1 and (info.end ? frame(info.added).y + frame(info.added).height <= frame("content").y + frame("content").height + 1 : frame(info.added).y <= frame("content").y + 17)
-        addedShown = info.added
+    if frame(`turn-${cur.message}`).unavailable or frame(`turn-${cur.message}`).y <= frame("content").y + 17
+      if info.end
+        scrollIntoView(info.added, block="end")
       else
-        addedTries = addedAim == info.added ? addedTries + 1 : 1
-        addedAim = info.added
-        if info.end
-          scrollIntoView(info.added, block="end")
-        else
-          scrollIntoView(info.added, block="start")
+        scrollIntoView(info.added, block="start")
   // The scroller's content height, which sizes the current turn.
   action fit(w: number, h: number)
     pane = h
   task turned when cur.message != "" key=cur.message
     after(1, toTurn)
-  task returned when aim == cur.message and shown != cur.message and tries < 10 key=cur.message
-    every(50, toTurn)
   task added when info.added != "" key=info.added
     after(1, toAdded)
-  task readded when info.added != "" and addedShown != info.added and addedTries < 10 key=info.added
-    every(50, toAdded)
   view
     main testId="demo" navigationKey=`${top(nav).id}` width="100%" height="100%"
       for e in stack(nav) key=e.id
@@ -253,13 +223,15 @@ component Demo
             padding=16
             resize=fit
             -exact-scroll-edge-effect-style="top soft"
-            column gap=12
+            // One reading column, centered on a wide window.
+            column gap=12 width="100%" max-width="52rem" align-self="center"
               row role="radiogroup"
                 aria-label="Scenario"
                 gap=6
                 flex-wrap="wrap"
                 -exact-control-size=segments
-                for r in ["dashboard", "form", "charts", "table", "edit-patch", "order", "gallery"] key=r
+                // Live mode offers only what it can ask a model for.
+                for r in ["dashboard", "form", "charts", "table", "travel", "edit-patch", "order", "gallery"].filter(r => offered(r, mode == "live", cur.message)) key=r
                   button role="radio"
                     aria-checked=(scenario == r)
                     press=pick(r)
@@ -270,7 +242,10 @@ component Demo
               row gap=12 align-items="center" flex-wrap="wrap"
                 // One label before and after the first play, so the button's
                 // width, and the controls that wrap after it, stay put.
-                button press=pick(scenario) testId="demo-stream" min-height=target
+                button press=pick(scenario)
+                  disabled=!offered(scenario, mode == "live", cur.message)
+                  testId="demo-stream"
+                  min-height=target
                   text "Stream"
                 if info.live != ""
                   row role="radiogroup"
@@ -331,7 +306,7 @@ component Demo
                       case some(v)
                         // The current reply keeps the demo's own test ids; the
                         // ones above take their message.
-                        text `${status(t.message == cur.message ? stream : turnStream(t), v)}${t.message == cur.message ? info.error : edited.includes(t.message) ? " · edited below" : ""}`
+                        text `${status(t.message == cur.message ? stream : turnStream(t), v)}${t.message != cur.message and edited.includes(t.message) ? " · edited below" : ""}`
                           testId=(t.message == cur.message ? "demo-status" : `${t.message}:status`)
                           font="-exact-footnote"
                           color="-exact-secondary-label"
@@ -349,8 +324,15 @@ component Demo
                         // A reply that a later turn edits shows its page there only.
                         if !edited.includes(t.message)
                           OpenUIReply(ui=v, press=press(v.message), edit=edit(v.message))
+                        // What the bridge reported, once the reply's stream ended.
+                        if (t.message == cur.message ? stream.done : t.done) and v.errors.length > 0
+                          for e, k in v.errors key=k
+                            text `${e.severity == "warning" ? "Warning" : "Error"}: ${e.message}`
+                              testId=(t.message == cur.message ? `demo-error-${k}` : `${t.message}:error-${k}`)
+                              font="-exact-footnote"
+                              color="-exact-system-red"
                         for ev in v.events key=ev.seq
-                          text `Sent: ${ev.message}`
+                          text sentText(ev.type, ev.message, ev.params)
                             testId=(t.message == cur.message ? `demo-event-${ev.seq}` : `${t.message}:event-${ev.seq}`)
                             font="-exact-footnote"
                       case none

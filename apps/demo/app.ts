@@ -51,7 +51,6 @@ const bridgeOf = (message: string) => (message.startsWith('default-') ? defaultB
 // the time of each update that saw new text.
 const views = new Map<string, OpenUIView>();
 const times = new Map<string, number[]>();
-const errors = new Map<string, string>();
 const added = new Map<string, string>();
 const ends = new Map<string, boolean>();
 
@@ -102,12 +101,11 @@ const ms = (n: number) => (n < 1 ? n.toFixed(2) : n.toFixed(1));
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /**
- * What the demo shows about a message: the perf overlay's two lines, why its
- * live reply stopped, and the live model ("" without live mode).
+ * What the demo shows about a message: the perf overlay's two lines, the live
+ * model ("" without live mode), and where a merged edit patch scrolls.
  */
 async function info(message: string, liveModel: Promise<string>): Promise<Result<'demoInfo'>> {
   const live = await liveModel;
-  const error = errors.get(message);
   const perf = views.get(message)?.perf;
   const counts = perf
     ? `${plural(perf.chunks, 'chunk')} · ${plural(perf.nodeCount, 'node')} · created ${perf.created} · retired ${perf.retired}`
@@ -120,7 +118,6 @@ async function info(message: string, liveModel: Promise<string>): Promise<Result
       p95 > 0
         ? `parse + eval + flatten p50 ${ms(percentile(sorted, 50))} ms · p95 ${ms(p95)} ms (${plural(sorted.length, 'update')})`
         : 'parse + eval + flatten: n/a (virtual clock)',
-    error: error ? ` · ${error}` : '',
     live,
     added: added.get(message) ?? '',
     end: ends.get(message) ?? false,
@@ -154,9 +151,9 @@ function conversation(path: string): {
 }
 
 /**
- * A live reply from the replay server's gateway proxy, read as its events
- * arrive. Why it stopped, from an `error` event, is kept by message for the
- * status line (`demoTiming`).
+ * A live reply from the replay server's proxy, read as its events arrive. Why
+ * it stopped, from an `error` event, is the stream's `error`, which the
+ * status line shows.
  */
 function liveStream(path: string, run: number): Promise<OpenUIStream> | OpenUIStream {
   const state: OpenUIStream = { text: '', done: false, chunks: 0, error: '' };

@@ -90,3 +90,6 @@ test "three nested @Each over 1000 items draw nothing and report too-large"
   expect text "demo-status" == "1 chunk, 0 nodes, done"
   expect state ui.errors.0.code == "too-large"
   expect state ui.errors.1.code == "no-root"
+  // Catches: a reply that draws nothing and says nothing of why.
+  expect tree has "demo-error-0"
+  expect tree has "demo-error-1"

@@ -201,6 +201,11 @@ test "live mode streams the proxy's reply and shows a gateway refusal"
   clock data
   tap "demo-mode-live"
   expect tree missing "demo-speed-1"
+  // Catches: a live pick of a demo with no prompt (an empty send), or an Edit with no reply to edit.
+  expect tree missing "demo-library-fixtures"
+  expect tree missing "demo-library-default"
+  expect tree missing "demo-scenario-edit-patch"
+  expect tree has "demo-scenario-travel"
   type "demo-prompt" "Say hello"
   tap "demo-send"
   clock data
