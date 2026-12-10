@@ -72,6 +72,12 @@ export type AdapterContext<P = Record<string, unknown>> = {
 export type Adapter<P = Record<string, unknown>> = {
   /** Drawn by a level's generic container, which renders `children`. */
   container?: boolean;
+  /**
+   * A container whose fields read its children's props (a Pressable's label
+   * is its tiles' text), so it adapts again when they change; other
+   * containers compare their children by id only.
+   */
+  readsChildren?: boolean;
   /** A control: disabled while its message streams, pressable when it has an action. */
   control?: boolean;
   /**

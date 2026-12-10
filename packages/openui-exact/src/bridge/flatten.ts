@@ -81,7 +81,11 @@ const isPlan = (value: unknown): value is ActionPlan =>
 
 const bindingTypesByLibrary = new WeakMap<OpenUILibrary, Map<string, FieldType>>();
 
-/** The JSON type of each `$binding<T>` prop, by `Component.prop`, from the library's signatures. */
+/**
+ * The JSON type of each `$binding<T>` prop, by `Component.prop`, from the
+ * library's signatures; by `Component` alone, its first one's, which an
+ * unbound field (a literal `Checkbox(false, …)`) writes.
+ */
 function bindingTypes(library: OpenUILibrary): Map<string, FieldType> {
   let types = bindingTypesByLibrary.get(library);
   if (!types) {
@@ -90,6 +94,7 @@ function bindingTypes(library: OpenUILibrary): Map<string, FieldType> {
       for (const match of component.signature.matchAll(/(\w+)\??:\s*\$binding<\s*(\w+)/g)) {
         const type = match[2] === 'number' || match[2] === 'boolean' ? match[2] : 'string';
         types.set(`${name}.${match[1]}`, type);
+        if (!types.has(name)) types.set(name, type);
       }
     }
     bindingTypesByLibrary.set(library, types);
@@ -128,7 +133,7 @@ function fits(
     entry.typeName === el.typeName &&
     entry.form === form &&
     (!adapter.control || entry.stateVersion === stateVersion) &&
-    sameProps(entry.props, el.props, !!adapter.container)
+    sameProps(entry.props, el.props, !!adapter.container && !adapter.readsChildren)
   );
 }
 
@@ -287,7 +292,10 @@ export function flatten(input: FlattenInput): Flat {
   /** Children below the last drawn level. */
   const undrawn: ElementNode[] = [];
 
-  for (let at = 0; at < queue.length; at++) {
+  /** Whether the queue grew past MAX_USES rows, so the page draws nothing. */
+  let tooLarge = false;
+
+  rows: for (let at = 0; at < queue.length; at++) {
     const { el, id, parent, depth, form } = queue[at]!;
     const node = blank(id, parent, depth, el.typeName);
     node.partial = el.partial;
@@ -324,7 +332,8 @@ export function flatten(input: FlattenInput): Flat {
           name.endsWith(TIMER_RUNNING) ? (input.timerRunning(id) ? 'true' : '') : input.field(form, name, binding);
         const adapted = adapter.adapt({ el, props, form, field, submitted: input.submitted(form) });
         if (adapter.control && isPlan(props.action)) adapted.plan = props.action;
-        const type = (boundProp && bindingTypes(library).get(`${el.typeName}.${boundProp}`)) || 'string';
+        const types = bindingTypes(library);
+        const type = (boundProp ? types.get(`${el.typeName}.${boundProp}`) : types.get(el.typeName)) || 'string';
         entry = {
           typeName: el.typeName,
           form,
@@ -404,7 +413,25 @@ export function flatten(input: FlattenInput): Flat {
       siblings?.set(base, n);
       const childId = `${id}/${n === 1 ? base : `${base}#${n}`}`;
       queue.push({ el: child, id: childId, parent: id, depth: depth + 1, form: adapted.form ?? form });
+      // Each queued row becomes a node: stop before allocating past the ceiling.
+      if (queue.length > MAX_USES) {
+        tooLarge = true;
+        break rows;
+      }
     }
+  }
+
+  // Statements a page uses twice share one element, so references that double
+  // at each level expand past any page while the drawn levels stay small.
+  if (tooLarge || flat.nodes.length + uses(undrawn) > MAX_USES) {
+    return {
+      nodes: [],
+      tables: { text: [], form: [], table: [], chart: [], svg: [], layout: [] },
+      pressables: new Map(),
+      fields: new Map(),
+      errors: [guardError('too-large', `the page expands to more than ${MAX_USES} elements; nothing is drawn`)],
+      memo: new Map(),
+    };
   }
 
   // An agent addresses a node by its component id while that id is unique on
@@ -414,19 +441,6 @@ export function flatten(input: FlattenInput): Flat {
     const item = queue[i]!;
     const component = item.el.componentId ?? item.id.slice(item.id.lastIndexOf('/') + 1).replace(/#\d+$/, '');
     node.testId = `${message}:${components.get(component) === 1 ? component : node.id}`;
-  }
-
-  // Statements a page uses twice share one element, so references that double
-  // at each level expand past any page while the drawn levels stay small.
-  if (flat.nodes.length + uses(undrawn) > MAX_USES) {
-    return {
-      ...flat,
-      nodes: [],
-      tables: { text: [], form: [], table: [], chart: [], svg: [], layout: [] },
-      pressables: new Map(),
-      fields: new Map(),
-      errors: [guardError('too-large', `the page expands to more than ${MAX_USES} elements; nothing is drawn`)],
-    };
   }
   if (tooDeep) {
     flat.errors.push({

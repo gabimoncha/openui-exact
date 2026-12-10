@@ -269,6 +269,23 @@ describe('queries never hold the page', () => {
     expect(after.events).toEqual([]);
     expect(after.errors.map((e) => e.code)).toContain('tool-not-found');
   });
+
+  test('a failed mutation acks the press as failed, with its reason', async () => {
+    // Bug: the plan stopped at the failed @Run, but act() still acked ok: true.
+    const bridge = createOpenUIBridge({
+      library: fixturesLibrary,
+      tools: async () => {
+        throw new Error('card declined');
+      },
+    });
+    const text =
+      'root = Stack([go])\nm = Mutation("create", {})\ngo = Button("Go", Action([@Run(m), @ToAssistant("Made")]))\n';
+    const view = bridge.view('m', text, true);
+    const ack = await bridge.act('m', byComponent(view, 'go').id, 'press', '');
+    expect(ack.ok).toBe(false);
+    expect(ack.error).toContain('card declined');
+    expect(bridge.view('m', text, true).events).toEqual([]);
+  });
 });
 
 describe('actions read live state', () => {
@@ -347,6 +364,17 @@ describe('forms', () => {
     // An action's write replaces the draft.
     await bridge.act('m', byComponent(view, 'set').id, 'press', '');
     expect(bridge.view('m', text, true).form[0]?.value).toBe('7');
+  });
+
+  test('a reset to the value under a draft ends the draft', async () => {
+    // Bug: "-" kept $n at 4, @Reset wrote 4 again, and the field still showed "-".
+    const bridge = createOpenUIBridge({ library });
+    const text = '$n = 4\nroot = Stack([n, reset])\nn = Amount("n", $n)\nreset = Button("Reset", @Reset($n))\n';
+    const view = bridge.view('m', text, true);
+    await bridge.act('m', byComponent(view, 'n').id, 'edit', '-');
+    expect(bridge.view('m', text, true).form[0]?.value).toBe('-');
+    await bridge.act('m', byComponent(view, 'reset').id, 'press', '');
+    expect(bridge.view('m', text, true).form[0]?.value).toBe('4');
   });
 });
 

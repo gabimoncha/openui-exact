@@ -1,14 +1,14 @@
 // The demo's data module: an openui-exact bridge per library answers every
 // source, plus live mode (the replay server's gateway proxy) and the timings
 // of the perf overlay.
-import { defineComponent } from '@openuidev/lang-core';
 import {
   buildMessage,
   createOpenUIBridge,
   defaultLibrary,
+  defineComponent,
   extendLibrary,
   fixturesLibrary,
-  interrupted,
+  foldStreamEvent,
   streamProgram,
   type OpenUIStream,
   type StreamEvent,
@@ -166,19 +166,7 @@ function liveStream(path: string, run: number): Promise<OpenUIStream> | OpenUISt
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ messages: body.messages, edit: body.edit }),
-    exactStream(event: StreamEvent) {
-      if (state.done || state.error !== '') return { ...state };
-      const cut = interrupted(event);
-      if (cut !== '') state.error = cut;
-      else if (event.type === 'end') state.done = true;
-      else if (event.type === 'error') {
-        state.error = (JSON.parse(event.data) as { message: string }).message || 'interrupted';
-      } else if (event.type === 'message' && event.data !== '') {
-        state.text += (JSON.parse(event.data) as { t: string }).t;
-        state.chunks += 1;
-      }
-      return { ...state };
-    },
+    exactStream: (event: StreamEvent) => foldStreamEvent(state, event),
   } as RequestInit) as unknown as Promise<OpenUIStream>;
 }
 

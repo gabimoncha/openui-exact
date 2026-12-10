@@ -2,8 +2,18 @@
 // chunk at a time, then presses and edits.
 import { describe, expect, test } from 'bun:test';
 import { resolve } from 'node:path';
+import type { ElementNode, EvaluationContext } from '@openuidev/lang-core';
 import { readRecording } from '../../../apps/server/server.ts';
-import { createOpenUIBridge, fixturesLibrary, type OpenUIBridge, type OpenUIView } from '../src/index.ts';
+import { flatten } from '../src/bridge/flatten.ts';
+import {
+  createOpenUIBridge,
+  fixturesLibrary,
+  streamProgram,
+  type OpenUIBridge,
+  type OpenUIStream,
+  type OpenUIView,
+  type StreamEvent,
+} from '../src/index.ts';
 
 const recording = await readRecording(resolve(import.meta.dir, '../../../fixtures/streams/order.jsonl'));
 const program = recording.chunks.map((c) => c.text).join('');
@@ -269,5 +279,76 @@ describe('cost per chunk', () => {
     const view = createOpenUIBridge({ library: fixturesLibrary }).view('f', text, true);
     expect(textLabels(view)).toEqual(['Still here']);
     expect(view.errors.map((e) => e.code)).toContain('runtime-error');
+  });
+});
+
+/** Plays `events` through `streamProgram`'s `exactStream` mapper, as Exact's fetch does, and answers its last state. */
+async function play(events: StreamEvent[]): Promise<OpenUIStream> {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (_url: string, init: { exactStream: (e: StreamEvent) => OpenUIStream }) => {
+    let last: OpenUIStream | undefined;
+    for (const event of events) last = init.exactStream(event);
+    return last;
+  }) as unknown as typeof fetch;
+  try {
+    return await streamProgram('http://replay/streams/x', 1);
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
+describe('streamProgram', () => {
+  // Bug: a server's `event: error` (a rate limit) marked the stream done with no
+  // error, so a cut-off reply read as finished.
+  test("a server's error event leaves the stream not done, with its reason", async () => {
+    const chunk = { type: 'message', data: JSON.stringify({ t: 'root = ' }) };
+    const error = { type: 'error', data: JSON.stringify({ message: 'rate limited' }) };
+    expect(await play([chunk, error])).toEqual({ text: 'root = ', done: false, chunks: 1, error: 'rate limited' });
+    expect((await play([{ type: 'error', data: 'upstream 502' }])).error).toBe('upstream 502');
+    expect(await play([chunk, { type: 'end', data: '' }])).toMatchObject({ done: true, error: '' });
+  });
+});
+
+describe('edit patches', () => {
+  // Bug: the merge was cached by message id, so a patch revised under the same
+  // id still drew the first patch's page.
+  test('a revised patch under the same message id draws the revised page', () => {
+    const bridge = createOpenUIBridge({ library: fixturesLibrary });
+    bridge.view('b', 'root = Stack([t])\nt = Text("before")\n', true);
+    expect(textLabels(bridge.view('e', 't = Text("first")\n', true, 'b'))).toEqual(['first']);
+    expect(textLabels(bridge.view('e', 't = Text("second")\n', true, 'b'))).toEqual(['second']);
+  });
+});
+
+/** A Stack of ten uses of statement `x`. */
+const ten = (x: string) => `Stack([${Array(10).fill(x).join(', ')}])`;
+
+describe('the element ceiling', () => {
+  // Bug: a page that fans out through shared statements was flattened whole,
+  // every row allocated and kept in the adapter memo, before the ceiling check
+  // threw it away.
+  test('stops flattening at the ceiling and keeps no memo', () => {
+    const text = `root = ${ten('a')}\na = ${ten('b')}\nb = ${ten('c')}\nc = ${ten('d')}\nd = ${ten('e')}\ne = Text("x")\n`;
+    let root: ElementNode | null = null;
+    let ctx: EvaluationContext | undefined;
+    const bridge = createOpenUIBridge({
+      library: fixturesLibrary,
+      inspect: (_message, render) => ({ root, ctx } = render),
+    });
+    expect(bridge.view('m', text, true).errors.map((e) => e.code)).toEqual(['too-large']);
+    const flat = flatten({
+      root,
+      library: fixturesLibrary,
+      message: 'm',
+      streaming: false,
+      ctx: ctx!,
+      field: () => undefined,
+      timerRunning: () => false,
+      submitted: () => false,
+      stateVersion: 0,
+      memo: new Map(),
+    });
+    expect(flat.nodes).toEqual([]);
+    expect(flat.memo.size).toBe(0);
   });
 });

@@ -46,3 +46,40 @@ describe('choice and date fields', () => {
     expect(errors('pro', 'Tea', '').Day).toBe('This field is required');
   });
 });
+
+describe('unbound fields', () => {
+  // Bug: a literal Checkbox(false, …) or Slider(3, …) carried "false" and "3"
+  // (strings) in its event's form state, before and after an edit.
+  test('a literal Checkbox sends a boolean and a literal Slider a number', async () => {
+    const bridge = createOpenUIBridge({ library: defaultLibrary });
+    const text =
+      'root = Col([gift, qty, send])\ngift = Checkbox(false, "Gift")\nqty = Slider(3, 0, 10, 1, "Qty")\nsend = Button("Send", @ToAssistant("Sent"))\n';
+    const view = bridge.view('m', text, true);
+    const id = (component: string) => view.nodes.find((n) => n.id.endsWith(`/${component}`))!.id;
+    const sent = async () => {
+      await bridge.act('m', id('send'), 'press', '');
+      return JSON.parse(bridge.view('m', text, true).events.at(-1)!.formState) as Record<string, { value: unknown }>;
+    };
+    expect(await sent()).toMatchObject({ Gift: { value: false }, Qty: { value: 3 } });
+    await bridge.act('m', id('gift'), 'edit', 'true');
+    await bridge.act('m', id('qty'), 'edit', '5');
+    expect(await sent()).toMatchObject({ Gift: { value: true }, Qty: { value: 5 } });
+  });
+});
+
+const pressable = (v: OpenUIView) => v.nodes.find((n) => n.type === 'Pressable')!;
+
+describe('Pressable', () => {
+  // Bug: the container memo compared its children by id only, so the label and
+  // the default @ToAssistant stayed "Pay" after the tile's text streamed to "Pay now".
+  test('its label and default action follow its text as it streams', async () => {
+    const bridge = createOpenUIBridge({ library: defaultLibrary });
+    const start = 'root = Col([tile])\ntile = Pressable([Text("Pay';
+    expect(pressable(bridge.view('m', `${start}"`, false)).label).toBe('Pay');
+    const text = `${start} now")])\n`;
+    const view = bridge.view('m', text, true);
+    expect(pressable(view).label).toBe('Pay now');
+    await bridge.act('m', pressable(view).id, 'press', '');
+    expect(bridge.view('m', text, true).events.map((e) => e.message)).toEqual(['Pay now']);
+  });
+});

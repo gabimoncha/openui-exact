@@ -106,8 +106,8 @@ export type RuntimeOptions = { tools?: ToolProvider };
 
 /** An unbound field's typed text, and the value it means. */
 type Typed = { raw: string; value: unknown; componentType: string };
-/** A bound field's typed text, and the value its `$variable` held right after. */
-type Draft = { raw: string; value: unknown };
+/** A bound field's typed text, the value its `$variable` held right after, and that variable. */
+type Draft = { raw: string; value: unknown; binding: string };
 
 /** The keys of lang-core's query snapshot (language.md §6.1). */
 const TOOL_ERRORS = '__openui_errors';
@@ -257,13 +257,26 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
     return queries.fireMutation(s.statementId, (args ?? {}) as Record<string, unknown>);
   }
 
+  /** An action's write to `name`, which ends the drafts of the fields bound to it. */
+  const actionWrite = (name: string, value: unknown, pristine = false) => {
+    let ended = false;
+    for (const [key, draft] of drafts) {
+      if (draft.binding !== name) continue;
+      drafts.delete(key);
+      ended = true;
+    }
+    write(name, value, pristine);
+    // A write of the value the store already holds changes nothing the store sees.
+    if (ended) bump();
+  };
+
   async function step(s: ActionStep, source: ActionSource): Promise<boolean> {
     switch (s.type) {
       case 'set':
-        write(s.target, evaluate(s.valueAST, context()) ?? null);
+        actionWrite(s.target, evaluate(s.valueAST, context()) ?? null);
         return true;
       case 'reset':
-        for (const target of s.targets) write(target, defaults[target] ?? null, true);
+        for (const target of s.targets) actionWrite(target, defaults[target] ?? null, true);
         return true;
       case 'continue_conversation':
         emit(source, 'continue_conversation', s.message, s.context === undefined ? {} : { context: s.context });
@@ -367,7 +380,7 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
       const value = coerce(raw, type);
       if (binding) {
         if (value !== undefined) write(binding, value);
-        drafts.set(fieldKey(form, name), { raw, value: store.get(binding) });
+        drafts.set(fieldKey(form, name), { raw, value: store.get(binding), binding });
         bump();
         return;
       }

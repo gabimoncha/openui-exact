@@ -1,4 +1,4 @@
-export { createOpenUIBridge, interrupted, streamProgram } from './bridge/bridge.ts';
+export { createOpenUIBridge, foldStreamEvent, interrupted, streamProgram } from './bridge/bridge.ts';
 export type { ActKind, BridgeOptions, OpenUIBridge, OpenUISourceArgs, StreamEvent } from './bridge/bridge.ts';
 export { MAX_DEPTH } from './bridge/flatten.ts';
 export { createRuntime } from './runtime/runtime.ts';
@@ -6,10 +6,10 @@ export type { ActionSource, OpenUIRuntime, RuntimeOptions, ToolProvider } from '
 export { defineLibrary, extendLibrary, fromLangCore, generatePrompt, specOf } from './library/library.ts';
 export { fixturesAdapters, fixturesLibrary } from './library/fixtures.ts';
 export { defaultLibrary, DEFAULT_LIBRARY_ID, DEFAULT_LIBRARY_VERSION } from './library/default.ts';
-export { libraries, type LibraryName } from './library/libraries.ts';
+export { findLibrary, libraries, type LibraryName } from './library/libraries.ts';
 export type * from './library/types.ts';
 export * from './library/generated/fixtures.ts';
 export * from './library/generated/default.ts';
 export * from './schema.ts';
 export * from './wire/index.ts';
-export { buildMessage, parseMessage } from '@openuidev/lang-core';
+export { buildMessage, defineComponent, parseMessage } from '@openuidev/lang-core';

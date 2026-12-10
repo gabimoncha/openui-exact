@@ -172,6 +172,7 @@ export const formsAdapters: Pick<AdapterMap<DefaultProps>, FormsComponent> = {
   })),
   Pressable: {
     container: true,
+    readsChildren: true,
     control: true,
     // The level's container draws a button over the tile; its accessible name
     // is the tile's text.

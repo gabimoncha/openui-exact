@@ -130,8 +130,8 @@ type Session = {
   snapshot: OpenUIView | null;
   /** Errors from the last action, kept until the next one. */
   actionErrors: OpenUIError[];
-  /** The merged program text for an edit, once its stream ended. */
-  merged: string | null;
+  /** The merged program text for an edit once its stream ended, keyed by the base and the patch it came from. */
+  merged: { key: string; text: string } | null;
   /** The runtime's version the snapshot was made at; a later one renders again. */
   rendered: number;
   /** Forms whose submit was refused for a field that failed its rules. */
@@ -714,16 +714,19 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         const previous = sessions.get(base)?.snapshot;
         return previous ?? update(message, '', false);
       }
-      if (s.merged === null) {
+      const baseProgram = bridge.program(base);
+      const key = `${base}\u0000${baseProgram}\u0000${content}`;
+      if (s.merged?.key !== key) {
+        // The merged page goes on from the state the person left on the base
+        // page (§5.1: parsing again never overwrites what the user produced);
+        // a revised patch keeps the state of the page it replaces.
+        const from = s.merged === null ? sessions.get(base)?.runtime : undefined;
         // Garbage collection starts at the `root` statement; a program without one
         // keeps every statement (language.md §7).
-        s.merged = mergeStatements(bridge.program(base), content, 'root');
-        // The merged page goes on from the state the person left on the base
-        // page (§5.1: parsing again never overwrites what the user produced).
-        const from = sessions.get(base)?.runtime;
+        s.merged = { key, text: mergeStatements(baseProgram, content, 'root') };
         if (from) s.runtime.adopt(from.exportState());
       }
-      return update(message, s.merged, true);
+      return update(message, s.merged.text, true);
     },
     async act(message, node, kind, value) {
       const s = sessions.get(message);
@@ -750,6 +753,8 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         s.actionErrors = [];
         const planNow = livePlan(s, result, pressable, node);
         let plan = pressable.plan;
+        // The mutation whose failure stopped the plan (§6.3), if one did.
+        let failed = '';
         for (let i = 0; i < plan.steps.length; i++) {
           const step = plan.steps[i]!;
           // A form submits only when every field passes its rules (language.md
@@ -761,10 +766,17 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
           }
           const before = s.runtime.version;
           const go = await s.runtime.step(step, { node, label: pressable.label, form: pressable.form });
-          if (!go) break;
+          if (!go) {
+            failed = step.type === 'run' ? step.statementId : '';
+            break;
+          }
           if (s.runtime.version !== before) plan = planNow();
         }
         s.actionErrors = s.runtime.takeErrors();
+        if (failed) {
+          const why = [...s.actionErrors, ...s.runtime.toolErrors()].find((e) => e.statementId === failed);
+          error = why?.message || `the mutation ${failed} failed`;
+        }
       }
       rerender();
       return { seq: s.runtime.events.length, ok: !error, error };
@@ -798,24 +810,39 @@ export function interrupted(event: StreamEvent): string {
 /**
  * Reads an OpenUI Lang stream as server-sent events through Exact's
  * `exactStream`, folding each `data` event's `t` field into the text. An `end`
- * or a server's `error` event ends it; a connection that closes before either
- * leaves it not done, with `error` saying so. `run` 0 asks for nothing.
+ * event ends it; a server's `error` event, or a connection that closes before
+ * `end`, leaves it not done, with `error` saying why. `run` 0 asks for nothing.
  */
 export function streamProgram(url: string, run: number): Promise<OpenUIStream> | OpenUIStream {
   if (run === 0) return { text: '', done: false, chunks: 0, error: '' };
   const state: OpenUIStream = { text: '', done: false, chunks: 0, error: '' };
   const at = url.includes('?') ? '&' : '?';
   return fetch(`${url}${at}run=${run}`, {
-    exactStream: (event: StreamEvent) => foldEvent(state, event),
+    exactStream: (event: StreamEvent) => foldStreamEvent(state, event),
   } as RequestInit) as unknown as Promise<OpenUIStream>;
 }
 
-/** Folds one `exactStream` event of a replay stream into `state`, and returns a copy. */
-function foldEvent(state: OpenUIStream, event: StreamEvent): OpenUIStream {
+/** A server `error` event's reason: its data's `message`, the raw data when that is not JSON, or "interrupted". */
+function serverError(data: string): string {
+  try {
+    const message = (JSON.parse(data) as { message?: unknown } | null)?.message;
+    return typeof message === 'string' && message !== '' ? message : 'interrupted';
+  } catch {
+    return data.trim() || 'interrupted';
+  }
+}
+
+/**
+ * Folds one `exactStream` event of an OpenUI Lang SSE stream into `state`, and
+ * returns a copy: `message` events add text, `end` sets `done`, and a server's
+ * `error` event or the host's closing one sets `error`.
+ */
+export function foldStreamEvent(state: OpenUIStream, event: StreamEvent): OpenUIStream {
   if (state.done || state.error !== '') return { ...state };
   const cut = interrupted(event);
   if (cut !== '') state.error = cut;
-  else if (event.type === 'end' || event.type === 'error') state.done = true;
+  else if (event.type === 'end') state.done = true;
+  else if (event.type === 'error') state.error = serverError(event.data);
   else if (event.type === 'message' && event.data !== '') {
     state.text += (JSON.parse(event.data) as { t: string }).t;
     state.chunks += 1;
