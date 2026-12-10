@@ -68,6 +68,11 @@ export function liveConfig(env: Record<string, string | undefined> = process.env
 export const LiveInfo = z.strictObject({ available: z.boolean(), model: z.string() });
 export type LiveInfo = z.infer<typeof LiveInfo>;
 
+const MAX_MESSAGES = 40;
+const MAX_MESSAGE_CHARS = 64_000;
+const MAX_UPSTREAM_LINE_CHARS = 256 * 1024;
+const LIVE_TIMEOUT_MS = 120_000;
+
 /**
  * `POST /live`: the conversation so far, oldest first, ending with the user's
  * turn. An assistant turn is a stored message (prompt.md §7): its program, and
@@ -76,8 +81,9 @@ export type LiveInfo = z.infer<typeof LiveInfo>;
  */
 export const LiveRequest = z.strictObject({
   messages: z
-    .array(z.strictObject({ role: z.enum(['user', 'assistant']), content: z.string() }))
+    .array(z.strictObject({ role: z.enum(['user', 'assistant']), content: z.string().max(MAX_MESSAGE_CHARS) }))
     .min(1)
+    .max(MAX_MESSAGES)
     .refine((m) => m.at(-1)?.role === 'user', 'the last message is the user turn'),
   edit: z.boolean(),
 });
@@ -86,21 +92,18 @@ export type LiveRequest = z.infer<typeof LiveRequest>;
 const encoder = new TextEncoder();
 const event = (e: SseEvent) => encoder.encode(sseText(e));
 
-/** Why the API refused, in words the demo shows. */
-function refusal(status: number, body: string, gateway: boolean): string {
-  const detail = /"message"\s*:\s*"([^"]{1,200})"/.exec(body)?.[1] ?? '';
+/** Fixed, safe refusal message shown to the client without echoing raw upstream text. */
+function refusal(status: number, gateway: boolean): string {
   const who = gateway ? 'the gateway' : 'the API';
-  const why =
-    status === 401
-      ? `${gateway ? 'the gateway key' : 'the API key'} is missing or wrong`
-      : status === 403
-        ? gateway
-          ? 'the gateway refused the request (a free-tier team needs a card on file, and the model must be on the free tier)'
-          : 'the API refused the request'
-        : status === 429
-          ? `${who} is rate limiting; try again in a minute`
-          : `${who} answered ${status}`;
-  return detail ? `${why}: ${detail}` : why;
+  return status === 401
+    ? `${gateway ? 'the gateway key' : 'the API key'} is missing or wrong`
+    : status === 403
+      ? gateway
+        ? 'the gateway refused the request (a free-tier team needs a card on file, and the model must be on the free tier)'
+        : 'the API refused the request'
+      : status === 429
+        ? `${who} is rate limiting; try again in a minute`
+        : `${who} answered ${status}`;
 }
 
 /** Parses one upstream SSE line, emitting its delta and returning true on `[DONE]`. */
@@ -109,8 +112,7 @@ function consumeUpstreamLine(line: string, gateway: boolean, send: (bytes: Uint8
   if (data === undefined || data.trim() === '') return false;
   if (data.trim() === '[DONE]') return true;
   const chunk = JSON.parse(data) as { choices?: { delta?: { content?: string | null } }[]; error?: unknown };
-  if (chunk.error)
-    throw new Error(`${gateway ? 'the gateway' : 'the API'} stopped: ${JSON.stringify(chunk.error).slice(0, 200)}`);
+  if (chunk.error) throw new Error(`${gateway ? 'the gateway' : 'the API'} stopped the stream`);
   const t = chunk.choices?.[0]?.delta?.content;
   if (t) send(event({ event: 'message', data: { t } }));
   return false;
@@ -118,13 +120,17 @@ function consumeUpstreamLine(line: string, gateway: boolean, send: (bytes: Uint8
 
 /**
  * Streams one live reply as the replay server's events. The request stops
- * when `signal` aborts (the client left) or the reader cancels the body.
+ * when `signal` aborts (the client left), the reader cancels the body, or the
+ * upstream timeout fires.
  */
 export async function liveReply(config: LiveConfig, request: LiveRequest, signal?: AbortSignal): Promise<Response> {
   const system = generatePrompt(defaultLibrary, request.edit ? { editMode: true } : {});
   const gateway = config.gateway ?? true;
   const cancelled = new AbortController();
-  const stop = signal ? AbortSignal.any([signal, cancelled.signal]) : cancelled.signal;
+  const timeout = AbortSignal.timeout(LIVE_TIMEOUT_MS);
+  const stop = signal
+    ? AbortSignal.any([signal, cancelled.signal, timeout])
+    : AbortSignal.any([cancelled.signal, timeout]);
   let open = true;
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -139,13 +145,14 @@ export async function liveReply(config: LiveConfig, request: LiveRequest, signal
           body: JSON.stringify({
             model: config.model,
             messages: [{ role: 'system', content: system }, ...request.messages],
+            max_tokens: 4096,
             stream: true,
           }),
           signal: stop,
         });
         if (!upstream.ok || !upstream.body) {
-          const text = await upstream.text().catch(() => '');
-          const message = refusal(upstream.status, text, gateway);
+          await upstream.body?.cancel().catch(() => {});
+          const message = refusal(upstream.status, gateway);
           console.error(`[live] upstream HTTP ${upstream.status} (${config.model})`);
           send(event({ event: 'error', data: { message } }));
           return;
@@ -157,6 +164,9 @@ export async function liveReply(config: LiveConfig, request: LiveRequest, signal
         for await (const bytes of upstream.body) {
           if (!open) break;
           buffer += decoder.decode(bytes, { stream: true });
+          if (buffer.length > MAX_UPSTREAM_LINE_CHARS) {
+            throw new Error('upstream SSE frame exceeded size limit');
+          }
           const lines = buffer.split('\n');
           buffer = lines.pop() ?? '';
           for (const line of lines) {
@@ -181,7 +191,8 @@ export async function liveReply(config: LiveConfig, request: LiveRequest, signal
       } catch (error) {
         const err = error instanceof Error ? error : new Error(String(error));
         if (open && !stop.aborted) console.error(`[live] stream error (${config.model}): ${err.name}`);
-        send(event({ event: 'error', data: { message: err.message } }));
+        const clientMessage = `${gateway ? 'the gateway' : 'the API'} stream failed`;
+        send(event({ event: 'error', data: { message: clientMessage } }));
       } finally {
         if (open) {
           open = false;

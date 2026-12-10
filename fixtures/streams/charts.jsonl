@@ -1,4 +1,4 @@
-{"name":"charts","source":"codex-cli (gpt-6.2-sol); synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"Charts of a website's traffic: visits by month, sources as a share, and sign-ups against visits."}
+{"name":"charts","source":"codex-cli; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"Charts of a website's traffic: visits by month, sources as a share, and sign-ups against visits."}
 {"t":45,"text":"root = Col([heade"}
 {"t":82,"text":"r, visitsCard, deta"}
 {"t":131,"text":"ilGrid], 5)\nhead"}

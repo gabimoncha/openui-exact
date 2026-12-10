@@ -8,7 +8,7 @@ Each file includes a clean model that verifies the real guards and negative-test
 Run every model against its `expect` setting:
 
 ```sh
-mise exec github:leostera/spock@latest -- spock test specs
+bun run specs
 ```
 
 Run a single model without the cache to inspect state counts and depth:

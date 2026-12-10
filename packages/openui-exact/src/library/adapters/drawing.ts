@@ -38,11 +38,16 @@ const num = (value: unknown, fallback = 0): number =>
   typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 const size = (value: unknown): number => Math.max(0, num(value));
 
+const MAX_SVG_DATA_LEN = 65_536;
+const MAX_TRANSFORM_LEN = 4_096;
+
 /** SVG path data: commands and numbers only, starting with a move. */
 const PATH_DATA = /^\s*[Mm][\s\d.,eE+\-MmLlHhVvCcSsQqTtAaZz]*$/;
 /** A points list: an even count of numbers. */
 function points(value: unknown): string {
-  const nums = text(value)
+  const raw = text(value);
+  if (raw.length > MAX_SVG_DATA_LEN) return '';
+  const nums = raw
     .trim()
     .split(/[\s,]+/)
     .filter(Boolean)
@@ -64,15 +69,19 @@ const ARITY: Record<string, number[]> = {
 
 /** An SVG transform list with each function's argument count checked; a malformed function is dropped. */
 export function transformList(value: unknown): string {
+  const raw = text(value);
+  if (raw.length > MAX_TRANSFORM_LEN) return '';
   const parts: string[] = [];
-  for (const m of text(value).matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
+  for (const m of raw.matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
+    const name = m[1]!;
+    if (!Object.hasOwn(ARITY, name)) continue;
     const args = m[2]!
       .trim()
       .split(/[\s,]+/)
       .filter(Boolean)
       .map(Number);
-    if (!ARITY[m[1]!]?.includes(args.length) || args.some((n) => !Number.isFinite(n))) continue;
-    parts.push(`${m[1]}(${args.join(' ')})`);
+    if (!ARITY[name]!.includes(args.length) || args.some((n) => !Number.isFinite(n))) continue;
+    parts.push(`${name}(${args.join(' ')})`);
   }
   return parts.join(' ');
 }
@@ -151,7 +160,12 @@ export function shapeOf(el: ElementNode, id: string): SvgShape | null {
       return { ...blank(id, 'line'), opacity, ...open(p), x: num(p.x1), y: num(p.y1), x2: num(p.x2), y2: num(p.y2) };
     case 'Path': {
       const d = text(p.d);
-      return { ...blank(id, 'path'), opacity, ...open(p), d: PATH_DATA.test(d) ? d.trim() : '' };
+      return {
+        ...blank(id, 'path'),
+        opacity,
+        ...open(p),
+        d: d.length <= MAX_SVG_DATA_LEN && PATH_DATA.test(d) ? d.trim() : '',
+      };
     }
     case 'Polyline':
       return { ...blank(id, 'polyline'), opacity, ...open(p), points: points(p.points) };

@@ -815,10 +815,26 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         const hadStandalone = s.merged === null && (s.snapshot !== null || s.content !== '');
         if (switchedBase || hadStandalone) freshInteractiveState(message, s);
         const from = s.merged === null || switchedBase ? sessions.get(base)?.runtime : undefined;
-        // Garbage collection starts at the `root` statement; a program without one
-        // keeps every statement (language.md §7).
-        s.merged = { base, key, text: mergeStatements(baseProgram, content, 'root') };
+        // Guard both base and patch before lang-core's recursive mergeStatements
+        // parser runs, and catch RangeError so a deep patch cannot crash the turn.
+        const patchGuard = new NestingGuard();
+        const safePatch = patchGuard.program(content);
+        const safeBase = new NestingGuard().program(baseProgram);
+        let mergedText: string;
+        try {
+          mergedText = mergeStatements(safeBase, safePatch, 'root');
+        } catch (error) {
+          if (!(error instanceof RangeError)) throw error;
+          mergedText = safeBase;
+          s.guardErrors.push(guardError('too-deep', 'merging the edit patch overflowed the stack'));
+        }
+        s.merged = { base, key, text: mergedText };
         if (from) s.runtime.adopt(from.exportState());
+        const mergeGuardErrors = patchGuard.errors();
+        if (mergeGuardErrors.length > 0) {
+          const rendered = update(message, s.merged.text, true);
+          return { ...rendered, errors: [...rendered.errors, ...mergeGuardErrors] };
+        }
       }
       return update(message, s.merged.text, true);
     },

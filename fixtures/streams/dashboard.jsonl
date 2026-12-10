@@ -1,4 +1,4 @@
-{"name":"dashboard","source":"codex-cli (gpt-6.2-sol); synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"A sales dashboard for a coffee roaster: four KPI cards, monthly revenue as a chart, the top products in a table, and a button that asks you to add sales by weekday.","followUp":"edit-patch"}
+{"name":"dashboard","source":"codex-cli; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"A sales dashboard for a coffee roaster: four KPI cards, monthly revenue as a chart, the top products in a table, and a button that asks you to add sales by weekday.","followUp":"edit-patch"}
 {"t":41,"text":"root = Col([header,"}
 {"t":77,"text":" kpis, revenue, product"}
 {"t":119,"text":"s, weekdayButton], 6)\nh"}

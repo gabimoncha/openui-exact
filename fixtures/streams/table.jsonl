@@ -1,4 +1,4 @@
-{"name":"table","source":"codex-cli (gpt-6.2-sol); synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"A table of eight open support tickets with their status, priority and owner, and tabs to filter by status."}
+{"name":"table","source":"codex-cli; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"A table of eight open support tickets with their status, priority and owner, and tabs to filter by status."}
 {"t":47,"text":"root = Col([heading,"}
 {"t":97,"text":" statusTabs], 3)\nhead"}
 {"t":142,"text":"ing = Title(\"Open suppor"}

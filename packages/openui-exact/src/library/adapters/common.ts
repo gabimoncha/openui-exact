@@ -122,7 +122,8 @@ const ICONS: Record<string, string> = {
  * upstream draws circle-dot. A native button's view writes the `symbol:`
  * prefix itself, since Exact must see it in the Contract.
  */
-export const symbolRole = (name: string): string => (name ? (ICONS[name] ?? 'circle') : '');
+export const symbolRole = (name: string): string =>
+  name ? (Object.hasOwn(ICONS, name) ? ICONS[name]! : 'circle') : '';
 
 /** The `symbol:<role>` image for a lucide name. */
 export const symbol = (name: string): string => (name ? `symbol:${symbolRole(name)}` : '');

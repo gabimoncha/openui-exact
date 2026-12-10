@@ -3,8 +3,55 @@
 // runtime and the form adapters call it, and it runs on Hermes (no `URL`).
 import { builtInValidators, parseRules, parseStructuredRules, type ParsedRule } from '@openuidev/lang-core';
 
-/** An absolute URL: a scheme, then `//` and a host, or an opaque body (`mailto:a@b`). */
-const ABSOLUTE_URL = /^[a-z][a-z\d+.-]*:(\/\/[^\s/?#]+[^\s]*|[^\s/][^\s]*)$/i;
+const MAX_RULE_VALUE_LEN = 2000;
+const MAX_PATTERN_LEN = 128;
+const MAX_URL_LEN = 2048;
+
+/** Rejects nested quantifiers or backreferences that can cause exponential backtracking in JS RegExp. */
+const UNSAFE_REGEX = /(?:\([^)]*[+*][^)]*\)[+*?{]|\\[1-9])/;
+const SCHEME = /^[a-z][a-z\d+.-]*$/i;
+
+/** Linear, Hermes-safe check for an absolute URL (`scheme://host…` or `scheme:body`). */
+function isAbsoluteUrl(value: string): boolean {
+  if (value.length === 0 || value.length > MAX_URL_LEN) return false;
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) return false;
+  }
+  const colon = value.indexOf(':');
+  if (colon <= 0 || !SCHEME.test(value.slice(0, colon))) return false;
+  const rest = value.slice(colon + 1);
+  if (rest.startsWith('//')) {
+    const after = rest.slice(2);
+    const end = after.search(/[/?#]/);
+    const host = end === -1 ? after : after.slice(0, end);
+    return host.length > 0;
+  }
+  return rest.length > 0 && !rest.startsWith('/');
+}
+
+/**
+ * Sanitizes a model-authored URL: allows `http:`/`https:`, plus `mailto:`/`tel:`
+ * for links, or relative asset paths (`assets/…`, no `..`, no protocol-relative `//`)
+ * when `allowRelativeAsset` is true. Returns `""` for unsafe schemes like `javascript:`.
+ */
+export function safeUrl(raw: string, { allowMailTel = false, allowRelativeAsset = false } = {}): string {
+  const value = raw.trim();
+  if (value.length === 0 || value.length > MAX_URL_LEN) return '';
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code <= 0x20 || code === 0x7f) return '';
+  }
+  const colon = value.indexOf(':');
+  if (colon === -1) {
+    if (!allowRelativeAsset || value.startsWith('//') || value.startsWith('/') || value.includes('..')) return '';
+    return value;
+  }
+  const scheme = value.slice(0, colon).toLowerCase();
+  if (scheme === 'http' || scheme === 'https') return isAbsoluteUrl(value) ? value : '';
+  if (allowMailTel && (scheme === 'mailto' || scheme === 'tel')) return isAbsoluteUrl(value) ? value : '';
+  return '';
+}
 
 const isEmpty = (value: unknown): boolean =>
   value === null ||
@@ -17,7 +64,14 @@ const validators: Record<string, (value: unknown, arg?: number | string) => stri
   ...builtInValidators,
   // lang-core's url rule needs `new URL`, which Hermes lacks.
   url: (value) =>
-    isEmpty(value) || (typeof value === 'string' && ABSOLUTE_URL.test(value)) ? undefined : 'Please enter a valid URL',
+    isEmpty(value) || (typeof value === 'string' && isAbsoluteUrl(value)) ? undefined : 'Please enter a valid URL',
+  pattern: (value, arg) => {
+    if (isEmpty(value)) return undefined;
+    if (typeof value !== 'string' || typeof arg !== 'string') return undefined;
+    if (arg.length === 0 || arg.length > MAX_PATTERN_LEN || UNSAFE_REGEX.test(arg)) return undefined;
+    if (value.length > MAX_RULE_VALUE_LEN) return 'Invalid format';
+    return builtInValidators.pattern?.(value, arg);
+  },
 };
 
 /** The rules as lang-core lists them: from the spec's object (`{ required: true, max: 5 }`) or a list of strings. */
@@ -28,7 +82,8 @@ export function rulesOf(rules: unknown): ParsedRule[] {
 /** The first failed rule's message, or "" when the value passes every rule. Unknown rules pass. */
 export function validate(value: unknown, rules: unknown): string {
   for (const rule of rulesOf(rules)) {
-    const error = validators[rule.type]?.(value, rule.arg);
+    if (!Object.hasOwn(validators, rule.type)) continue;
+    const error = validators[rule.type]!(value, rule.arg);
     if (error) return error;
   }
   return '';

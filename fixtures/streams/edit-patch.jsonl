@@ -1,4 +1,4 @@
-{"name":"edit-patch","source":"codex-cli (gpt-6.2-sol); synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"Add a chart of sales by weekday under the revenue chart.","base":"dashboard"}
+{"name":"edit-patch","source":"codex-cli; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"Add a chart of sales by weekday under the revenue chart.","base":"dashboard"}
 {"t":35,"text":"root = Col([header, k"}
 {"t":75,"text":"pis, revenue, week"}
 {"t":113,"text":"daySales, pro"}

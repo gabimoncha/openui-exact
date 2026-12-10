@@ -1,4 +1,4 @@
-{"name":"form","source":"codex-cli (gpt-6.2-sol); synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"A booking form for a bike repair shop: name, email, a service to pick, a date, notes, and a submit button, with required fields checked."}
+{"name":"form","source":"codex-cli; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"A booking form for a bike repair shop: name, email, a service to pick, a date, notes, and a submit button, with required fields checked."}
 {"t":36,"text":"root = Col([heading, b"}
 {"t":73,"text":"ookingForm], 4)\n"}
 {"t":122,"text":"heading = Ti"}

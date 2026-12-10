@@ -228,7 +228,8 @@ test('liveReply emits error and logs without secrets on mid-stream chunk.error',
       secret,
     );
     expect(text).toContain('event: error');
-    expect(text).toContain('overloaded');
+    expect(text).toContain('stream failed');
+    expect(text).not.toContain('overloaded');
     expect(text).not.toContain('event: end');
     expect(errors.length).toBeGreaterThan(0);
     expect(JSON.stringify(errors)).not.toContain(secret);
@@ -266,7 +267,7 @@ test('liveReply logs upstream refusals without leaking the API key', async () =>
     const text = await collect(['{"error":{"message":"quota exceeded"}}'], 429, secret);
     expect(text).toContain('event: error');
     expect(text).toContain('rate limiting');
-    expect(text).toContain('quota exceeded');
+    expect(text).not.toContain('quota exceeded');
     expect(errors.length).toBeGreaterThan(0);
     expect(JSON.stringify(errors)).toContain('HTTP 429');
     expect(JSON.stringify(errors)).not.toContain('quota exceeded');

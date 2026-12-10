@@ -67,7 +67,7 @@ To ask a model yourself, give the replay server a key for an OpenAI-compatible A
 | `OPENUI_API_KEY`                      | `OPENUI_MODEL` (`gpt-5-mini`)                | `OPENUI_BASE_URL` (`https://api.openai.com/v1`) |
 | `OPENAI_API_KEY` with `OPENUI_LIVE=1` | `OPENAI_MODEL` (`gpt-5-mini`)                | `OPENAI_BASE_URL` (`https://api.openai.com/v1`) |
 
-Export the key in your shell and run `bun run dev` (`OPENUI_LIVE=1 bun run dev` for an ambient `OPENAI_API_KEY`), or put it in `.env.local`, as `.env.schema` describes, and start the demo with [varlock](https://varlock.dev): `varlock run -- bun run dev`. The demo then shows a prompt box and a **Live** switch, and the loopback proxy accepts only loopback origins (plus a per-run token under `bun run dev`). In live mode the picker offers only scenarios with a prompt, and **Edit** unlocks once a reply finishes. [`docs/agents/dev-runtime.md`](docs/agents/dev-runtime.md#live-mode-and-recordings) covers recording new streams.
+Export the key in your shell and run `bun run dev` (`OPENUI_LIVE=1 bun run dev` for an ambient `OPENAI_API_KEY`), or put it in `.env.local`, as `.env.schema` describes, and start the demo with [varlock](https://varlock.dev): `varlock run -- bun run dev`. The demo then shows a prompt box and a **Live** switch, and the loopback proxy accepts only loopback origins (plus a per-run token under `bun run dev` or standalone `apps/server/server.ts`). In live mode the picker offers only scenarios with a prompt, and **Edit** unlocks once a reply finishes; follow-up turns send the prior OpenUI Lang program and bound field state to your configured provider. [`docs/agents/dev-runtime.md`](docs/agents/dev-runtime.md#live-mode-and-recordings) covers recording new streams.
 
 ## Native hosts: iOS, Android and macOS
 
@@ -91,9 +91,9 @@ Then ready the host, run the demo, and run its tests. `setup` and `test` take th
 
 Exact's terminal host draws the same reply in cells. The terminal demo is a Rust binary that plays one recording as it streams. It runs the bridge in a Bun worker, so it needs Bun on `PATH` when it runs. The first build takes about 2 minutes.
 
-| Host     | Build it                                                                      | Run the demo                                               | Test it                    |
-| -------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------------------- |
-| Terminal | `bun run heavy -- sh -c 'cd apps/terminal && cargo build --profile host-dev'` | `apps/terminal/target/host-dev/openui-terminal /dashboard` | `bun run test -- terminal` |
+| Host     | Build it                 | Run the demo                                               | Test it                    |
+| -------- | ------------------------ | ---------------------------------------------------------- | -------------------------- |
+| Terminal | `bun run build:terminal` | `apps/terminal/target/host-dev/openui-terminal /dashboard` | `bun run test -- terminal` |
 
 The recording is the location: `/order` (the default), `/dashboard`, `/form` or `/table`. `--speed 4` plays it four times as fast. Tab moves between controls, Enter presses, and Ctrl-\ quits. `--print` waits for the reply to end and writes it once:
 

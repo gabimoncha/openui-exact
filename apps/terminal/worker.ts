@@ -90,7 +90,8 @@ async function run(line: string) {
 }
 
 // One decoder for the whole stream: a character split across two reads
-// stays whole.
+// stays whole. Cap buffered stdin lines so an oversized write cannot exhaust memory.
+const MAX_ACTION_LINE_CHARS = 64 * 1024;
 const decoder = new TextDecoder();
 let buffered = '';
 for await (const bytes of Bun.stdin.stream()) {
@@ -99,9 +100,12 @@ for await (const bytes of Bun.stdin.stream()) {
   while ((at = buffered.indexOf('\n')) >= 0) {
     const line = buffered.slice(0, at).trim();
     buffered = buffered.slice(at + 1);
+    if (line.length > MAX_ACTION_LINE_CHARS) fail('action line exceeded size limit');
     if (line) await run(line);
   }
+  if (buffered.length > MAX_ACTION_LINE_CHARS) fail('action line exceeded size limit');
 }
 buffered += decoder.decode();
+if (buffered.length > MAX_ACTION_LINE_CHARS) fail('action line exceeded size limit');
 if (buffered.trim()) await run(buffered.trim());
 process.exit(0);

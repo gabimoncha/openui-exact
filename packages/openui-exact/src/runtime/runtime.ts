@@ -18,7 +18,7 @@ import {
 } from '@openuidev/lang-core';
 import type { OpenUILibrary } from '../library/types.ts';
 import type { ErrorSource, HostEvent, OpenUIError, StateEntry } from '../schema.ts';
-import { coerce, validate, type FieldType } from './forms.ts';
+import { coerce, safeUrl, validate, type FieldType } from './forms.ts';
 
 /** Where an action came from: the pressed node, its label, its enclosing form. */
 export type ActionSource = { node: string; label: string; form: string };
@@ -199,13 +199,13 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
 
   /** A scope's fields as `{ value, componentType }`: the drawn ones, then typed ones no longer drawn. */
   const scope = (form: string, withBound: boolean): Record<string, unknown> => {
-    const out: Record<string, unknown> = {};
+    const out = Object.create(null) as Record<string, unknown>;
     for (const f of rendered.get(form) ?? []) {
       if (f.binding && !withBound) continue;
       out[f.name] = { value: valueOf(f), componentType: f.componentType };
     }
     for (const [name, f] of typed.get(form) ?? []) {
-      if (!(name in out)) out[name] = { value: f.value, componentType: f.componentType };
+      if (!Object.hasOwn(out, name)) out[name] = { value: f.value, componentType: f.componentType };
     }
     return out;
   };
@@ -284,9 +284,11 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
       case 'continue_conversation':
         emit(source, 'continue_conversation', s.message, s.context === undefined ? {} : { context: s.context });
         return true;
-      case 'open_url':
-        emit(source, 'open_url', '', { url: s.url });
+      case 'open_url': {
+        const url = safeUrl(s.url, { allowMailTel: true });
+        if (url) emit(source, 'open_url', '', { url });
         return true;
+      }
       case 'custom_action':
         emit(source, s.name, '', s.params);
         return true;

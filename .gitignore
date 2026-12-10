@@ -6,7 +6,12 @@ target/
 vendor/exact/
 *.contract.d.ts
 .env
-.env.local
+.env.*
+!.env.schema
+*.pem
+*.p8
+*.p12
+*.keystore
 .scratch/
 plans/
 mise.local.toml

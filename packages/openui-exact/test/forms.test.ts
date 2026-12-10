@@ -2,7 +2,7 @@
 // Hermes), a number field that stores "" or NaN instead of null, and a Timer
 // that counts below 0, keeps running at 0, or cannot restart once finished.
 import { describe, expect, test } from 'bun:test';
-import { coerce, timerEdit, validate } from '../src/runtime/forms.ts';
+import { coerce, safeUrl, timerEdit, validate } from '../src/runtime/forms.ts';
 
 describe('validate', () => {
   test('url passes absolute URLs without the URL global', () => {
@@ -63,5 +63,29 @@ describe('timerEdit', () => {
     expect(timerEdit('start', at(2, false))).toEqual({ seconds: 2, running: true });
     expect(timerEdit('pause', at(2, true))).toEqual({ seconds: 2, running: false });
     expect(timerEdit('reset', at(1, true))).toEqual({ seconds: 3, running: false });
+  });
+});
+
+describe('validate security & safeUrl', () => {
+  // Bug: nested-quantifier pattern regexes, 40k-char URL strings, and "constructor" rule names hung or threw.
+  test('rejects ReDoS patterns, stays linear on huge URLs, and ignores prototype rule names', () => {
+    const t0 = performance.now();
+    expect(validate(`${'a'.repeat(30)}!`, [{ type: 'pattern', arg: '^(a+)+$' }])).toBe('');
+    expect(validate(`https://${'a'.repeat(40_000)} `, ['url'])).not.toBe('');
+    expect(validate('x', ['constructor'])).toBe('');
+    expect(performance.now() - t0).toBeLessThan(50);
+  });
+
+  // Bug: unsafe URL schemes like javascript: and data: passed through Link, Image, and @OpenUrl.
+  test('safeUrl allows safe schemes and relative assets while blocking javascript:, data:, file:, and traversal', () => {
+    expect(safeUrl('https://openui.com/docs')).toBe('https://openui.com/docs');
+    expect(safeUrl('mailto:hi@example.com', { allowMailTel: true })).toBe('mailto:hi@example.com');
+    expect(safeUrl('mailto:hi@example.com')).toBe('');
+    expect(safeUrl('assets/hills.png', { allowRelativeAsset: true })).toBe('assets/hills.png');
+    expect(safeUrl('../secret.png', { allowRelativeAsset: true })).toBe('');
+    expect(safeUrl('//evil.example/x.png', { allowRelativeAsset: true })).toBe('');
+    expect(safeUrl('javascript:alert(1)', { allowMailTel: true, allowRelativeAsset: true })).toBe('');
+    expect(safeUrl('data:text/html,<script>', { allowMailTel: true, allowRelativeAsset: true })).toBe('');
+    expect(safeUrl('file:///etc/passwd', { allowMailTel: true, allowRelativeAsset: true })).toBe('');
   });
 });

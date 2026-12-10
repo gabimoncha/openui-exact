@@ -3,6 +3,7 @@
 // Views: components/text/Default<Type>.contract; List and ListItem are drawn
 // by the level's generic container.
 import { isElementNode, type ElementNode } from '@openuidev/lang-core';
+import { safeUrl } from '../../runtime/forms.ts';
 import type { TextRun, TextRunKind } from '../../schema.ts';
 import {
   DefaultBadgeColorValues,
@@ -97,8 +98,17 @@ const run = (kind: TextRunKind, value: string, icon = '', tone = '', url = '', p
   plain,
 });
 
-/** A pipe table's rule row: `| --- | :---: |`. */
-const RULE = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+/** A pipe table's rule row: `| --- | :---: |`, checked in linear time with no backtracking. */
+const RULE_CELL = /^:?-{3,}:?$/;
+function isTableRule(line: string): boolean {
+  if (line.length > 4096) return false;
+  let trimmed = line.trim();
+  if (!trimmed.includes('-')) return false;
+  if (trimmed.startsWith('|')) trimmed = trimmed.slice(1);
+  if (trimmed.endsWith('|')) trimmed = trimmed.slice(0, -1);
+  const parts = trimmed.split('|');
+  return parts.length > 0 && parts.every((cell) => RULE_CELL.test(cell.trim()));
+}
 const cells = (line: string) =>
   line
     .trim()
@@ -122,7 +132,7 @@ export function markdownRuns(source: string): TextRun[] {
   };
   for (let i = 0; i < lines.length; i++) {
     const header = lines[i]!;
-    if (header.includes('|') && RULE.test(lines[i + 1] ?? '')) {
+    if (header.includes('|') && isTableRule(lines[i + 1] ?? '')) {
       flush();
       const rows = [cells(header)];
       for (i += 2; i < lines.length && lines[i]!.includes('|'); i++) rows.push(cells(lines[i]!));
@@ -165,7 +175,7 @@ function inline(el: ElementNode, p: Record<string, unknown>): TextRun {
     case 'Label':
       return run('caption', text(p.text));
     case 'Link':
-      return run('link', text(p.text), '', '', text(p.url));
+      return run('link', text(p.text), '', '', safeUrl(text(p.url), { allowMailTel: true }));
     default:
       return run('text', typeof p.text === 'string' ? p.text : '');
   }
@@ -222,7 +232,10 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
     }),
   },
   Link: {
-    adapt: ({ props }) => ({ node: { label: text(props.text) }, family: textRow({ url: text(props.url) }) }),
+    adapt: ({ props }) => ({
+      node: { label: text(props.text) },
+      family: textRow({ url: safeUrl(text(props.url), { allowMailTel: true }) }),
+    }),
   },
   List: {
     container: true,
@@ -282,7 +295,7 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
             : oneOf<string>(props.radius, DefaultRadiusTokenValues, ''),
       },
       family: textRow({
-        url: text(props.src),
+        url: safeUrl(text(props.src), { allowRelativeAsset: true }),
         ratio:
           typeof props.aspectRatio === 'number' && Number.isFinite(props.aspectRatio) && props.aspectRatio > 0
             ? props.aspectRatio

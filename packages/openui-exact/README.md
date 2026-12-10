@@ -30,6 +30,7 @@ import { createOpenUIBridge, defaultLibrary } from 'openui-exact';
 import type { Answer, Sources } from './app.contract.d.ts';
 
 export const grants = 'net.fetch http://127.0.0.1:4350';
+export const turnBudgets = { openuiView: 400, openuiAct: 400 } as const;
 
 const bridge = createOpenUIBridge({ library: defaultLibrary });
 const sources: Sources = { ...bridge.sources };

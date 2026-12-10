@@ -36,8 +36,8 @@ const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\
 export function paint(value: unknown, fallback: string): string {
   if (typeof value !== 'string') return fallback;
   const word = value.trim();
-  const token = TOKENS[word.toLowerCase()];
-  if (token) return token;
+  const key = word.toLowerCase();
+  if (Object.hasOwn(TOKENS, key)) return TOKENS[key]!;
   return CSS_COLOR.test(word) ? word : fallback;
 }
 

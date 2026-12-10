@@ -43,11 +43,12 @@ const upstream = Bun.serve({
   },
 });
 
+const LIVE_TOKEN = 'test-live-token';
 const config = { key: 'test-key', model: 'mock/model', url: `http://127.0.0.1:${upstream.port}/v1/chat/completions` };
 let server: ReturnType<typeof serve>;
 let keyless: ReturnType<typeof serve>;
 beforeAll(() => {
-  server = serve(0, config);
+  server = serve(0, config, LIVE_TOKEN);
   keyless = serve(0, null);
 });
 afterAll(() => {
@@ -60,7 +61,7 @@ afterAll(() => {
 async function events(port: number | undefined, edit = false) {
   const response = await fetch(`http://127.0.0.1:${port}/live`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', 'x-openui-token': LIVE_TOKEN },
     body: JSON.stringify({ messages: [{ role: 'user', content: 'Say hello' }], edit }),
   });
   expect(response.headers.get('content-type')).toBe('text/event-stream');
@@ -96,12 +97,12 @@ describe('apps/server live mode', () => {
   });
 
   for (const refused of [403, 429, 503]) {
-    test(`a ${refused} from the gateway ends the stream with an error event`, async () => {
+    test(`a ${refused} from the gateway ends the stream with a safe error event`, async () => {
       status = refused;
       const got = await events(server.port);
       expect(got).toHaveLength(1);
       expect(got[0]?.event).toBe('error');
-      expect(JSON.stringify(got[0]?.data)).toContain('mock refusal');
+      expect(JSON.stringify(got[0]?.data)).not.toContain('mock refusal');
     });
   }
 
@@ -118,8 +119,22 @@ describe('apps/server live mode', () => {
   test('a request that is not a conversation is refused', async () => {
     const post = await fetch(`http://127.0.0.1:${server.port}/live`, {
       method: 'POST',
+      headers: { 'x-openui-token': LIVE_TOKEN },
       body: JSON.stringify({ messages: [{ role: 'assistant', content: 'x' }], edit: false }),
     });
     expect(post.status).toBe(400);
+  });
+
+  test('standalone serve() auto-generates a live token and rejects unauthenticated POST /live', async () => {
+    const standalone = serve(0, config);
+    try {
+      const post = await fetch(`http://127.0.0.1:${standalone.port}/live`, {
+        method: 'POST',
+        body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }], edit: false }),
+      });
+      expect(post.status).toBe(401);
+    } finally {
+      standalone.stop(true);
+    }
   });
 });

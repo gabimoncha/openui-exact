@@ -235,4 +235,27 @@ describe('Markdown', () => {
     expect(typeof plainInline(hostile)).toBe('string');
     expect(performance.now() - t0).toBeLessThan(500);
   });
+
+  // Bug: quadratic RULE regex stalled Markdown rendering on tens of thousands of spaces.
+  test('Markdown rule row check stays linear on 60,000 spaces', () => {
+    const t0 = performance.now();
+    const ui = page(`root = Col([Markdown("a|b\\n${' '.repeat(60_000)}x")])\n`);
+    expect(performance.now() - t0).toBeLessThan(200);
+    expect(textRow(ui, byType(ui, 'Markdown')[0]!)?.runs.length).toBe(1);
+  });
+
+  // Bug: Icon("constructor"), paint("toString"), and unsafe Link/Image URLs leaked prototype values or dangerous schemes.
+  test('prototype keys and unsafe URL schemes are rejected in text, icon, and image adapters', () => {
+    const ui = page(
+      [
+        'root = Col([Icon("constructor", "md", "toString"), Link("Bad", "javascript:alert(1)"), Link("Ok", "https://example.com"), Image("javascript:alert(1)", "bad"), Image("assets/hills.png", "hills")])',
+      ].join('\n'),
+    );
+    expect(byType(ui, 'Icon')[0]?.icon).toBe('symbol:circle');
+    expect(byType(ui, 'Icon')[0]?.tone).toBe('');
+    const links = byType(ui, 'Link').map((n) => textRow(ui, n)?.url);
+    expect(links).toEqual(['', 'https://example.com']);
+    const imgs = byType(ui, 'Image').map((n) => textRow(ui, n)?.url);
+    expect(imgs).toEqual(['', 'assets/hills.png']);
+  });
 });

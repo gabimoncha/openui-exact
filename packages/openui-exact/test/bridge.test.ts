@@ -757,3 +757,26 @@ describe('onTrace', () => {
     }
   });
 });
+
+describe('security and resource bounds', () => {
+  // Bug: settled edit patches ran lang-core's recursive mergeStatements before NestingGuard.
+  test('deeply nested edit patch is guarded before mergeStatements without crashing', () => {
+    const bridge = createOpenUIBridge({ library: fixturesLibrary });
+    bridge.view('base', 'root = Stack([Text("ok")])\n', true);
+    const deepPatch = `bad = ${'('.repeat(280)}1${')'.repeat(280)}\n`;
+    const merged = bridge.view('edit', deepPatch, true, 'base');
+    expect(merged.errors.some((e) => e.code === 'too-deep')).toBe(true);
+    expect(merged.nodes.some((n) => n.label === 'ok')).toBe(true);
+  });
+
+  // Bug: foldStreamEvent accumulated unbounded program text from one SSE stream.
+  test('foldStreamEvent stops with an error when stream text exceeds 2 MiB', () => {
+    const state = { text: '', done: false, chunks: 0, error: '' };
+    const big = 'a'.repeat(1_500_000);
+    foldStreamEvent(state, { type: 'message', data: JSON.stringify({ t: big }) });
+    expect(state.error).toBe('');
+    foldStreamEvent(state, { type: 'message', data: JSON.stringify({ t: big }) });
+    expect(state.error).toBe('stream exceeded size limit');
+    expect(state.done).toBe(false);
+  });
+});

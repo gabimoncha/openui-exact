@@ -57,11 +57,14 @@ function serverError(data: string): string {
   }
 }
 
+/** Maximum accumulated program text length (2 MiB) accepted from one SSE stream. */
+const MAX_STREAM_CHARS = 2 * 1024 * 1024;
+
 /**
  * Folds one `exactStream` event of an OpenUI Lang SSE stream into `state`, and
  * returns a copy: `message` events add text, `end` sets `done`, and a server's
- * `error` event, a malformed `message` frame, or the host's closing error sets
- * `error`.
+ * `error` event, a malformed `message` frame, an oversized stream, or the
+ * host's closing error sets `error`.
  */
 export function foldStreamEvent(state: OpenUIStream, event: StreamEvent): OpenUIStream {
   if (state.done || state.error !== '') return { ...state };
@@ -74,6 +77,8 @@ export function foldStreamEvent(state: OpenUIStream, event: StreamEvent): OpenUI
       const parsed = JSON.parse(event.data) as { t?: unknown } | null;
       if (typeof parsed?.t !== 'string') {
         state.error = 'malformed stream event';
+      } else if (state.text.length + parsed.t.length > MAX_STREAM_CHARS) {
+        state.error = 'stream exceeded size limit';
       } else {
         state.text += parsed.t;
         state.chunks += 1;

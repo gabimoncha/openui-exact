@@ -670,4 +670,30 @@ describe('act serialization, epochs, error drain, and adopt reset', () => {
     const secondEdit = bridge.view('e', 'extra = Text("v2")\n', true, 'b');
     expect(state(secondEdit)).toEqual({ $x: 'base' });
   });
+
+  // Bug: @OpenUrl forwarded unsafe schemes (javascript:) and form state skipped reserved field names like "constructor".
+  test('open_url drops unsafe schemes and formState keeps reserved field names safely', async () => {
+    const bridge = createOpenUIBridge({ library });
+    const prog = [
+      'root = Stack([Form("f", [ctor, badLink, okLink, send])])',
+      'ctor = Input("constructor", "Ctor", "kept")',
+      'badLink = Button("Bad", @OpenUrl("javascript:alert(1)"))',
+      'okLink = Button("Ok", @OpenUrl("https://openui.com"))',
+      'send = Button("Send", @ToAssistant("go"))',
+    ].join('\n');
+    const v = bridge.view('sec', prog, true);
+    await bridge.act('sec', byComponent(v, 'badLink').id, 'press', '');
+    await bridge.act('sec', byComponent(v, 'okLink').id, 'press', '');
+    await bridge.act('sec', byComponent(v, 'send').id, 'press', '');
+    const after = bridge.view('sec', prog, true);
+    expect(after.events.map((e) => [e.type, e.params])).toEqual([
+      ['open_url', '{"url":"https://openui.com"}'],
+      ['continue_conversation', '{}'],
+    ]);
+    const formState = JSON.parse(after.events[1]!.formState) as { f: Record<string, { value: string }> };
+    const ctorField = Object.getOwnPropertyDescriptor(formState.f, 'constructor')?.value as
+      | { value: string }
+      | undefined;
+    expect(ctorField?.value).toBe('kept');
+  });
 });

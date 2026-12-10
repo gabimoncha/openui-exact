@@ -122,15 +122,18 @@ async function replayRecording(
   });
 }
 
+const MAX_LIVE_BODY_BYTES = 256 * 1024;
+
 /**
  * `live` is the live API's settings, read from the environment by default; null
- * turns live mode off. When `liveToken` is set, `POST /live` requires it in
- * `x-openui-token`.
+ * turns live mode off. When live mode is on and `liveToken` is omitted, a
+ * per-process random token is generated so standalone `server.ts` never exposes
+ * an unauthenticated `/live` endpoint.
  */
 export function serve(
   port: number,
   live: LiveConfig | null = liveConfig(),
-  liveToken = process.env.OPENUI_LIVE_TOKEN?.trim() || '',
+  liveToken = process.env.OPENUI_LIVE_TOKEN?.trim() || (live ? crypto.randomUUID() : ''),
 ) {
   async function respond(request: Request): Promise<Response> {
     const url = new URL(request.url);
@@ -154,7 +157,21 @@ export function serve(
           { status: 404, headers: cors },
         );
       }
-      const parsed = LiveRequest.safeParse(await request.json().catch(() => null));
+      const contentLength = Number(request.headers.get('content-length') ?? '0');
+      if (Number.isFinite(contentLength) && contentLength > MAX_LIVE_BODY_BYTES) {
+        return new Response('request body too large', { status: 413, headers: cors });
+      }
+      const rawBody = await request.text().catch(() => null);
+      if (rawBody === null || rawBody.length > MAX_LIVE_BODY_BYTES) {
+        return new Response('request body too large', { status: 413, headers: cors });
+      }
+      let jsonBody: unknown = null;
+      try {
+        jsonBody = JSON.parse(rawBody);
+      } catch {
+        jsonBody = null;
+      }
+      const parsed = LiveRequest.safeParse(jsonBody);
       if (!parsed.success) return new Response(z.prettifyError(parsed.error), { status: 400, headers: cors });
       const response = await liveReply(live, parsed.data, request.signal);
       for (const [name, value] of Object.entries(cors)) response.headers.set(name, value);
@@ -173,6 +190,7 @@ export function serve(
   return Bun.serve({
     port,
     hostname: '127.0.0.1',
+    maxRequestBodySize: MAX_LIVE_BODY_BYTES,
     idleTimeout: 0,
     async fetch(request) {
       const started = performance.now();

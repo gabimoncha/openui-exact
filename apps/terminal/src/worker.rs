@@ -218,6 +218,11 @@ impl Shared {
     }
 }
 
+/// Maximum byte length accepted for one NDJSON view line from the Bun worker (4 MiB).
+const MAX_STDOUT_LINE_BYTES: u64 = 4 * 1024 * 1024;
+/// Maximum bytes collected from the Bun worker's stderr diagnostic stream (16 KiB).
+const MAX_STDERR_BYTES: u64 = 16 * 1024;
+
 /// Read newline-delimited view snapshots from the worker until EOF or an
 /// invalid line, then reap the worker and record any failure reason.
 fn read_stdout(
@@ -231,9 +236,17 @@ fn read_stdout(
     let mut bad_json: Option<String> = None;
     loop {
         raw.clear();
-        match reader.read_line(&mut raw) {
+        let read = {
+            let mut bounded = (&mut reader).take(MAX_STDOUT_LINE_BYTES + 1);
+            bounded.read_line(&mut raw)
+        };
+        match read {
             Ok(0) | Err(_) => break,
-            Ok(_) => {
+            Ok(n) => {
+                if n as u64 > MAX_STDOUT_LINE_BYTES {
+                    bad_json = Some("worker view JSON exceeded size limit".into());
+                    break;
+                }
                 // A line without a newline means the worker died mid-write;
                 // keep the last complete view and report the failure.
                 if !raw.ends_with('\n') {
@@ -393,10 +406,10 @@ impl Worker {
             }
         };
         self.stdin = child.stdin.take();
-        let stderr = child.stderr.take().map(|mut err| {
+        let stderr = child.stderr.take().map(|err| {
             std::thread::spawn(move || {
                 let mut text = String::new();
-                let _ = err.read_to_string(&mut text);
+                let _ = err.take(MAX_STDERR_BYTES).read_to_string(&mut text);
                 text
             })
         });
