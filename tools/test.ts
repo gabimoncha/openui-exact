@@ -1,4 +1,4 @@
-// Runs the tests: `bun test` over packages/, then the demo's app.test.contract
+// Runs the tests: `bun test` over packages/ and apps/server/, then the demo's app.test.contract
 // and apps/demo/tests/*.test.contract on an Exact host through `answer stream`
 // and `clock`, no server needed.
 //
@@ -25,7 +25,10 @@ if (!['web', 'macos', 'ios', 'android', 'terminal'].includes(host)) {
   process.exit(2);
 }
 
-run([process.execPath, 'test']);
+// bunfig.toml roots `bun test` at packages/; the replay server's tests sit
+// outside it, so both folders are named. apps/terminal/checks.ts stays out:
+// it drives a built binary.
+run([process.execPath, 'test', './packages', './apps/server']);
 const exact = ensureExact();
 
 // The terminal host has no `exact test`: build the demo's terminal binary
