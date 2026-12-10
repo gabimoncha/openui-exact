@@ -134,7 +134,7 @@ component TermLevel0
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
@@ -286,7 +286,7 @@ component TermLevel1
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
@@ -438,7 +438,7 @@ component TermLevel2
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
@@ -590,7 +590,7 @@ component TermLevel3
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
@@ -742,7 +742,7 @@ component TermLevel4
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
@@ -894,7 +894,7 @@ component TermLevel5
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
@@ -1046,7 +1046,7 @@ component TermLevel6
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
@@ -1198,7 +1198,7 @@ component TermLevel7
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
@@ -1350,7 +1350,7 @@ component TermLevel8
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
@@ -1502,7 +1502,7 @@ component TermLevel9
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
@@ -1654,7 +1654,7 @@ component TermLevel10
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"
@@ -1795,7 +1795,7 @@ component TermLevel11
         case "DefaultTable"
           TermDefaultTableView(n=n, ui=ui)
         case "DefaultText"
-          TermDefaultTextView(n=n)
+          TermDefaultTextView(n=n, ui=ui)
         case "DefaultTextArea"
           TermDefaultTextAreaView(n=n, ui=ui, edit=edit)
         case "DefaultTimer"

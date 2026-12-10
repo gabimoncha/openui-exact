@@ -24,12 +24,67 @@ export type TextComponent =
   | 'Image'
   | 'Icon';
 
-const run = (kind: string, value: string, icon = '', tone = '', url = ''): TextRun => ({
+function stripInlineMarks(segment: string): string {
+  return segment
+    .replace(/!?\[([^\]]+)\]\([^)\s]*\)/g, '$1')
+    .replace(/(?<!\\)\*\*\*([^\s*](?:[^*]*[^\s*])?)\*\*\*/g, '$1')
+    .replace(/(?<!\\)\*\*([^\s*](?:[^*]*[^\s*])?)\*\*/g, '$1')
+    .replace(/(^|[\s(["'])__([^\s_](?:[^_]*[^\s_])?)__(?=$|[\s)\]"']|[.,;:!?](?=$|\s))/g, '$1$2')
+    .replace(/(^|[\s(["'])\*([^\s*./](?:[^*]*[^\s*/])?)\*(?=$|[\s)\]"']|[.,;:!?](?=$|\s))/g, '$1$2')
+    .replace(/(^|[\s(["'])_([^\s_](?:[^_]*[^\s_])?)_(?=$|[\s)\]"']|[.,;:!?](?=$|\s))/g, '$1$2')
+    .replace(/(?<!\\)~~([^\s~](?:[^~]*[^\s~])?)~~/g, '$1')
+    .replace(/\\([\\*_~`])/g, '$1');
+}
+
+/** Strips Markdown inline marks while keeping code spans, arithmetic, globs and hashtags intact. */
+export function plainInline(source: string): string {
+  if (!/[*_~`[\]\\]/.test(source)) return source;
+  let out = '';
+  let i = 0;
+  while (i < source.length) {
+    const tick = source.indexOf('`', i);
+    if (tick < 0) {
+      out += stripInlineMarks(source.slice(i));
+      break;
+    }
+    let endTick = tick;
+    while (endTick < source.length && source[endTick] === '`') endTick++;
+    const fence = source.slice(tick, endTick);
+    const close = source.indexOf(fence, endTick);
+    if (close < 0) {
+      out += stripInlineMarks(source.slice(i));
+      break;
+    }
+    out += stripInlineMarks(source.slice(i, tick));
+    out += source.slice(endTick, close);
+    i = close + fence.length;
+  }
+  return out;
+}
+
+/** Strips inline marks line by line while normalizing ATX headings, bullets and quotes for plain hosts. */
+export function plainMarkdown(source: string): string {
+  return source
+    .split('\n')
+    .map((line) => {
+      const heading = /^#{1,6}[ \t]+(.*)$/.exec(line);
+      if (heading) return `# ${plainInline(heading[1]!.trim())}`;
+      const bullet = /^[-*+][ \t]+(.*)$/.exec(line);
+      if (bullet) return `- ${plainInline(bullet[1]!)}`;
+      const quote = /^>[ \t]?(.*)$/.exec(line);
+      if (quote) return `> ${plainInline(quote[1]!)}`;
+      return plainInline(line);
+    })
+    .join('\n');
+}
+
+const run = (kind: string, value: string, icon = '', tone = '', url = '', plain = value): TextRun => ({
   kind,
   text: value,
   icon,
   tone,
   url,
+  plain,
 });
 
 /** A pipe table's rule row: `| --- | :---: |`. */
@@ -52,7 +107,7 @@ export function markdownRuns(source: string): TextRun[] {
   let prose: string[] = [];
   const flush = () => {
     const md = prose.join('\n').trim();
-    if (md) runs.push(run('markdown', md));
+    if (md) runs.push(run('markdown', md, '', '', '', plainMarkdown(md)));
     prose = [];
   };
   for (let i = 0; i < lines.length; i++) {
@@ -62,7 +117,9 @@ export function markdownRuns(source: string): TextRun[] {
       const rows = [cells(header)];
       for (i += 2; i < lines.length && lines[i]!.includes('|'); i++) rows.push(cells(lines[i]!));
       i -= 1;
-      runs.push(run('table', rows.map((r) => r.join('\t')).join('\n')));
+      const raw = rows.map((r) => r.join('\t')).join('\n');
+      const stripped = rows.map((r) => r.map(plainInline).join('\t')).join('\n');
+      runs.push(run('table', raw, '', '', '', stripped));
     } else prose.push(header);
   }
   flush();
@@ -117,18 +174,20 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
   Text: {
     adapt: ({ props }) => {
       const mixed = Array.isArray(props.text);
+      const label = mixed
+        ? runsOf(props.text)
+            .map((r) => r.text)
+            .join('')
+        : text(props.text);
       return {
         node: {
-          label: mixed
-            ? runsOf(props.text)
-                .map((r) => r.text)
-                .join('')
-            : text(props.text),
+          label,
           size: oneOf(props.size, ['xs', 'sm', 'md', 'lg'], 'md'),
           tone: role(props.color),
           variant: oneOf(props.weight, ['normal', 'medium', 'semibold'], 'normal'),
         },
         family: textRow({
+          text: plainInline(label),
           runs: mixed ? runsOf(props.text) : [],
           lines: typeof props.maxLines === 'number' && props.maxLines > 0 ? Math.floor(props.maxLines) : 0,
           italic: props.italic === true,

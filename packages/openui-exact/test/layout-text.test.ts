@@ -83,6 +83,7 @@ describe('inline links', () => {
       icon: '',
       tone: '',
       url: 'https://example.com/guide',
+      plain: 'the guide',
     });
   });
 
@@ -124,5 +125,17 @@ describe('Markdown', () => {
       ['table', 'Step\tTime\nRest\t60 min'],
       ['markdown', 'After'],
     ]);
+  });
+
+  // Catches: terminal Markdown stripping literal stars from arithmetic, globs
+  // or inline code, or turning a leading hashtag into a heading.
+  test('plain Markdown keeps arithmetic, globs, inline code and hashtags intact', () => {
+    const ui = page(
+      'root = Col([m, t])\nm = Markdown("## *Day* trips\\n\\n#travel tips\\n\\nUse 2 * 3 * 4, *.ts, src/*.js, `a * b`, `*.ts` and *Belém*.")\nt = Text("5 * 3 and **bold** and `*.ts` and *Belém*")\n',
+    );
+    expect(textRow(ui, byType(ui, 'Markdown')[0]!)?.runs[0]?.plain).toBe(
+      '# Day trips\n\n#travel tips\n\nUse 2 * 3 * 4, *.ts, src/*.js, a * b, *.ts and Belém.',
+    );
+    expect(textRow(ui, byType(ui, 'Text')[0]!)?.text).toBe('5 * 3 and bold and *.ts and Belém');
   });
 });

@@ -160,6 +160,8 @@ export type TextRun = {
   tone: string;
   /** A link's address, or "". */
   url: string;
+  /** Plain text with Markdown inline marks stripped for hosts without a Markdown parser. */
+  plain: string;
 };
 
 export type TextProps = {

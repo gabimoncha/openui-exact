@@ -10,25 +10,17 @@ fn termCell(xs: string[], i: number): string = match xs.at(i) {
 // The rows to draw: a whole count from 0, whatever the number says.
 fn termRows(rows: number): number = max(0, floor(min(rows, 10000)))
 
-// Markdown's inline marks, which the terminal host does not parse, removed:
-// strong and emphasis with `*`, strong with `__`, strikethrough, code.
-fn plain(s: string): string = s.replaceAll("*", "").replaceAll("__", "").replaceAll("~~", "").replaceAll("`", "")
+// What a normalized plain-Markdown line is: "blank", "heading" (`# `),
+// "bullet" (`- `), "quote" (`> `), or "text".
+fn mdKind(line: string): string = line.trim() == "" ? "blank" : (line.startsWith("# ") ? "heading" : (line.startsWith("- ") ? "bullet" : (line.startsWith("> ") or line == ">" ? "quote" : "text")))
 
-// A Text's marks removed where they cannot be arithmetic: strong with `**`
-// or `__`, strikethrough, code. A lone `*`, as in `5 * 3`, stays.
-fn plainText(s: string): string = s.replaceAll("**", "").replaceAll("__", "").replaceAll("~~", "").replaceAll("`", "")
-
-// What a line of Markdown prose is: "blank", "heading" (`#`), "bullet" (`-`,
-// `*` or `+`), "quote" (`>`), or "text".
-fn mdKind(line: string): string = line.trim() == "" ? "blank" : (line.startsWith("#") ? "heading" : (line.startsWith("- ") or line.startsWith("* ") or line.startsWith("+ ") ? "bullet" : (line.startsWith(">") ? "quote" : "text")))
-
-// A line of Markdown prose as the terminal draws it, its leading mark
+// A line of plain Markdown prose as the terminal draws it, its leading mark
 // replaced: a bullet's by "•", a quote's by a bar, a heading's dropped.
 fn mdLine(line: string): string = match mdKind(line) {
-  case "heading" => plain(line.slice(line.indexOf(" ") + 1)),
-  case "bullet" => `• ${plain(line.slice(2))}`,
-  case "quote" => `│ ${plain(line.slice(1).trim())}`,
-  else => plain(line)
+  case "heading" => line.slice(2),
+  case "bullet" => `• ${line.slice(2)}`,
+  case "quote" => `│ ${line.slice(1).trim()}`,
+  else => line
 }
 
 // A colour role, or the text's own colour for none.

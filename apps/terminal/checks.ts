@@ -433,6 +433,39 @@ for await (const _ of Bun.stdin.stream()) {}
   }
 });
 
+// Catches terminal Markdown removing literal stars from arithmetic, globs or
+// inline code, or treating a leading `#hashtag` as a heading.
+test('terminal Markdown preserves stars, globs, code and hashtags', async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'openui-terminal-'));
+  try {
+    const bun = resolve(dir, 'bun');
+    const pkgIndex = resolve(import.meta.dir, '../../packages/openui-exact/src/index.ts');
+    const libs = resolve(import.meta.dir, '../../packages/openui-exact/src/library/libraries.ts');
+    await Bun.write(
+      bun,
+      `#!${process.execPath}
+import { createOpenUIBridge } from ${JSON.stringify(pkgIndex)};
+import { findLibrary } from ${JSON.stringify(libs)};
+const bridge = createOpenUIBridge({ library: findLibrary('openui-exact@0.1.0')! });
+const prog = 'root = Col([m, t])\\nm = Markdown("## *Day* trips\\\\n\\\\n#travel tips\\\\n\\\\nUse 2 * 3 * 4, *.ts, \`a * b\` and *Belém*.")\\nt = Text("5 * 3 and *Belém*")\\n';
+process.stdout.write(JSON.stringify(bridge.view('md', prog, true)) + '\\n');
+for await (const _ of Bun.stdin.stream()) {}
+`,
+    );
+    chmodSync(bun, 0o755);
+    const run = launchWith({ BUN: bun }, '/order', '--print', '--columns', '100');
+    expect(run.err).toBe('');
+    expect(run.code).toBe(0);
+    expect(run.out).toMatch(/^ Day trips *$/m);
+    expect(run.out).toMatch(/^ #travel tips *$/m);
+    expect(run.out).toContain('Use 2 * 3 * 4, *.ts, a * b and Belém.');
+    expect(run.out).toContain('5 * 3 and Belém');
+    expect(run.out).not.toContain('*Belém*');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 // Catches a worker that dies mid-line: the truncated JSON must not replace the
 // last valid view or hide the runtime error behind a decode failure.
 test('a worker that dies mid-line keeps the last view and shows the error', async () => {
