@@ -19,6 +19,7 @@ fn boxAlign(a: string, direction: string): string = match a {
   case "start" => "flex-start",
   case "center" => "center",
   case "end" => "flex-end",
+  case "stretch" => "stretch",
   else => direction == "row" ? "center" : "stretch"
 }
 

@@ -115,7 +115,8 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
         ? `repeat(auto-fill, minmax(${share ? `max(min(100%, ${min / 16}rem), ${share})` : `min(100%, ${min / 16}rem)`}, 1fr))`
         : `repeat(${columns || 2}, minmax(0, 1fr))`;
       return {
-        node: { direction: 'row', gap: gapOf(props.gap), surface: 'grid' },
+        // Cells stretch to the tallest in their row, so side-by-side cards match.
+        node: { direction: 'row', gap: gapOf(props.gap), surface: 'grid', align: 'stretch' },
         family: layoutRow({ columns: tracks, space }),
         children: list(props.children),
       };
@@ -146,7 +147,7 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
       const children = list(props.children).filter(isElementNode);
       // One fixed-width track per item; the row scrolls sideways and snaps.
       return {
-        node: { direction: 'row', gap: gapOf(props.gap), surface: 'carousel' },
+        node: { direction: 'row', gap: gapOf(props.gap), surface: 'carousel', align: 'stretch' },
         family: layoutRow({
           columns: `repeat(${Math.max(1, children.length)}, ${width / 16}rem)`,
           space: spaceOf(props.gap),

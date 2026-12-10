@@ -11,6 +11,7 @@ component FixturesSelectView
       case some(f)
         select value=f.value change=edit(n.id) aria-label=f.name disabled=n.disabled testId=n.testId
           // By place: an option's value grows while it streams in.
+          // exact-accept lower-key-position
           for o, i in f.options key=i
             option o.label value=o.value
       case none

@@ -17,7 +17,8 @@ component DefaultInputView
   view
     match ui.form.at(n.props)
       case some(f)
-        column display="flex" flex-direction="column" gap=4
+        // A wide window caps the field at a line's reading width.
+        column display="flex" flex-direction="column" gap=4 max-width="36rem"
           FieldLabel(n=n, f=f)
           input value=f.value
             placeholder=f.placeholder

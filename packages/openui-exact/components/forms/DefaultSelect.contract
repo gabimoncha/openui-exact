@@ -28,6 +28,7 @@ component DefaultSelectView
             min-height=44
             option (f.placeholder != "" ? f.placeholder : "Choose…") value=""
             // By place: an option's value grows while it streams in.
+            // exact-accept lower-key-position
             for o, i in f.options key=i
               option o.label value=o.value
           FieldError(n=n, f=f, shown=showsError(f, touched))

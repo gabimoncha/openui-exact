@@ -14,21 +14,28 @@ component DefaultMarkdownView
           // exact-accept lower-key-position
           for r, i in t.runs key=i
             if r.kind == "table"
-              table testId=`${n.testId}/table-${i}`
-                thead
-                  tr
-                    // exact-accept lower-key-position
-                    for c, j in r.text.split("\n").slice(0, 1).map(h => h.split("\t")).flat() key=j
-                      th scope="col"
-                        text c
-                tbody
-                  // exact-accept lower-key-position
-                  for row, j in r.text.split("\n").slice(1) key=j
+              // A wide table scrolls sideways inside its own box.
+              scroll overflow-x="auto" overflow-y="hidden" max-width="100%"
+                table testId=`${n.testId}/table-${i}` width="100%" border-spacing=0
+                  thead
                     tr
                       // exact-accept lower-key-position
-                      for c, m in row.split("\t") key=m
-                        td
-                          text c markup="markdown"
+                      for c, j in r.text.split("\n").slice(0, 1).map(h => h.split("\t")).flat() key=j
+                        th scope="col"
+                          text-align="start"
+                          padding=6
+                          border-bottom-style="solid"
+                          border-bottom-width=1
+                          border-color="-exact-separator"
+                          text c
+                  tbody
+                    // exact-accept lower-key-position
+                    for row, j in r.text.split("\n").slice(1) key=j
+                      tr
+                        // exact-accept lower-key-position
+                        for c, m in row.split("\t") key=m
+                          td padding=6 text-align="start"
+                            text c markup="markdown"
             else
               text r.text markup="markdown"
       case none
