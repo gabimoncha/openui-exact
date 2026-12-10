@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "dependencies": {
-    "@openuidev/lang-core": "1.2.1",
+    "@openuidev/lang-core": "latest",
     "zod": "4.6.7"
   }
 }

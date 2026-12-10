@@ -218,7 +218,7 @@ Each chunk runs the bridge once. It returns a flat table of nodes, keyed by a st
 | Total                    | 377  | 1      | 0      |
 
 - **Level 1 and Level 2**: every program, validation and interaction fixture of `spec/fixtures/1.0`.
-- **Differential oracle**: at every chunk boundary of every fixture and recording, the streamed snapshot equals a fresh parse of the same prefix, and the bridge's parse equals lang-core's. One case is a known upstream failure: `oracle-fixtures:evaluation/004-duplicate-later-wins`, where lang-core 1.2.1's streaming parser counts a redefined statement twice (`packages/conformance/expected-failures.json`).
+- **Differential oracle**: at every chunk boundary of every fixture and recording, the streamed snapshot equals a fresh parse of the same prefix, and the bridge's parse equals lang-core's. One case is a known upstream failure: `oracle-fixtures:evaluation/004-duplicate-later-wins`, where lang-core 1.3.0's streaming parser counts a redefined statement twice (`packages/conformance/expected-failures.json`).
 - **Intelligent UI parity**: the upstream examples, function replays and prompts of the library the default library vendors.
 - **Kotlin programs**: the 29 programs of thesysdev/openui's Kotlin port, through the oracle.
 - **wenod**: the spec 1.1 cases and hostile programs of the `wenod/openui-lang` Rust crate. On a hostile program, the bridge must stop with the guard error that wenod reports.

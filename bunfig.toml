@@ -2,12 +2,13 @@
 # so packages live in one hoisted tree at the root.
 [install]
 linker = "hoisted"
-# New packages wait four days. @types/bun, TypeScript's beta (the
-# `typescript-beta` alias, with its platform packages), and fallow (with its
-# platform packages) skip the wait.
+# New packages wait four days. @types/bun, @openuidev/lang-core, TypeScript's
+# beta (the `typescript-beta` alias, with its platform packages), and fallow
+# (with its platform packages) skip the wait.
 minimumReleaseAge = 345600
 minimumReleaseAgeExcludes = [
   "@types/bun",
+  "@openuidev/lang-core",
   "typescript",
   "@typescript/typescript-darwin-arm64",
   "@typescript/typescript-darwin-x64",

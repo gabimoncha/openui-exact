@@ -1,6 +1,6 @@
 {
   "oracle-fixtures:evaluation/004-duplicate-later-wins": {
-    "reason": "lang-core 1.2.1's streaming parser counts a redefined statement twice in meta.statementCount, its batch parser once (reproduced on lang-core alone). Recheck on the 1.3.0 move.",
+    "reason": "lang-core 1.3.0's streaming parser counts a redefined statement twice in meta.statementCount, its batch parser once (reproduced on lang-core alone). Recheck on the next lang-core release.",
     "owner": "upstream lang-core",
     "match": "^lang-core at 55 \\(end\\) .*: bridge vs lang-core \\.meta\\.statementCount: 3 ≠ 2$"
   }
