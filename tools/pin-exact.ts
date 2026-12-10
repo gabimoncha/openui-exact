@@ -7,9 +7,9 @@
 // A linked git worktree reuses the main checkout's `vendor/exact` when it is at
 // the pin, so a new worktree clones nothing. Otherwise this clones only the
 // pinned commit (shallow and blobless) into this checkout's `vendor/exact`.
-import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { PIN, ROOT, exactCheckout, git, headOf, isSymlink, run } from './exact.ts';
+import { PIN, ROOT, exactCheckout, git, headOf, isSharedExactPath, isSymlink, run } from './exact.ts';
 
 const STAMP = 'node_modules/.openui-exact-install';
 
@@ -44,28 +44,30 @@ function clone(dir: string): void {
 }
 
 export function ensureExact(): string {
+  const own = resolve(ROOT, 'vendor/exact');
   const found = exactCheckout();
   if (found && headOf(found.dir) === PIN.commit) {
     if (found.shared) {
-      const own = resolve(ROOT, 'vendor/exact');
-      let hasOwn = false;
-      try {
-        lstatSync(own);
-        hasOwn = true;
-      } catch {}
-      if (!hasOwn) {
-        mkdirSync(dirname(own), { recursive: true });
-        symlinkSync(found.dir, own, 'dir');
+      // Repair a missing or dangling `vendor/exact` symlink in a linked worktree.
+      if (!headOf(own)) {
+        if (isSymlink(own)) rmSync(own, { force: true });
+        if (!existsSync(own)) {
+          mkdirSync(dirname(own), { recursive: true });
+          symlinkSync(found.dir, own, 'dir');
+        }
       }
       console.log(`exact: reusing the main checkout's ${found.dir}`);
     }
     install(found.dir);
     return found.dir;
   }
-  const own = resolve(ROOT, 'vendor/exact');
-  // Never fetch or checkout through a symlink to the main worktree's vendor/exact:
-  // unlink the symlink first so this worktree gets its own checkout at PIN.commit.
+  // Never fetch or checkout through a symlink (at `vendor/exact` or `vendor`) into
+  // the main worktree's checkout: unlink the symlink so this worktree gets its own copy.
   if (isSymlink(own)) rmSync(own, { force: true });
+  else if (isSymlink(dirname(own))) rmSync(dirname(own), { force: true });
+  else if (isSharedExactPath(own)) {
+    throw new Error(`${own} points into the main worktree's Exact checkout; unlink it before re-pinning.`);
+  }
   const head = headOf(own);
   if (head && head !== PIN.commit) {
     if (git(own, 'status', '--porcelain').out !== '')
@@ -84,9 +86,17 @@ export function ensureExact(): string {
 
 if (import.meta.main) {
   if (process.argv.includes('--check')) {
+    const own = resolve(ROOT, 'vendor/exact');
+    const dangling = isSymlink(own) && !headOf(own);
     const found = exactCheckout();
-    const ok = !!found && headOf(found.dir) === PIN.commit && installed(found.dir);
-    console.log(ok ? `exact: ready at ${found?.dir}` : `exact: not ready at ${PIN.commit}; run bun run setup:web`);
+    const ok = !dangling && !!found && headOf(found.dir) === PIN.commit && installed(found.dir);
+    console.log(
+      ok
+        ? `exact: ready at ${found?.dir}`
+        : dangling
+          ? `exact: dangling symlink at ${own}; run bun run setup:web`
+          : `exact: not ready at ${PIN.commit}; run bun run setup:web`,
+    );
     process.exit(ok ? 0 : 1);
   }
   const dir = ensureExact();

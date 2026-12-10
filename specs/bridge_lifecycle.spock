@@ -39,6 +39,7 @@ const BUG_SKIP_ENTRY_EPOCH_CHECK: Bool;
 const BUG_SKIP_RESUME_EPOCH_CHECK: Bool;
 const BUG_VIEW_DRAINS_ERRORS: Bool;
 const BUG_SKIP_FRESH_ON_BASE_SWITCH: Bool;
+const BUG_EDIT_STREAM_KEEPS_EPOCH: Bool;
 
 // Which base message the session is currently editing (NoBase = standalone message).
 type BaseId = | NoBase | BaseA | BaseB
@@ -80,9 +81,9 @@ struct State {
     lost_action_error: Bool,
 }
 
-fn is_active_phase(p: ActPhase) -> Bool {
+fn is_active_in_epoch(p: ActPhase, target: Epoch) -> Bool {
     match p {
-        Suspended { .. } => true,
+        Suspended { launch_epoch, .. } => launch_epoch == target,
         _ => false,
     }
 }
@@ -107,8 +108,8 @@ impl State {
         }
     }
 
-    fn any_act_active(self) -> Bool {
-        any a: ActId { is_active_phase(self.acts[a]) }
+    fn any_current_epoch_act_active(self) -> Bool {
+        any a: ActId { is_active_in_epoch(self.acts[a], self.epoch) }
     }
 
     // bridge.ts:528 -- render() error draining rule:
@@ -148,8 +149,8 @@ impl State {
         }
     }
 
-    // bridge.ts:633-639 -- update() starts a new stream for the same message:
-    // bumps s.epoch += 1; typed values and state stay; renders at the new epoch.
+    // bridge.ts:633-644 -- update() starts a new stream for the same message:
+    // bumps s.epoch += 1, clears s.queue and s.actionErrors, and isolates runtime via adopt().
     action view_stream_reset(self) -> State {
         require self.has_rendered && !self.forgotten;
         require self.epoch < MAX_EPOCH;
@@ -159,7 +160,33 @@ impl State {
             ..self,
             epoch: next_epoch,
             done: finish_stream,
-            pending_runtime_errors: self.pending_after_render(next_epoch),
+            queue: [],
+            action_errors: false,
+            pending_runtime_errors: false,
+        }
+    }
+
+    // bridge.ts:762-778 -- view(message, patchChunk, false, base) starts a streaming edit patch
+    // over a settled or active session: advances epoch, clears queue, isolates runtime, sets done=false.
+    action view_edit_stream(self) -> State {
+        require self.has_rendered && !self.forgotten;
+        require self.done || self.queue.len() > 0 || self.any_current_epoch_act_active();
+        if BUG_EDIT_STREAM_KEEPS_EPOCH {
+            Self {
+                ..self,
+                done: false,
+            }
+        } else {
+            require self.epoch < MAX_EPOCH;
+            let next_epoch = self.epoch + 1;
+            Self {
+                ..self,
+                epoch: next_epoch,
+                done: false,
+                queue: [],
+                action_errors: false,
+                pending_runtime_errors: false,
+            }
         }
     }
 
@@ -189,7 +216,7 @@ impl State {
                     pending_runtime_errors: self.pending_after_render(next_epoch),
                 }
             } else {
-                // freshInteractiveState() resets runtime and actionErrors, bumps epoch;
+                // freshInteractiveState() resets queue, runtime and actionErrors, bumps epoch;
                 // runtime.adopt(from.exportState()) installs only next_base's state.
                 Self {
                     ..self,
@@ -197,13 +224,14 @@ impl State {
                     done: true,
                     has_rendered: true,
                     merged: next_base,
+                    queue: [],
                     runtime_origins: {next_base},
                     pending_runtime_errors: false,
                     action_errors: false,
                 }
             }
         } else if same_base {
-            // Revised patch over the same base: keeps edited state, update() bumps epoch.
+            // Revised patch over the same base: keeps edited state, update() bumps epoch and clears queue.
             require self.epoch < MAX_EPOCH;
             let next_epoch = self.epoch + 1;
             Self {
@@ -211,7 +239,9 @@ impl State {
                 epoch: next_epoch,
                 done: true,
                 has_rendered: true,
-                pending_runtime_errors: self.pending_after_render(next_epoch),
+                queue: [],
+                action_errors: false,
+                pending_runtime_errors: false,
             }
         } else {
             // First render of an edit session directly over next_base: adopt() without reset.
@@ -237,6 +267,7 @@ impl State {
             has_rendered: false,
             forgotten: true,
             merged: NoBase,
+            queue: [],
             runtime_origins: {},
             pending_runtime_errors: false,
             action_errors: false,
@@ -254,14 +285,15 @@ impl State {
         }
     }
 
-    // bridge.ts:672-733, runtime.ts:239-261 -- runAct() dequeues once prior queue tail settles,
-    // runs the synchronous turn up to `await s.runtime.step(...)` (setting s.actingEpoch,
-    // clearing s.actionErrors, optionally pushing a runtime error), and suspends.
+    // bridge.ts:672-733, runtime.ts:239-261 -- runAct() dequeues once the current epoch's prior
+    // queue tail settles (new epochs clear s.queue so they never wait behind abandoned old tools).
     action start_act(self, a: ActId) -> State {
         require let Queued { launch_epoch } = self.acts[a];
-        require self.queue.len() > 0 && self.queue.head() == a;
-        require BUG_SKIP_QUEUE || !self.any_act_active();
-        let next_queue = self.queue.tail();
+        let in_queue = self.queue.len() > 0 && self.queue.head() == a;
+        let dropped_by_reset = !in_queue && launch_epoch < self.epoch;
+        require in_queue || dropped_by_reset;
+        require BUG_SKIP_QUEUE || dropped_by_reset || !self.any_current_epoch_act_active();
+        let next_queue = if in_queue { self.queue.tail() } else { self.queue };
         if !BUG_SKIP_ENTRY_EPOCH_CHECK && launch_epoch != self.epoch {
             // bridge.ts:696 -- stale queued act aborts without touching state or actionErrors.
             Self {
@@ -312,7 +344,7 @@ impl State {
         } else {
             // bridge.ts:741-750 -- commits state mutation, moves runtime.takeErrors() into
             // s.actionErrors, clears s.actingEpoch, and rerenders.
-            let is_stale = launch_epoch < self.epoch;
+            let is_stale = launch_epoch < self.epoch || !self.done;
             let lost_err = launch_epoch == self.epoch && emitted_err && !self.pending_runtime_errors;
             Self {
                 ..self,
@@ -333,6 +365,7 @@ impl State {
             self.view_stream(),
             self.view_render(),
             self.view_stream_reset(),
+            self.view_edit_stream(),
             self.view_edit_base(),
             self.forget(),
             any a: ActId {
@@ -347,9 +380,10 @@ impl State {
 
     // --- Safety Invariants ---
 
-    // 1. Queue serialization: at most one runAct() body executes at a time on a session.
+    // 1. Per-epoch queue serialization: at most one runAct() body executes at a time in the
+    //    current epoch (abandoned old-epoch tools may still be finishing in the background).
     fn single_active_act(self) -> Bool {
-        { a for a: ActId if is_active_phase(self.acts[a]) }.len() <= 1
+        { a for a: ActId if is_active_in_epoch(self.acts[a], self.epoch) }.len() <= 1
     }
 
     // 2. Epoch isolation: no stale act() (launchEpoch < session.epoch) ever commits a
@@ -379,11 +413,11 @@ impl State {
         }
     }
 
-    // 5. actingEpoch consistency: Session.actingEpoch equals the active act's launchEpoch
-    //    precisely when an act is executing.
+    // 5. actingEpoch consistency: when an act is active in the current epoch, actingEpoch
+    //    equals self.epoch; when actingEpoch is Some(e), some suspended act has launch_epoch == e.
     fn acting_epoch_matches_active(self) -> Bool {
         match self.acting_epoch {
-            None => !self.any_act_active(),
+            None => !self.any_current_epoch_act_active(),
             Some(e) => any a: ActId {
                 match self.acts[a] {
                     Suspended { launch_epoch, .. } => launch_epoch == e,
@@ -410,6 +444,7 @@ model bridge_safe {
     const BUG_SKIP_RESUME_EPOCH_CHECK = false;
     const BUG_VIEW_DRAINS_ERRORS = false;
     const BUG_SKIP_FRESH_ON_BASE_SWITCH = false;
+    const BUG_EDIT_STREAM_KEEPS_EPOCH = false;
     init = State::init;
     next = State::next;
     invariants = [
@@ -467,4 +502,13 @@ model bug_base_switch_retains_state {
     const MAX_EPOCH = 2;
     const BUG_SKIP_FRESH_ON_BASE_SWITCH = true;
     expect = invariant(State::no_stale_base_state);
+}
+
+// Negative test 6: starting a streaming edit without bumping epoch lets a pending act commit while streaming.
+model bug_edit_stream_keeps_epoch {
+    ..bridge_safe;
+    type ActId = {a1, a2};
+    const MAX_EPOCH = 2;
+    const BUG_EDIT_STREAM_KEEPS_EPOCH = true;
+    expect = invariant(State::no_stale_commit);
 }

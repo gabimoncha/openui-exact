@@ -16,7 +16,7 @@ import type { AdapterMap, LibraryFunction, OpenUILibrary, OpenUISpec } from './t
 export const DEFAULT_LIBRARY_ID = 'openui-exact';
 export const DEFAULT_LIBRARY_VERSION = '0.1.0';
 /** The prefix of the default library's leaf views in `ViewType`. */
-export const DEFAULT_LIBRARY_VIEWS = 'Default';
+const DEFAULT_LIBRARY_VIEWS = 'Default';
 
 /** Every component's adapter, by view group. */
 export const defaultAdapters: AdapterMap<DefaultProps> = {

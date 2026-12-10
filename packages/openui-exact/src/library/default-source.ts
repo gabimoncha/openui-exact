@@ -18,13 +18,7 @@ import { drawingAdapters } from './adapters/drawing.ts';
 import { formsAdapters } from './adapters/forms.ts';
 import { layoutAdapters } from './adapters/layout.ts';
 import { textAdapters } from './adapters/text.ts';
-import {
-  DEFAULT_LIBRARY_ID,
-  DEFAULT_LIBRARY_VERSION,
-  DEFAULT_LIBRARY_VIEWS,
-  defaultAddedComponents,
-  type DefaultAddedName,
-} from './default-spec.ts';
+import { DEFAULT_SPEC_META, defaultAddedComponents, type DefaultAddedName } from './default-spec.ts';
 import type { DefaultProps } from './generated/default.ts';
 import { extendLibrary, fromLangCore } from './library.ts';
 import type { Adapter, AdapterMap, OpenUILibrary } from './types.ts';
@@ -45,13 +39,9 @@ const defaultAdapters: AdapterMap<DefaultProps> = {
 export function buildDefaultLibrary(): OpenUILibrary {
   const base = createLibrary({ root: 'Col', components: intelligentComponents, functions, componentGroups });
   const { TabItem: _t, Tabs: _ts, AccordionItem: _a, Accordion: _as, ...baseAdapters } = defaultAdapters;
-  const intelligentUI = fromLangCore<Omit<DefaultProps, DefaultAddedName>>(
-    base,
-    { id: DEFAULT_LIBRARY_ID, version: DEFAULT_LIBRARY_VERSION, views: DEFAULT_LIBRARY_VIEWS },
-    baseAdapters,
-  );
+  const intelligentUI = fromLangCore<Omit<DefaultProps, DefaultAddedName>>(base, DEFAULT_SPEC_META, baseAdapters);
   return extendLibrary(intelligentUI, {
-    id: DEFAULT_LIBRARY_ID,
+    id: DEFAULT_SPEC_META.id,
     components: {
       add: defaultAddedComponents.map((component) => ({
         component,

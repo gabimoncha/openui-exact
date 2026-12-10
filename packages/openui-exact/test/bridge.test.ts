@@ -639,6 +639,31 @@ describe('assertValidView', () => {
     const orphan = structuredClone(base);
     orphan.nodes[0]!.childCount = 0;
     expect(() => assertValidView(orphan)).toThrow(/orphan node/);
+
+    // Bug: a disconnected cycle at depth 2**53 passed a linear check because (2**53) + 1 === 2**53.
+    const cyclic = structuredClone(base);
+    const huge = 2 ** 53;
+    const a = {
+      ...cyclic.nodes[0]!,
+      id: 'cycA',
+      testId: 'm:cycA',
+      parent: 'cycB',
+      depth: huge,
+      container: true,
+      childStart: cyclic.nodes.length + 1,
+      childCount: 1,
+      family: '' as const,
+      props: -1,
+    };
+    const b = {
+      ...a,
+      id: 'cycB',
+      testId: 'm:cycB',
+      parent: 'cycA',
+      childStart: cyclic.nodes.length,
+    };
+    cyclic.nodes.push(a, b);
+    expect(() => assertValidView(cyclic)).toThrow(/invalid depth|orphan node/);
   });
 });
 
@@ -704,5 +729,31 @@ describe('onTrace', () => {
     expect(calls).toBe(1);
     expect(ack.ok).toBe(true);
     expect(bridge.view('t', prog, true).events.map((e) => e.message)).toEqual(['done']);
+  });
+
+  // Bug: an async rejecting onTrace callback escaped the sync try/catch as an unhandled rejection.
+  test('an async rejecting onTrace callback is absorbed without unhandled rejections', async () => {
+    const rejections: unknown[] = [];
+    const onUnhandled = (reason: unknown) => {
+      rejections.push(reason);
+    };
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      const bridge = createOpenUIBridge({
+        library: fixturesLibrary,
+        tools: async () => ({ ok: true }),
+        onTrace: async () => {
+          throw new Error('async-trace-boom');
+        },
+      });
+      const prog = ['root = Stack([go])', 'm = Mutation("save", {})', 'go = Button("Go", @Run(m))'].join('\n');
+      const v = bridge.view('t', prog, true);
+      const ack = await press(bridge, v, 'go');
+      await Bun.sleep(10);
+      expect(ack.ok).toBe(true);
+      expect(rejections).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });

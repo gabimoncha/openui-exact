@@ -25,7 +25,7 @@
 // writes, so it runs with every generated file deleted.
 import { resolve } from 'node:path';
 import fixturesSpec from '../fixtures/spec/1.0/library.json';
-import { buildDefaultSpec } from '../packages/openui-exact/src/library/default-spec.ts';
+import { buildDefaultSpec, FIXTURES_CONTAINERS } from '../packages/openui-exact/src/library/default-spec.ts';
 import { defineLibrary, generatePrompt } from '../packages/openui-exact/src/library/library.ts';
 import type { OpenUILibrary, OpenUISpec } from '../packages/openui-exact/src/library/types.ts';
 import { PACKAGE, ROOT } from './exact.ts';
@@ -33,7 +33,6 @@ import { emit, finish, formatAll, header } from './gen-util.ts';
 
 type Json = Record<string, unknown>;
 
-const FIXTURES_CONTAINERS = new Set(['Stack', 'Card', 'Form']);
 const rawFixturesSpec = fixturesSpec as unknown as OpenUISpec;
 const fixturesSource = defineLibrary(
   rawFixturesSpec,

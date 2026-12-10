@@ -147,8 +147,10 @@ describe('simulation: deterministic multi-step OpenUIBridge schedules', () => {
       await withSeedAsync(seed, 'DST 50-step schedule', async (rng) => {
         let nextGateId = 1;
         let nextActId = 1;
+        let epoch = 0;
         let activeTools = 0;
-        let maxConcurrentTools = 0;
+        let overlapDetected = false;
+        const activeByEpoch = new Map<number, number>();
         const gates: Gate[] = [];
         const toolOrder: number[] = [];
 
@@ -156,10 +158,12 @@ describe('simulation: deterministic multi-step OpenUIBridge schedules', () => {
           library: simLibrary,
           verify: true,
           tools: async (tool, args) => {
-            // Strict serial execution invariant: never overlap tool bodies on the same session.
-            expect(activeTools).toBe(0);
+            const launchedEpoch = epoch;
+            const prev = activeByEpoch.get(launchedEpoch) ?? 0;
+            // Record same-epoch overlap outside the tool body so runtime cannot catch it as a tool error.
+            if (prev > 0) overlapDetected = true;
+            activeByEpoch.set(launchedEpoch, prev + 1);
             activeTools += 1;
-            maxConcurrentTools = Math.max(maxConcurrentTools, activeTools);
             const gate = createGate(nextGateId++, tool, args);
             gates.push(gate);
             toolOrder.push(gate.id);
@@ -167,6 +171,9 @@ describe('simulation: deterministic multi-step OpenUIBridge schedules', () => {
               return await gate.promise;
             } finally {
               activeTools -= 1;
+              const cur = (activeByEpoch.get(launchedEpoch) ?? 1) - 1;
+              if (cur <= 0) activeByEpoch.delete(launchedEpoch);
+              else activeByEpoch.set(launchedEpoch, cur);
             }
           },
         });
@@ -195,7 +202,6 @@ describe('simulation: deterministic multi-step OpenUIBridge schedules', () => {
 
         // Active target session state tracked by the harness.
         const MSG = 'sim';
-        let epoch = 0;
         let standaloneSeq = 0;
         let patchSeq = 0;
         let mode: 'none' | 'standalone' | 'edit' = 'none';
@@ -255,6 +261,7 @@ describe('simulation: deterministic multi-step OpenUIBridge schedules', () => {
           if (prevExisted) await bumpEpoch();
           mode = 'standalone';
           activeBase = '';
+          lastMergedBase = '';
           hadStandalone = true;
           activeTag = tag;
           fullText = makeProgram(tag, `m_${tag}`);
@@ -339,6 +346,7 @@ describe('simulation: deterministic multi-step OpenUIBridge schedules', () => {
           patchSeq += 1;
           const patch = makePatch(targetBase, patchSeq);
           if (rng.bool(0.5)) {
+            if (done || tracked.some((t) => !t.settled && !t.abortedByEpoch)) await bumpEpoch();
             mode = 'edit';
             activeBase = targetBase;
             activeTag = targetBase;
@@ -448,7 +456,7 @@ describe('simulation: deterministic multi-step OpenUIBridge schedules', () => {
           // After every single step, ensure baseA and baseB were never mutated by edit sessions.
           expect(stateMap(bridge.view('baseA', baseAProg, true))).toEqual(expectedBaseAState);
           expect(stateMap(bridge.view('baseB', baseBProg, true))).toEqual(expectedBaseBState);
-          expect(maxConcurrentTools).toBeLessThanOrEqual(1);
+          expect(overlapDetected).toBe(false);
         }
 
         // Drain any remaining pending gates at schedule end and verify all tracked acts settle cleanly.
@@ -462,7 +470,7 @@ describe('simulation: deterministic multi-step OpenUIBridge schedules', () => {
         await Promise.all(tracked.map((t) => t.promise));
         checkSettledActs();
         expect(activeTools).toBe(0);
-        expect(maxConcurrentTools).toBeLessThanOrEqual(1);
+        expect(overlapDetected).toBe(false);
       });
     }
   });

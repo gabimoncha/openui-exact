@@ -625,17 +625,40 @@ describe('act serialization, epochs, error drain, and adopt reset', () => {
     expect(bridge.view('m', nextProg, true).errors).toEqual([]);
   });
 
-  // Bug: streaming an edit patch over an already-settled session kept s.done=true so act() was not refused.
-  test('streaming an edit patch over a settled session refuses act() until settled', async () => {
-    const bridge = createOpenUIBridge({ library });
-    const base = '$x = "a"\nroot = Stack([Text($x), pick])\npick = Button("Pick", @Set($x, "b"))\n';
+  // Bug: streaming an edit patch over a settled session kept the old epoch/queue so an in-flight mutation
+  // could write into the replacement edit and a press during streaming could run after settle.
+  test('streaming an edit patch over a settled session cancels pending mutations and refuses presses immediately', async () => {
+    const slow = Promise.withResolvers<unknown>();
+    const bridge = createOpenUIBridge({ library, tools: () => slow.promise });
+    const base =
+      '$x = "a"\n' +
+      'root = Stack([Text($x), go, ping])\n' +
+      'm = Mutation("save", {})\n' +
+      'go = Button("Go", Action([@Run(m), @Set($x, "old-mutated")]))\n' +
+      'ping = Button("Ping", @ToAssistant("ping"))\n';
     bridge.view('b', base, true);
     const settled = bridge.view('e', 'extra = Text("1")\n', true, 'b');
+
+    // Launch a pending mutation on the settled edit, then start streaming a replacement patch.
+    const pendingOld = bridge.act('e', byComponent(settled, 'go').id, 'press', '');
+    await turns();
     const streaming = bridge.view('e', 'extra = Text("2', false, 'b');
     expect(streaming.nodes.every((n) => n.disabled)).toBe(true);
-    const ack = await bridge.act('e', byComponent(settled, 'pick').id, 'press', '');
-    expect(ack.ok).toBe(false);
-    expect(ack.error).toContain('stream to end');
+
+    // A press during streaming must fail immediately rather than queuing behind the old mutation.
+    const duringStream = await bridge.act('e', byComponent(settled, 'ping').id, 'press', '');
+    expect(duringStream.ok).toBe(false);
+    expect(duringStream.error).toContain('stream to end');
+
+    // Releasing the old mutation while streaming must abort and never apply @Set($x, "old-mutated").
+    slow.resolve({ ok: true });
+    const oldAck = await pendingOld;
+    expect(oldAck.ok).toBe(false);
+
+    // Settling the replacement patch must keep $x = "a" and zero spurious @ToAssistant events.
+    const after = bridge.view('e', 'extra = Text("1")\n', true, 'b');
+    expect(state(after)).toEqual({ $x: 'a' });
+    expect(after.events).toEqual([]);
   });
 
   // Bug: edit(baseA) -> standalone -> edit(baseA) kept stale s.merged and leaked standalone $variables.

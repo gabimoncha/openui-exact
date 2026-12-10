@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createOpenUIBridge, defaultLibrary, type OpenUIView, type UINode } from '../src/index.ts';
 import { gapOf, layoutAdapters, spaceOf } from '../src/library/adapters/layout.ts';
-import { textAdapters } from '../src/library/adapters/text.ts';
+import { plainInline, plainMarkdown, textAdapters } from '../src/library/adapters/text.ts';
 
 const EXAMPLES = resolve(import.meta.dir, '../../../fixtures/upstream/openui/intelligent-ui/Examples');
 const example = (name: string) =>
@@ -181,5 +181,58 @@ describe('Markdown', () => {
       '# Day trips\n\n#travel tips\n\nUse 2 * 3 * 4, *.ts, src/*.js, a * b, *.ts and Belém.',
     );
     expect(textRow(ui, byType(ui, 'Text')[0]!)?.text).toBe('5 * 3 and bold and *.ts and Belém');
+  });
+
+  // Catches: ReDoS, dropped arithmetic/globs/inline-code/hashtags, or lost line breaks in terminal Markdown stripping.
+  test('plainInline and plainMarkdown property fuzzer preserves literals, line structure, and linear time', () => {
+    let s = 0x517cc1b7;
+    const next = () => {
+      s = (s + 0x6d2b79f5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = <T>(arr: readonly T[]): T => arr[Math.floor(next() * arr.length)]!;
+    const atoms = [
+      '2 * 3 * 4',
+      '*.ts',
+      'src/*.js',
+      '`a * b`',
+      '`*.tsx`',
+      '*Belém*',
+      '**bold**',
+      '[link](https://example.com)',
+      '[a](b) [c](d)',
+      '[[[[nested',
+      '***',
+      'hello_world',
+      '#hashtag',
+      '€42',
+    ];
+    const prefixes = ['', '## ', '### ', '- ', '* ', '> ', '1. ', '#tag '];
+
+    const t0 = performance.now();
+    for (let i = 0; i < 150; i++) {
+      const lineCount = 1 + Math.floor(next() * 6);
+      const lines: string[] = [];
+      for (let l = 0; l < lineCount; l++) {
+        const prefix = pick(prefixes);
+        const body = Array.from({ length: 1 + Math.floor(next() * 4) }, () => pick(atoms)).join(' ');
+        lines.push(`${prefix}${body}`);
+      }
+      const doc = lines.join('\n');
+      const out = plainMarkdown(doc);
+      expect(typeof out).toBe('string');
+      expect(out.split('\n').length).toBe(lineCount);
+      expect(plainInline('2 * 3 * 4 and *.ts and `a * b`')).toBe('2 * 3 * 4 and *.ts and a * b');
+      if (doc.includes('2 * 3 * 4')) expect(out).toContain('2 * 3 * 4');
+      if (doc.includes('*.ts')) expect(out).toContain('*.ts');
+      if (doc.includes('`a * b`')) expect(out).toContain('a * b');
+      if (lines.some((line) => line.startsWith('#tag '))) expect(out).toContain('#tag ');
+    }
+    // Pathological backtracking probe must complete well under 100 ms.
+    const hostile = `${'['.repeat(400)}a${']('.repeat(200)}x`;
+    expect(typeof plainInline(hostile)).toBe('string');
+    expect(performance.now() - t0).toBeLessThan(500);
   });
 });

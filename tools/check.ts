@@ -73,28 +73,87 @@ const DELIBERATE_ERRORS = new Set([
 type Result = { ok: boolean; out: string };
 
 async function spawnAsync(cmd: string[], cwd = ROOT, extra: Record<string, string | undefined> = {}): Promise<Result> {
-  const proc = Bun.spawn(cmd, { cwd, env: { ...env, ...extra }, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
-  const [code, stdout, stderr] = await Promise.all([
-    proc.exited,
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  return { ok: code === 0, out: (stdout + stderr).trim() };
+  try {
+    const proc = Bun.spawn(cmd, { cwd, env: { ...env, ...extra }, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
+    const [code, stdout, stderr] = await Promise.all([
+      proc.exited,
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]);
+    return { ok: code === 0, out: (stdout + stderr).trim() };
+  } catch (error) {
+    return { ok: false, out: error instanceof Error ? error.message : String(error) };
+  }
 }
 
 function spawn(cmd: string[], cwd = ROOT, extra: Record<string, string | undefined> = {}): Result {
-  const proc = Bun.spawnSync(cmd, { cwd, env: { ...env, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
-  return { ok: proc.exitCode === 0, out: (proc.stdout.toString() + proc.stderr.toString()).trim() };
+  try {
+    const proc = Bun.spawnSync(cmd, { cwd, env: { ...env, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
+    return { ok: proc.exitCode === 0, out: (proc.stdout.toString() + proc.stderr.toString()).trim() };
+  } catch (error) {
+    return { ok: false, out: error instanceof Error ? error.message : String(error) };
+  }
 }
 
-/** `contract build --json --errors-only` prints `[]` when clean. It can build Exact's compiler on a cold checkout. */
+type ContractDiag = { id: string; severity: string; message: string; file?: string; line?: number };
+
+function parseContractDiags(out: string): ContractDiag[] | null {
+  const at = out.lastIndexOf('\n[');
+  const json = at >= 0 ? out.slice(at + 1) : out.trim();
+  try {
+    const parsed = JSON.parse(json);
+    return Array.isArray(parsed) ? (parsed as ContractDiag[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Compiles `app.contract` and fails on any error or any non-zod warning.
+ * It can build Exact's compiler on a cold checkout.
+ */
 function contractBuild(cwd: string): Promise<Result> {
   return withLock('contract build (check)', () => {
-    const result = spawn(
-      [bun, resolve(cwd, 'exact.mjs'), 'contract', 'build', 'app.contract', '--json', '--errors-only'],
-      cwd,
+    const result = spawn([bun, resolve(cwd, 'exact.mjs'), 'contract', 'build', 'app.contract', '--json'], cwd);
+    const diags = parseContractDiags(result.out);
+    if (!diags) return { ok: false, out: result.out };
+    const bad = diags.filter((d) => d.severity === 'error' || !String(d.file ?? '').startsWith('zod@'));
+    return {
+      ok: result.ok && bad.length === 0,
+      out: bad.map((d) => `${d.file ?? ''}:${d.line ?? 0} [${d.id}] ${d.message}`).join('\n'),
+    };
+  });
+}
+
+/** Compiles every gallery frame in `apps/demo/frames/*.contract` and fails on any error or warning. */
+async function contractFrames(): Promise<Result> {
+  const framesDir = resolve(DEMO, 'frames');
+  const frames = (await files('*.contract', framesDir)).sort();
+  if (!frames.length) return { ok: true, out: 'no frames' };
+  const compiler = resolve(exact, 'target/debug/contract');
+  const cmdFor = (file: string) =>
+    existsSync(compiler)
+      ? [compiler, 'build', file, '--json']
+      : [bun, resolve(DEMO, 'exact.mjs'), 'contract', 'build', file, '--json'];
+  return withLock('contract frames (check)', async () => {
+    const results = await Promise.all(
+      frames.map(async (file) => ({ file, res: await spawnAsync(cmdFor(file), framesDir) })),
     );
-    return { ok: result.ok && result.out.endsWith('[]'), out: result.out };
+    const problems: string[] = [];
+    for (const { file, res } of results) {
+      const diags = parseContractDiags(res.out);
+      if (!diags) {
+        problems.push(`${file}: ${res.out}`);
+        continue;
+      }
+      const bad = diags.filter((d) => d.severity === 'error' || !String(d.file ?? '').startsWith('zod@'));
+      for (const d of bad) problems.push(`${file}:${d.line ?? 0} [${d.id}] ${d.message}`);
+      if (!res.ok && bad.length === 0) problems.push(`${file}: ${res.out}`);
+    }
+    return {
+      ok: problems.length === 0,
+      out: problems.length ? problems.join('\n') : `${frames.length} frames`,
+    };
   });
 }
 
@@ -376,6 +435,89 @@ async function spockCheck(): Promise<Result> {
   return spawnAsync([...resolveSpock(), 'test', 'specs']);
 }
 
+/** Detects TS import cycles and layer-boundary violations in `packages/openui-exact/src/`. */
+async function cyclesCheck(): Promise<Result> {
+  const srcRoot = resolve(PACKAGE, 'src');
+  const all = (await files('**/*.ts', srcRoot)).map((f) => resolve(srcRoot, f)).sort();
+  const transpiler = new Bun.Transpiler({ loader: 'ts' });
+  const graph = new Map<string, string[]>();
+  const problems: string[] = [];
+
+  for (const file of all) {
+    const source = await Bun.file(file).text();
+    const rel = relative(srcRoot, file);
+    const layer = rel.split('/')[0] ?? '';
+    const deps: string[] = [];
+    for (const imp of transpiler.scanImports(source)) {
+      if (!imp.path.startsWith('.')) continue;
+      const target = resolve(dirname(file), imp.path);
+      const resolved = existsSync(target) ? target : existsSync(`${target}.ts`) ? `${target}.ts` : null;
+      if (!resolved || !resolved.endsWith('.ts')) continue;
+      deps.push(resolved);
+      const targetLayer = relative(srcRoot, resolved).split('/')[0] ?? '';
+      if ((layer === 'wire' || layer === 'runtime') && (targetLayer === 'bridge' || targetLayer === 'library')) {
+        problems.push(`${rel} imports forbidden layer ${relative(srcRoot, resolved)}`);
+      }
+    }
+    graph.set(file, deps);
+  }
+
+  const state = new Map<string, 1 | 2>();
+  const stack: string[] = [];
+  const visit = (node: string) => {
+    state.set(node, 1);
+    stack.push(node);
+    for (const next of graph.get(node) ?? []) {
+      const s = state.get(next);
+      if (s === 1) {
+        const at = stack.indexOf(next);
+        const cycle = [...stack.slice(at), next].map((p) => relative(srcRoot, p)).join(' -> ');
+        problems.push(`import cycle: ${cycle}`);
+      } else if (!s) {
+        visit(next);
+      }
+    }
+    stack.pop();
+    state.set(node, 2);
+  };
+  for (const file of all) if (!state.has(file)) visit(file);
+
+  return {
+    ok: problems.length === 0,
+    out: problems.length ? problems.join('\n') : `${all.length} files, 0 cycles`,
+  };
+}
+
+/** Contract tests drive with `clock`, never `sleep()`. */
+async function noSleepCheck(): Promise<Result> {
+  const testFiles = [
+    resolve(DEMO, 'app.test.contract'),
+    ...(await files('tests/*.test.contract', DEMO)).map((f) => resolve(DEMO, f)),
+  ].sort();
+  const hits: string[] = [];
+  for (const file of testFiles) {
+    const lines = (await Bun.file(file).text()).split('\n');
+    lines.forEach((line, idx) => {
+      if (/^\s*\/\//.test(line)) return;
+      if (/\bsleep\s*\(/.test(line)) hits.push(`${relative(ROOT, file)}:${idx + 1}: ${line.trim()}`);
+    });
+  }
+  return { ok: hits.length === 0, out: hits.length ? hits.join('\n') : `${testFiles.length} test files` };
+}
+
+/** Every `[tasks.<name>]` in `mise.toml` must have a matching `package.json` script. */
+async function taskParityCheck(): Promise<Result> {
+  const mise = await Bun.file(resolve(ROOT, 'mise.toml')).text();
+  const pkg = (await Bun.file(resolve(ROOT, 'package.json')).json()) as { scripts?: Record<string, string> };
+  const scripts = new Set(Object.keys(pkg.scripts ?? {}));
+  const tasks = [...mise.matchAll(/^\[tasks\.(?:"([^"]+)"|([A-Za-z0-9:_-]+))\]/gm)].map((m) => m[1] ?? m[2]!);
+  const missing = tasks.filter((t) => !scripts.has(t));
+  return {
+    ok: missing.length === 0,
+    out: missing.length ? `mise tasks missing in package.json: ${missing.join(', ')}` : `${tasks.length} tasks synced`,
+  };
+}
+
 const args = process.argv.slice(2);
 const fast = args.includes('--fast');
 const onlyAt = args.indexOf('--only');
@@ -392,6 +534,7 @@ const stepMap = new Map<string, () => Result | Promise<Result>>([
   ['build', () => spawnAsync([bun, 'run', 'build'])],
   ['telemetry', () => spawnAsync([bun, 'tools/check-telemetry.ts'])],
   ['contract', () => contractBuild(DEMO)],
+  ['contract-frames', contractFrames],
   ['contract-terminal', () => terminalBuild()],
   ['cargo-terminal', cargoTerminal],
   ['size', size],
@@ -406,6 +549,9 @@ const stepMap = new Map<string, () => Result | Promise<Result>>([
   ['fallow', fallowCheck],
   ['spock', spockCheck],
   ['eval-prompt', () => spawnAsync([bun, 'tools/eval-prompt.ts'])],
+  ['cycles', cyclesCheck],
+  ['no-sleep', noSleepCheck],
+  ['task-parity', taskParityCheck],
   ['links', () => spawnAsync([bun, 'tools/check-links.ts'])],
   ['pack', pack],
 ]);
@@ -461,6 +607,9 @@ const readOnly = [
   'fallow',
   'spock',
   'eval-prompt',
+  'cycles',
+  'no-sleep',
+  'task-parity',
   'links',
   ...(fast ? [] : ['telemetry']),
 ].filter(want);
@@ -468,14 +617,15 @@ const readOnly = [
 // `pack` builds `dist/` from clean sources via `prepack`, so when `pack` runs
 // it replaces `build` and runs BEFORE `size` and `tsc` so `size`'s web-build
 // cache keeps `dist/`'s exact mtime across consecutive `check` runs.
-// `size` (`web-build`) already compiles `app.contract`, writes `app.contract.d.ts`,
-// and type-checks `app.ts`, so the standalone `contract` step only runs when asked.
+// `contract` checks `app.contract` warnings (not just errors) and `contract-frames`
+// compiles every gallery frame in `apps/demo/frames/*.contract`.
 const runPack = !fast && want('pack');
 const heavy = fast
   ? ['build'].filter(want)
   : [
       ...(runPack ? ['pack'] : ['build']),
-      ...(only?.has('contract') ? ['contract'] : []),
+      'contract',
+      'contract-frames',
       'size',
       'contract-terminal',
       'cargo-terminal',

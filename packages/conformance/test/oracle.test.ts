@@ -160,11 +160,32 @@ describe('structural invariants (verify: true)', () => {
     const files = [...new Glob('fixtures/streams/*.jsonl').scanSync({ cwd: ROOT })].sort();
     for (const file of files) {
       const { header, chunks } = await readRecording(join(ROOT, file));
-      verifyStream(
-        recordingLibrary(file, header.library),
-        basename(file, '.jsonl'),
-        chunks.map((c) => c.text),
-      );
+      const lib = recordingLibrary(file, header.library);
+      const name = basename(file, '.jsonl');
+      const base = typeof header.base === 'string' && header.base !== '' ? header.base : '';
+      if (base) {
+        const baseRec = await readRecording(join(ROOT, 'fixtures/streams', `${base}.jsonl`));
+        const bridge = createOpenUIBridge({ library: lib, verify: true });
+        let baseText = '';
+        for (const chunk of baseRec.chunks) {
+          baseText += chunk.text;
+          bridge.view(base, baseText, false);
+        }
+        bridge.view(base, baseText, true);
+        let patchText = '';
+        for (const chunk of chunks) {
+          patchText += chunk.text;
+          bridge.view(name, patchText, false, base);
+        }
+        const finalView = bridge.view(name, patchText, true, base);
+        expect(finalView.nodes.length).toBeGreaterThan(5);
+      } else {
+        verifyStream(
+          lib,
+          name,
+          chunks.map((c) => c.text),
+        );
+      }
     }
     expect(files.length).toBeGreaterThan(0);
   });

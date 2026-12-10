@@ -9,9 +9,11 @@ import { children as nodes } from '../../vendor/intelligent-ui/lib/schemas.ts';
 import { extendLibrary, fromLangCore } from './library.ts';
 import type { Adapter, OpenUILibrary } from './types.ts';
 
-export const DEFAULT_LIBRARY_ID = 'openui-exact';
-export const DEFAULT_LIBRARY_VERSION = '0.1.0';
-export const DEFAULT_LIBRARY_VIEWS = 'Default';
+export const DEFAULT_SPEC_META = {
+  id: 'openui-exact',
+  version: '0.1.0',
+  views: 'Default',
+} as const;
 
 const TabItem = defineComponent({
   name: 'TabItem',
@@ -44,6 +46,8 @@ const Accordion = defineComponent({
 export const defaultAddedComponents = [TabItem, Tabs, AccordionItem, Accordion] as const;
 export type DefaultAddedName = 'TabItem' | 'Tabs' | 'AccordionItem' | 'Accordion';
 
+export const FIXTURES_CONTAINERS = new Set<string>(['Stack', 'Card', 'Form']);
+
 export const DEFAULT_CONTAINERS = new Set<string>([
   'Col',
   'Row',
@@ -69,13 +73,9 @@ const stubFor = (name: string): Adapter => (DEFAULT_CONTAINERS.has(name) ? conta
 export function buildDefaultSpec(): OpenUILibrary {
   const base = createLibrary({ root: 'Col', components: intelligentComponents, functions, componentGroups });
   const stubs = Object.fromEntries(Object.keys(base.components).map((name) => [name, stubFor(name)]));
-  const intelligentUI = fromLangCore(
-    base,
-    { id: DEFAULT_LIBRARY_ID, version: DEFAULT_LIBRARY_VERSION, views: DEFAULT_LIBRARY_VIEWS },
-    stubs,
-  );
+  const intelligentUI = fromLangCore(base, DEFAULT_SPEC_META, stubs);
   return extendLibrary(intelligentUI, {
-    id: DEFAULT_LIBRARY_ID,
+    id: DEFAULT_SPEC_META.id,
     components: {
       add: defaultAddedComponents.map((component) => ({ component, adapter: stubFor(component.name) })),
     },

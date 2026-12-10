@@ -30,31 +30,39 @@ function assertSlice(start: number, count: number, length: number, label: string
 
 function assertNodes(view: OpenUIView): void {
   const { nodes } = view;
-  if (nodes.length > 0) {
-    const root = nodes[0]!;
-    if (root.parent !== '') fail(`root node "${root.id}" has parent "${root.parent}", expected ""`);
-    if (root.depth !== 0) fail(`root node "${root.id}" has depth ${root.depth}, expected 0`);
-  }
+  if (nodes.length === 0) return;
+
+  const root = nodes[0]!;
+  if (root.parent !== '') fail(`root node "${root.id}" has parent "${root.parent}", expected ""`);
+  if (root.depth !== 0) fail(`root node "${root.id}" has depth ${root.depth}, expected 0`);
 
   const ids = new Set<string>();
   const testIds = new Set<string>();
-  const claimed = new Uint8Array(nodes.length);
-  if (nodes.length > 0) claimed[0] = 1;
-
   for (let i = 0; i < nodes.length; i++) {
     const node = nodes[i]!;
     if (ids.has(node.id)) fail(`duplicate node id "${node.id}"`);
     ids.add(node.id);
     if (testIds.has(node.testId)) fail(`duplicate node testId "${node.testId}"`);
     testIds.add(node.testId);
-
+    if (!Number.isInteger(node.depth) || node.depth < 0 || node.depth >= nodes.length) {
+      fail(`node "${node.id}" has invalid depth ${node.depth}`);
+    }
     if (!node.container && node.childCount !== 0) {
       fail(`non-container node "${node.id}" has childCount ${node.childCount}`);
     }
     assertSlice(node.childStart, node.childCount, nodes.length, `node "${node.id}" children`);
+    assertCompanionRef(view, node.id, node.family, node.props);
+  }
+
+  // BFS from root guarantees every node is reachable in a single acyclic tree.
+  const visited = new Uint8Array(nodes.length);
+  visited[0] = 1;
+  const queue: number[] = [0];
+  for (let head = 0; head < queue.length; head++) {
+    const node = nodes[queue[head]!]!;
     for (let c = node.childStart; c < node.childStart + node.childCount; c++) {
-      if (claimed[c]) fail(`overlapping child range at index ${c} from parent "${node.id}"`);
-      claimed[c] = 1;
+      if (visited[c]) fail(`overlapping child range at index ${c} from parent "${node.id}"`);
+      visited[c] = 1;
       const child = nodes[c]!;
       if (child.parent !== node.id) {
         fail(`child "${child.id}" at index ${c} has parent "${child.parent}", expected "${node.id}"`);
@@ -62,12 +70,11 @@ function assertNodes(view: OpenUIView): void {
       if (child.depth !== node.depth + 1) {
         fail(`child "${child.id}" at index ${c} has depth ${child.depth}, expected ${node.depth + 1}`);
       }
+      queue.push(c);
     }
-
-    assertCompanionRef(view, node.id, node.family, node.props);
   }
   for (let i = 1; i < nodes.length; i++) {
-    if (!claimed[i]) fail(`orphan node "${nodes[i]!.id}" at index ${i} is not reachable from root`);
+    if (!visited[i]) fail(`orphan node "${nodes[i]!.id}" at index ${i} is not reachable from root`);
   }
 }
 

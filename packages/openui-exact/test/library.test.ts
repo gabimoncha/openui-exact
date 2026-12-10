@@ -5,6 +5,7 @@ import { z } from 'zod/v4';
 import { createOpenUIBridge } from '../src/bridge/bridge.ts';
 import { defaultLibrary } from '../src/library/default.ts';
 import { buildDefaultLibrary } from '../src/library/default-source.ts';
+import { DEFAULT_CONTAINERS, FIXTURES_CONTAINERS } from '../src/library/default-spec.ts';
 import { fixturesLibrary } from '../src/library/fixtures.ts';
 import { extendLibrary, generatePrompt } from '../src/library/library.ts';
 import type { OpenUILibrary } from '../src/library/types.ts';
@@ -86,4 +87,16 @@ describe('extendLibrary remove', () => {
     expect(shipped.spec.components.G?.signature).not.toContain('Circle');
     expect(generatePrompt(shipped)).not.toMatch(/\bCircle\b/);
   });
+});
+
+const containersOf = (lib: OpenUILibrary) =>
+  Object.entries(lib.adapters)
+    .filter(([, adapter]) => adapter.container)
+    .map(([name]) => name)
+    .sort();
+
+// Bug: gen-library container sets could drift from runtime adapters when a component changes container status.
+test('generator container metadata matches runtime library adapters exactly', () => {
+  expect([...DEFAULT_CONTAINERS].sort()).toEqual(containersOf(defaultLibrary));
+  expect([...FIXTURES_CONTAINERS].sort()).toEqual(containersOf(fixturesLibrary));
 });

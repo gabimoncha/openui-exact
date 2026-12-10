@@ -31,6 +31,14 @@
             "message": "openui-exact must stay host-agnostic and never touch DOM globals."
           }
         ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "globalThis",
+            "property": "structuredClone",
+            "message": "Hermes lacks structuredClone; clone plain data explicitly or via JSON."
+          }
+        ],
         "no-restricted-imports": [
           "error",
           {

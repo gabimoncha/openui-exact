@@ -591,13 +591,8 @@ describe('property: numeric and adapter finiteness invariants', () => {
           if (i > 0) expect(ticks[i]!).toBeGreaterThan(ticks[i - 1]!);
         }
         if (Number.isFinite(min) && Number.isFinite(max) && max > min) {
+          expect(ticks[0]!).toBeLessThanOrEqual(min);
           expect(ticks.at(-1)!).toBeGreaterThanOrEqual(max);
-          // When min is negative and tiny relative to max, min / step can underflow to -0 in IEEE-754
-          // (so ticks[0] becomes 0); otherwise ticks[0] covers min.
-          const step = ticks[1]! - ticks[0]!;
-          if (min >= 0 || min / step !== 0) {
-            expect(ticks[0]!).toBeLessThanOrEqual(min);
-          }
         }
       });
     }

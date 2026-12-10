@@ -288,7 +288,10 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
   const emitTrace = options.onTrace
     ? (event: BridgeTraceEvent): void => {
         try {
-          options.onTrace!(event);
+          const result: unknown = options.onTrace!(event);
+          if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
+            void Promise.resolve(result).catch(() => {});
+          }
         } catch {
           // Diagnostic callbacks must never alter bridge control flow or action results.
         }
@@ -779,8 +782,17 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       }
       if (!done) {
         // The previous page stays while the patch streams (language.md §7),
-        // its controls disabled as a streaming message's are (§4.6). The copy
-        // is kept, so an unchanged base returns the same object.
+        // its controls disabled as a streaming message's are (§4.6). Advance
+        // the epoch and isolate runtime if the session was settled or active
+        // so an in-flight mutation cannot write into or queue past the edit.
+        if (s.done || s.queue !== null || s.actingEpoch !== null) {
+          s.epoch += 1;
+          s.queue = null;
+          s.actionErrors = [];
+          const saved = s.runtime.exportState();
+          s.runtime = createRuntime(library, { tools: makeTools(message) });
+          s.runtime.adopt(saved);
+        }
         s.done = false;
         const previous = sessions.get(base)?.snapshot;
         if (!previous) return update(message, '', false);

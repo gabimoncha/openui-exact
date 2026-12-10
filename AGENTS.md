@@ -40,6 +40,7 @@ Each task has a `bun run` twin with the same name, for a clone without mise.
 - Adding a component, a library, or a bridge or runtime feature: `docs/agents/architecture.md`.
 - Running, driving, or measuring the demo on a host: `docs/agents/dev-runtime.md`.
 - Changing a lint or format rule, a git hook, an e2e journey, or `agent:smoke`: `docs/agents/checks.md`.
+- Reviewing a diff or hardening bridge, runtime, or host behavior: `docs/agents/review.md`.
 - Writing a system prompt, or checking OpenUI Lang a model wrote: `docs/prompting.md`.
 
 ## Project map

@@ -4,7 +4,7 @@
 // this repo reads Exact from `vendor/exact`; a linked git worktree without its
 // own copy reads the main checkout's, as Exact's launcher does.
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 
 export const ROOT = resolve(import.meta.dir, '..');
 export const DEMO = resolve(ROOT, 'apps/demo');
@@ -42,10 +42,24 @@ export function isSymlink(path: string): boolean {
   }
 }
 
+/** True when `path` or its parent links to the main worktree's `vendor/exact`. */
+export function isSharedExactPath(path: string): boolean {
+  if (isSymlink(path) || isSymlink(dirname(path))) return true;
+  const main = mainWorktree();
+  if (!main) return false;
+  const mainExact = resolve(main, 'vendor/exact');
+  if (!existsSync(path) || !existsSync(mainExact)) return false;
+  try {
+    return realpathSync(path) === realpathSync(mainExact);
+  } catch {
+    return false;
+  }
+}
+
 /** The checkout this worktree uses: its own `vendor/exact`, else the main worktree's. */
 export function exactCheckout(): { dir: string; shared: boolean } | null {
   const own = resolve(ROOT, 'vendor/exact');
-  if (headOf(own)) return { dir: own, shared: isSymlink(own) };
+  if (headOf(own)) return { dir: own, shared: isSharedExactPath(own) };
   const main = mainWorktree();
   const shared = main ? resolve(main, 'vendor/exact') : null;
   if (shared && headOf(shared)) return { dir: shared, shared: true };
