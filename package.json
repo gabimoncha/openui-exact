@@ -25,6 +25,8 @@
     "build:terminal": "bun tools/build-terminal.ts",
     "gen": "bun tools/gen-library.ts && bun tools/gen-seam.ts && bun tools/gen-levels.ts",
     "prompt": "bun packages/openui-exact/src/cli/prompt.ts",
+    "eval:prompt": "bun tools/eval-prompt.ts",
+    "specs": "spock test specs",
     "oui:lint": "bun tools/oui-lint.ts",
     "heavy": "bun tools/heavy-lock.ts",
     "bench": "bun packages/openui-exact/bench/flatten.ts && bun packages/openui-exact/bench/data.ts"
@@ -34,6 +36,7 @@
     "@polylint/polylint": "0.36.1",
     "@types/bun": "latest",
     "e2e": "0.26.1",
+    "fallow": "latest",
     "typescript": "7.0.2",
     "typescript-beta": "npm:typescript@beta"
   },

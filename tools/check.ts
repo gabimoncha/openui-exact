@@ -29,6 +29,9 @@
 //   with no error; so do the Intelligent UI examples under fixtures/upstream,
 //   when present, but for the ones that hold errors on purpose
 // - wire: each LibrarySpec file and recording matches its zod schema
+// - fallow: dead-code and unused-export check (.fallowrc.json)
+// - spock: Spock specification models in specs/ (skipped cleanly until specs exist)
+// - eval-prompt: offline prompt budgets, coverage, fence balance, and recordings
 // - links: every relative link and anchor in the docs resolves
 //   (tools/check-links.ts)
 // - pack: `bun pm pack` from no dist/ ships dist/index.js and its
@@ -36,8 +39,8 @@
 //   installed compiles on the web and as a terminal surface, and a strict
 //   tsc consumer of `openui-exact` type-checks
 import { Glob } from 'bun';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, relative, resolve } from 'node:path';
 import { LibrarySpecSchema } from '../packages/openui-exact/src/wire/library-spec.ts';
 import { parseRecording } from '../packages/openui-exact/src/wire/recording.ts';
@@ -343,6 +346,36 @@ async function pack(): Promise<Result> {
   }
 }
 
+async function fallowCheck(): Promise<Result> {
+  const res = await spawnAsync([bun, bin('fallow'), 'dead-code', '--no-cache', '--format', 'json', '--quiet']);
+  if (!res.ok) return spawnAsync([bun, bin('fallow'), 'dead-code', '--no-cache', '--quiet']);
+  const line = res.out.split('\n').find((l) => l.startsWith('{'));
+  if (!line) return { ok: true, out: '' };
+  const parsed = JSON.parse(line) as { summary?: { total_issues?: number } };
+  const warnings = parsed.summary?.total_issues ?? 0;
+  return { ok: true, out: warnings ? `0 errors, ${warnings} warnings` : 'clean' };
+}
+
+function resolveSpock(): string[] {
+  const onPath = Bun.which('spock');
+  if (onPath) return [onPath];
+  for (const candidate of [
+    resolve(homedir(), '.local/share/mise/installs/github-leostera-spock/latest/spock'),
+    resolve(homedir(), '.local/share/mise/installs/github-leostera-spock/latest/bin/spock'),
+  ]) {
+    if (existsSync(candidate)) return [candidate];
+  }
+  return ['mise', 'exec', 'github:leostera/spock@latest', '--', 'spock'];
+}
+
+async function spockCheck(): Promise<Result> {
+  const specsDir = resolve(ROOT, 'specs');
+  if (!existsSync(specsDir)) return { ok: true, out: 'no specs yet' };
+  const found = await files('**/*.spock', specsDir);
+  if (!found.length) return { ok: true, out: 'no specs yet' };
+  return spawnAsync([...resolveSpock(), 'test', 'specs']);
+}
+
 const args = process.argv.slice(2);
 const fast = args.includes('--fast');
 const onlyAt = args.indexOf('--only');
@@ -370,6 +403,9 @@ const stepMap = new Map<string, () => Result | Promise<Result>>([
   ],
   ['oui-lint', ouiLint],
   ['wire', wire],
+  ['fallow', fallowCheck],
+  ['spock', spockCheck],
+  ['eval-prompt', () => spawnAsync([bun, 'tools/eval-prompt.ts'])],
   ['links', () => spawnAsync([bun, 'tools/check-links.ts'])],
   ['pack', pack],
 ]);
@@ -422,6 +458,9 @@ const readOnly = [
   'no-tells',
   'oui-lint',
   'wire',
+  'fallow',
+  'spock',
+  'eval-prompt',
   'links',
   ...(fast ? [] : ['telemetry']),
 ].filter(want);

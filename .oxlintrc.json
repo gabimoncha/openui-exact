@@ -16,6 +16,21 @@
     {
       "files": ["packages/openui-exact/src/**"],
       "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "structuredClone",
+            "message": "Hermes lacks structuredClone; clone plain data explicitly or via JSON."
+          },
+          {
+            "name": "window",
+            "message": "openui-exact must stay host-agnostic and never touch DOM globals."
+          },
+          {
+            "name": "document",
+            "message": "openui-exact must stay host-agnostic and never touch DOM globals."
+          }
+        ],
         "no-restricted-imports": [
           "error",
           {

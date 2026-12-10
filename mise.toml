@@ -3,6 +3,8 @@
 bun = "1.4.5"
 # Copies the files of .worktreeinclude into a new worktree. t3.json runs it.
 worktrunk = "0.83.0"
+# Specification-based model checker for specs/*.spock (never pinned).
+"github:leostera/spock" = "latest"
 
 [env]
 # The package binaries (poly, tsc, e2e) on PATH, so the git hooks find poly.
@@ -55,7 +57,7 @@ description = "Follow docs/agents/ on the web host: start dev, drive a stream wi
 run = "bun tools/agent-smoke.ts"
 
 [tasks.check]
-description = "Generated files, poly lint and format, Contract build and format, tsc, no-tells, OpenUI Lang, wire formats, doc links, pack"
+description = "Generated files, poly lint and format, Contract build and format, tsc, fallow, spock, eval-prompt, no-tells, OpenUI Lang, wire formats, doc links, pack"
 run = "bun tools/check.ts"
 
 [tasks."check:fast"]
@@ -81,6 +83,14 @@ run = "bun tools/fix.ts"
 [tasks.prompt]
 description = "Print a library's system prompt (`mise run prompt -- fixtures --edit`)"
 run = "bun packages/openui-exact/src/cli/prompt.ts"
+
+[tasks."eval:prompt"]
+description = "Evaluate all generated system prompt variants offline against budgets and recordings"
+run = "bun tools/eval-prompt.ts"
+
+[tasks.specs]
+description = "Run Spock specification models in specs/"
+run = "spock test specs"
 
 [tasks.gen]
 description = "Regenerate every generated file: library enums, types, specs, prompts and docs, then src/schema.ts, then levels.contract"

@@ -2,8 +2,9 @@
 # so packages live in one hoisted tree at the root.
 [install]
 linker = "hoisted"
-# New packages wait four days. @types/bun and TypeScript's beta (the
-# `typescript-beta` alias, with its platform packages) skip the wait.
+# New packages wait four days. @types/bun, TypeScript's beta (the
+# `typescript-beta` alias, with its platform packages), and fallow (with its
+# platform packages) skip the wait.
 minimumReleaseAge = 345600
 minimumReleaseAgeExcludes = [
   "@types/bun",
@@ -14,6 +15,15 @@ minimumReleaseAgeExcludes = [
   "@typescript/typescript-linux-x64",
   "@typescript/typescript-win32-arm64",
   "@typescript/typescript-win32-x64",
+  "fallow",
+  "@fallow-cli/darwin-arm64",
+  "@fallow-cli/darwin-x64",
+  "@fallow-cli/linux-arm64-gnu",
+  "@fallow-cli/linux-arm64-musl",
+  "@fallow-cli/linux-x64-gnu",
+  "@fallow-cli/linux-x64-musl",
+  "@fallow-cli/win32-arm64-msvc",
+  "@fallow-cli/win32-x64-msvc",
 ]
 
 # `bun test` looks only in packages/, never in vendor/exact's own suites.
