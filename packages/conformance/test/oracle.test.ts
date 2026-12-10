@@ -19,6 +19,9 @@ import { existsSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { Glob } from 'bun';
 import { readRecording } from '../../../apps/server/server.ts';
+import { createOpenUIBridge } from '../../openui-exact/src/bridge/bridge.ts';
+import { assertValidView } from '../../openui-exact/src/bridge/verify.ts';
+import { defaultLibrary } from '../../openui-exact/src/library/default.ts';
 import { fixturesLibrary } from '../../openui-exact/src/library/fixtures.ts';
 import { findLibrary } from '../../openui-exact/src/library/libraries.ts';
 import type { OpenUILibrary } from '../../openui-exact/src/library/types.ts';
@@ -28,6 +31,32 @@ import { ratchetCase } from '../src/ratchet.ts';
 
 const SUITE_FIXTURES = 'oracle-fixtures';
 const SUITE_KOTLIN = 'oracle-kotlin';
+
+/** Runs the differential oracle and verifies structural invariants on its view. */
+function verifiedOracle(library: OpenUILibrary, chunks: string[]): string[] {
+  const { diffs, view } = oracle(library, chunks);
+  if (view) assertValidView(view);
+  return diffs;
+}
+
+/** Streams `chunks` through a `verify: true` bridge so every intermediate and final snapshot is validated. */
+function verifyStream(library: OpenUILibrary, message: string, chunks: string[]): void {
+  const bridge = createOpenUIBridge({ library, verify: true });
+  let text = '';
+  for (const chunk of chunks) {
+    text += chunk;
+    bridge.view(message, text, false);
+  }
+  bridge.view(message, text, true);
+}
+
+/** Splits `text` into fixed-width code-point chunks for fast streaming invariant verification. */
+function fixedChunks(text: string, size: number): string[] {
+  const chars = [...text];
+  const out: string[] = [];
+  for (let i = 0; i < chars.length; i += size) out.push(chars.slice(i, i + size).join(''));
+  return out;
+}
 
 /** The library a recording's header names, as `bun run oui:lint` reads it. */
 function recordingLibrary(file: string, wanted: string): OpenUILibrary {
@@ -51,7 +80,7 @@ describe('differential oracle, fixtures library', () => {
       if (text === null) continue;
       const id = `${area}/${name}`;
       fixturesIds.push(id);
-      ratchetCase(SUITE_FIXTURES, id, () => oracle(fixturesLibrary, characters(text)).diffs);
+      ratchetCase(SUITE_FIXTURES, id, () => verifiedOracle(fixturesLibrary, characters(text)));
     }
   }
   for (const file of [...new Glob('fixtures/streams/*.jsonl').scanSync({ cwd: ROOT })].sort()) {
@@ -59,14 +88,14 @@ describe('differential oracle, fixtures library', () => {
     fixturesIds.push(id, `${id}#every-character`);
     ratchetCase(SUITE_FIXTURES, id, async () => {
       const { header, chunks } = await readRecording(join(ROOT, file));
-      return oracle(
+      return verifiedOracle(
         recordingLibrary(file, header.library),
         chunks.map((c) => c.text),
-      ).diffs;
+      );
     });
     ratchetCase(SUITE_FIXTURES, `${id}#every-character`, async () => {
       const { header, chunks } = await readRecording(join(ROOT, file));
-      return oracle(recordingLibrary(file, header.library), characters(chunks.map((c) => c.text).join(''))).diffs;
+      return verifiedOracle(recordingLibrary(file, header.library), characters(chunks.map((c) => c.text).join('')));
     });
   }
 });
@@ -104,6 +133,59 @@ const reactUi = genericLibrary(reactUiSpec());
 describe("differential oracle, Kotlin's programs.json", () => {
   test('has the 29 programs', () => expect(programs.length).toBe(29));
   for (const p of programs) {
-    ratchetCase(SUITE_KOTLIN, p.name, () => oracle(reactUi, characters(p.source)).diffs, { timeout: 60_000 });
+    ratchetCase(SUITE_KOTLIN, p.name, () => verifiedOracle(reactUi, characters(p.source)), { timeout: 60_000 });
   }
+});
+
+describe('structural invariants (verify: true)', () => {
+  test('all spec/1.0 fixtures pass assertValidView on every streaming chunk', () => {
+    let checked = 0;
+    for (const area of dirs(SPEC_DIR)) {
+      for (const name of dirs(SPEC_DIR, area)) {
+        const folder = join(SPEC_DIR, area, name);
+        const chunks = existsSync(join(folder, 'chunks.json'))
+          ? readJson<string[]>(folder, 'chunks.json')
+          : existsSync(join(folder, 'input.oui'))
+            ? fixedChunks(readText(folder, 'input.oui'), 24)
+            : null;
+        if (chunks === null) continue;
+        verifyStream(fixturesLibrary, `${area}/${name}`, chunks);
+        checked += 1;
+      }
+    }
+    expect(checked).toBeGreaterThan(0);
+  });
+
+  test('all recorded streams pass assertValidView on every chunk', async () => {
+    const files = [...new Glob('fixtures/streams/*.jsonl').scanSync({ cwd: ROOT })].sort();
+    for (const file of files) {
+      const { header, chunks } = await readRecording(join(ROOT, file));
+      verifyStream(
+        recordingLibrary(file, header.library),
+        basename(file, '.jsonl'),
+        chunks.map((c) => c.text),
+      );
+    }
+    expect(files.length).toBeGreaterThan(0);
+  });
+
+  test('all upstream Intelligent UI examples pass assertValidView on every streaming chunk', () => {
+    const examplesDir = join(UPSTREAM, 'openui/intelligent-ui/Examples');
+    const files = [...new Glob('*.oui').scanSync({ cwd: examplesDir })].sort();
+    for (const file of files) {
+      const source = readText(examplesDir, file)
+        .split('\n')
+        .filter((line) => !line.startsWith('//'))
+        .join('\n');
+      verifyStream(defaultLibrary, file, fixedChunks(source, 32));
+    }
+    expect(files.length).toBeGreaterThan(0);
+  });
+
+  test('all Kotlin programs pass assertValidView on every streaming chunk', () => {
+    for (const p of programs) {
+      verifyStream(reactUi, p.name, fixedChunks(p.source, 32));
+    }
+    expect(programs.length).toBe(29);
+  });
 });
