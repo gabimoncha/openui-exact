@@ -16,17 +16,22 @@ An OpenUI Lang renderer for Expo Exact: `packages/openui-exact` streams OpenUI L
 
 ## Commands
 
-| Command                | Use                                                                                                                                             |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mise run setup`       | Install packages and git hooks, ready the pinned Exact, build the package, ready the web host.                                                  |
-| `mise run check`       | Generated files, lint, format, Contract build and format, `tsc`, OpenUI Lang, wire formats, no-tells, doc links. Run it before you report done. |
-| `mise run fix`         | Fix what lint can fix and format every file, Contract included.                                                                                 |
-| `mise run gen`         | Regenerate every generated file from its source.                                                                                                |
-| `mise run test`        | `bun test`, then the demo's Exact tests on the web (`-- macos` for macOS).                                                                      |
-| `mise run test:e2e`    | The demo's user journeys in a browser with e2e; starts `dev` itself.                                                                            |
-| `mise run agent:smoke` | Follows `docs/agents/` on the web: starts `dev`, drives a stream with Exact's agent, reads `tree`, `perf` and `state`.                          |
-| `mise run dev`         | Serve the demo on the web with the replay server.                                                                                               |
-| `mise run prompt`      | Print a library's system prompt.                                                                                                                |
+| Command                   | Use                                                                                                                                           |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mise run setup`          | Install packages and git hooks, ready the pinned Exact, build the package, ready the web host.                                                |
+| `mise run check`          | Full static gate (generated files, lint, format, fallow, spock, eval:prompt, Contract, Clippy, `tsc`, pack, size). Run before reporting done. |
+| `mise run check:fast`     | Fast inner-loop static check (no Rust, web-build, or pack; ~2.5 s).                                                                           |
+| `mise run fix`            | Fix what lint can fix and format every file, Contract included.                                                                               |
+| `mise run gen`            | Regenerate every generated file from its source.                                                                                              |
+| `mise run test`           | `bun test` (2 workers), then the demo's Exact tests on the web (`-- macos`, `-- ios`, `-- android`, `-- terminal`; `--only-host` skips Bun).  |
+| `mise run test:fast`      | Fast Bun unit, property, simulation, and non-char-fuzz conformance tests (~4 s).                                                              |
+| `mise run test:e2e`       | The demo's user journeys in a browser with e2e; starts `dev` itself.                                                                          |
+| `mise run specs`          | Exhaustively check `specs/*.spock` models with `spock`.                                                                                       |
+| `mise run eval:prompt`    | Offline check of all generated system prompts and recordings.                                                                                 |
+| `mise run build:terminal` | Build the `apps/terminal` Rust binary under the heavy lock with Exact's pinned toolchain.                                                     |
+| `mise run agent:smoke`    | Follows `docs/agents/` on the web: starts `dev`, drives a stream with Exact's agent, reads `tree`, `perf` and `state`.                        |
+| `mise run dev`            | Serve the demo on the web with the replay server; watches `packages/openui-exact/src` for live reloads.                                       |
+| `mise run prompt`         | Print a library's system prompt.                                                                                                              |
 
 Each task has a `bun run` twin with the same name, for a clone without mise.
 
@@ -39,8 +44,10 @@ Each task has a `bun run` twin with the same name, for a clone without mise.
 
 ## Project map
 
-- `packages/openui-exact/`: the library. `src/bridge` (parse, evaluate, flatten), `src/runtime` (state, fields, actions), `src/library` (specs, adapters, `extendLibrary`, prompts; `generated/`), `src/wire` (zod schemas of the wire and file formats); `components/<group>/` (Contract views), `components/generated/` (enums), `levels.contract` (generated), `renderer.contract` (`OpenUIRenderer`); `vendor/intelligent-ui/` (the default library's upstream schemas and functions).
-- `apps/demo/`: the Exact demo app; its seed points at `../../vendor/exact`.
-- `apps/server/`: Bun SSE replay of `fixtures/streams/*.jsonl`.
+- `packages/openui-exact/`: the library. `src/bridge` (parse, evaluate, flatten, stream, guard, verify), `src/runtime` (state, fields, actions), `src/library` (specs, adapters, `extendLibrary`, prompts; `generated/`), `src/wire` (zod schemas of the wire and file formats); `components/<group>/` (GUI and `terminal/` Contract views), `components/generated/views.contract`, `levels.contract` and `terminal-levels.contract` (generated), `renderer.contract` (`OpenUIRenderer`); `vendor/intelligent-ui/` (upstream schemas and functions).
+- `apps/demo/`: the Exact GUI demo app; its seed points at `../../vendor/exact`.
+- `apps/terminal/`: the Rust Exact terminal host (`terminal.contract`, `src/worker.rs`, `worker.ts`, `checks.ts`, golden `snapshots/`).
+- `apps/server/`: Bun SSE replay of `fixtures/streams/*.jsonl` and optional `/live` model proxy.
 - `apps/demo/e2e/`: e2e journeys (`e2e.config.ts`).
-- `tools/`: setup, pin, heavy lock, level generator, check, fix and test runners.
+- `specs/`: `leostera/spock` formal models (`bridge_lifecycle.spock`, `terminal_worker.spock`).
+- `tools/`: setup, pin, heavy lock, generators, check, fix, prompt eval, and test runners.
