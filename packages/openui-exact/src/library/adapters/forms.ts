@@ -11,6 +11,7 @@ import type { FieldOption, FormProps } from '../../schema.ts';
 import type { DefaultProps } from '../generated/default.ts';
 import { list, oneOf, text } from '../props.ts';
 import type { Adapted, AdapterContext, AdapterMap, EvaluatedProps } from '../types.ts';
+import { symbolRole } from './common.ts';
 import { runsOf } from './text.ts';
 
 export type FormsComponent =
@@ -156,7 +157,8 @@ export const formsAdapters: Pick<AdapterMap<DefaultProps>, FormsComponent> = {
       variant: oneOf(props.variant, ['solid', 'outline', 'soft', 'ghost'], 'solid'),
       tone: oneOf(props.color, ['primary', 'danger', 'success'], 'primary'),
       size: oneOf(props.size, ['sm', 'md', 'lg'], 'md'),
-      icon: text(props.icon),
+      // The role only: the view writes `symbol:`, which Exact must see in a native button.
+      icon: symbolRole(text(props.icon)),
       disabled: props.disabled === true,
       // A block button fills its row.
       align: props.block === true ? 'stretch' : '',
@@ -166,7 +168,8 @@ export const formsAdapters: Pick<AdapterMap<DefaultProps>, FormsComponent> = {
     // The label is the button's accessible name; without one, the icon's name stands in.
     node: {
       label: text(props.label) || text(props.icon),
-      icon: text(props.icon),
+      // An icon-only button always shows a symbol: a circle while its name streams.
+      icon: symbolRole(text(props.icon)) || 'circle',
       variant: oneOf(props.variant, ['outline', 'ghost', 'solid'], 'ghost'),
     },
   })),

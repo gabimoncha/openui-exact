@@ -1,66 +1,10 @@
-// What every default form control shares: the label above it, the error
-// under it, and the icon names the library's props use.
+// What every default form control shares: the label above it and the error
+// under it.
 use UINode, FormProps from "../../shapes.contract"
 
 // Whether a field shows its error: once the person touched it, or once a
 // press in its form was refused by its rules.
 fn showsError(f: FormProps, touched: bool): bool = f.error != "" and (touched or f.submitted)
-
-// A lucide icon name (Intelligent UI's) as an Exact symbol role; "circle" for one without a match.
-fn formSymbol(name: string): string = match name {
-  case "plus" => "add",
-  case "x" => "close",
-  case "trash" => "delete",
-  case "trash-2" => "delete",
-  case "search" => "search",
-  case "send" => "send",
-  case "copy" => "copy",
-  case "check" => "checkmark",
-  case "settings" => "settings",
-  case "share" => "share",
-  case "share-2" => "share",
-  case "heart" => "heart",
-  case "star" => "star",
-  case "pencil" => "pencil",
-  case "edit" => "pencil",
-  case "info" => "info",
-  case "alert-circle" => "alert",
-  case "alert-triangle" => "alert",
-  case "calendar" => "calendar",
-  case "mail" => "mail",
-  case "phone" => "phone",
-  case "play" => "play",
-  case "pause" => "pause",
-  case "refresh-cw" => "refresh",
-  case "rotate-ccw" => "refresh",
-  case "download" => "download",
-  case "link" => "link",
-  case "filter" => "filter",
-  case "more-horizontal" => "ellipsis",
-  case "chevron-right" => "forward-chevron",
-  case "arrow-right" => "forward",
-  case "arrow-left" => "back",
-  case "chevron-left" => "back",
-  case "minus" => "minus",
-  case "bookmark" => "bookmark",
-  case "user" => "person",
-  case "users" => "people",
-  case "home" => "home",
-  case "bell" => "notifications",
-  case "lock" => "lock",
-  case "map-pin" => "location",
-  case "globe" => "globe",
-  case "clock" => "timer",
-  case "timer" => "timer",
-  case "camera" => "camera",
-  case "image" => "photo",
-  case "shopping-cart" => "cart",
-  case "sparkles" => "sparkles",
-  case "list" => "list",
-  case "menu" => "menu",
-  case "external-link" => "open-app",
-  else => "circle"
-}
 
 // The label above a field; none when the field has no label.
 component FieldLabel

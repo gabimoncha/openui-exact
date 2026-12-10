@@ -4,7 +4,6 @@
 // fills the row. A native button keeps the platform's accent and text size,
 // so "success" and `size` draw as the default.
 use UINode from "../../shapes.contract"
-use formSymbol from "./field.contract"
 use TargetPage, target from "../core/target.contract"
 
 component DefaultButtonView
@@ -21,5 +20,5 @@ component DefaultButtonView
       align-self=(n.align == "stretch" ? "stretch" : "flex-start")
       testId=n.testId
       if n.icon != ""
-        image `symbol:${formSymbol(n.icon)}`
+        image `symbol:${n.icon}`
       text n.label

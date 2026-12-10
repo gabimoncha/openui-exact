@@ -56,9 +56,11 @@ const ICONS: Record<string, string> = {
   book: 'book',
   bookmark: 'bookmark',
   calendar: 'calendar',
+  'calendar-days': 'calendar',
   camera: 'camera',
   check: 'checkmark',
   'check-circle': 'checkmark',
+  'chevron-left': 'back',
   'chevron-right': 'forward-chevron',
   clock: 'timer',
   copy: 'copy',
@@ -84,18 +86,22 @@ const ICONS: Record<string, string> = {
   'message-circle': 'messages',
   minus: 'minus',
   moon: 'moon',
+  'more-horizontal': 'ellipsis',
   navigation: 'location',
   package: 'package',
+  pause: 'pause',
   pencil: 'pencil',
   phone: 'phone',
   play: 'play',
   plus: 'add',
   refresh: 'refresh',
   'refresh-cw': 'refresh',
+  'rotate-ccw': 'refresh',
   search: 'search',
   send: 'send',
   settings: 'settings',
   share: 'share',
+  'share-2': 'share',
   'shopping-bag': 'bag',
   'shopping-cart': 'cart',
   sparkles: 'sparkles',
@@ -111,8 +117,15 @@ const ICONS: Record<string, string> = {
   'x-circle': 'close',
 };
 
-/** The `symbol:<role>` image for a lucide name; an unknown name draws a circle, as upstream draws circle-dot. */
-export const symbol = (name: string): string => (name ? `symbol:${ICONS[name] ?? 'circle'}` : '');
+/**
+ * The Exact symbol role for a lucide name; an unknown name draws a circle, as
+ * upstream draws circle-dot. A native button's view writes the `symbol:`
+ * prefix itself, since Exact must see it in the Contract.
+ */
+export const symbolRole = (name: string): string => (name ? (ICONS[name] ?? 'circle') : '');
+
+/** The `symbol:<role>` image for a lucide name. */
+export const symbol = (name: string): string => (name ? `symbol:${symbolRole(name)}` : '');
 
 /**
  * The colour role of a token, through the same table as charts (paint.ts), or

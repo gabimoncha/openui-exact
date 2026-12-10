@@ -1,6 +1,5 @@
 // An icon-only button; its label is the accessible name.
 use UINode from "../../shapes.contract"
-use formSymbol from "./field.contract"
 
 component DefaultIconButtonView
   props
@@ -13,4 +12,4 @@ component DefaultIconButtonView
       aria-label=n.label
       align-self="flex-start"
       testId=n.testId
-      image `symbol:${formSymbol(n.icon)}`
+      image `symbol:${n.icon}`
