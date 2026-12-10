@@ -18,15 +18,65 @@ import {
   type OpenUIError as LangError,
   type ParseResult,
   type StreamParser,
-  type ValidationError,
 } from '@openuidev/lang-core';
 import type { Families, OpenUILibrary } from '../library/types.ts';
 import { finite, isTimerCommand, timerEdit, type TimerCommand } from '../runtime/forms.ts';
-import { createRuntime, type OpenUIRuntime, type ToolProvider } from '../runtime/runtime.ts';
-import type { ActionKind, ErrorSource, OpenUIAck, OpenUIError, OpenUIStream, OpenUIView } from '../schema.ts';
-import { flatten, type AdapterMemo, type FieldRef, type Flat, type Pressable } from './flatten.ts';
+import { createRuntime, toOpenUIError, type OpenUIRuntime, type ToolProvider } from '../runtime/runtime.ts';
+import type { ActionKind, OpenUIAck, OpenUIError, OpenUIStream, OpenUIView } from '../schema.ts';
+import { reuseEaches, sourceOf, substitute, type EachMemo, type EvalCtx } from './each.ts';
+import { flatten, isPlan, type AdapterMemo, type FieldRef, type Flat, type Pressable } from './flatten.ts';
 import { Framer } from './framing.ts';
 import { evaluationBudget, guardError, MAX_EVALUATIONS, NestingGuard, TooLarge } from './guard.ts';
+import { foldStreamEvent, interrupted, streamProgram, type StreamEvent, type StreamInit } from './stream.ts';
+import { assertValidView } from './verify.ts';
+
+export { foldStreamEvent, interrupted, reuseEaches, streamProgram };
+export type { EachMemo, StreamEvent, StreamInit };
+
+/** Turn duration (ms) at or above which `onTrace` emits `turn-slow`. */
+export const SLOW_TURN_MS = 50;
+
+/** Diagnostic events emitted through `BridgeOptions.onTrace`. */
+export type BridgeTraceEvent =
+  | {
+      kind: 'guard';
+      message: string;
+      code: 'too-deep' | 'too-large';
+      statementId: string;
+      detail: string;
+    }
+  | {
+      kind: 'turn-slow';
+      message: string;
+      totalMs: number;
+      parseMs: number;
+      evalMs: number;
+      flattenMs: number;
+      nodeCount: number;
+    }
+  | {
+      kind: 'action';
+      message: string;
+      node: string;
+      actKind: ActKind;
+      ok: boolean;
+      error: string;
+      durationMs: number;
+    }
+  | {
+      kind: 'tool';
+      message: string;
+      tool: string;
+      ok: boolean;
+      error: string;
+      durationMs: number;
+    }
+  | {
+      kind: 'unknown-view';
+      message: string;
+      component: string;
+      node: string;
+    };
 
 export type BridgeOptions = {
   library: OpenUILibrary;
@@ -55,6 +105,10 @@ export type BridgeOptions = {
    * log it or tell the model.
    */
   onUnknownComponent?: (message: string, error: OpenUIError) => void;
+  /** When true, runs `assertValidView` on every produced snapshot. */
+  verify?: boolean;
+  /** Optional diagnostic callback for guard trips, slow turns, actions, tools, and unknown views. */
+  onTrace?: (event: BridgeTraceEvent) => void;
 };
 
 /** What a press or an edit asks of `act`. */
@@ -142,6 +196,14 @@ type Session = {
   timers: Map<string, TimerState>;
   /** The `unknown-component` errors `onUnknownComponent` saw, by component and statement. */
   unknown: Set<string>;
+  /** The `Unknown` view nodes `onTrace` already reported for this message. */
+  unknownViews: Set<string>;
+  /** Monotonic generation bumped on stream reset, base switch, or forget. */
+  epoch: number;
+  /** Tail of the serialized `act()` queue for this session, or null when idle. */
+  queue: Promise<void> | null;
+  /** Epoch of the currently running `act()`, or null when no action is executing. */
+  actingEpoch: number | null;
 };
 
 /**
@@ -151,222 +213,6 @@ type Session = {
  * `initial` is an unbound Timer's seconds when it first started, for reset.
  */
 type TimerState = { running: boolean; early: boolean; initial?: number };
-
-const toError = (e: ValidationError | LangError, source: ErrorSource): OpenUIError => ({
-  source: 'source' in e ? e.source : source,
-  code: e.code,
-  statementId: e.statementId ?? '',
-  component: e.component ?? '',
-  path: e.path ?? '',
-  message: e.message,
-  hint: 'hint' in e ? (e.hint ?? '') : '',
-  severity: e.severity ?? 'error',
-});
-
-const isPlan = (value: unknown): value is ActionPlan =>
-  !!value && typeof value === 'object' && Array.isArray((value as ActionPlan).steps);
-
-type CompNode = Extract<ASTNode, { k: 'Comp' }>;
-/** An `@Each` around a component call: its list, its item's name, and the id of its template's top call. */
-type EachScope = { items: ASTNode; name: string; top: string };
-
-const isComp = (value: unknown): value is CompNode =>
-  !!value && typeof value === 'object' && (value as { k?: unknown }).k === 'Comp';
-
-/**
- * The parsed (not yet evaluated) source of the component with `componentId`:
- * an element, or a component call inside `@Each` templates, with those
- * `@Each`s, outermost first.
- */
-function sourceOf(
-  root: ElementNode | null,
-  componentId: string,
-): { node: ElementNode | CompNode; eaches: EachScope[] } | null {
-  if (!root || !componentId) return null;
-  const visit = (value: unknown, eaches: EachScope[]): { node: ElementNode | CompNode; eaches: EachScope[] } | null => {
-    if (!value || typeof value !== 'object') return null;
-    if (isElementNode(value) && value.componentId === componentId) return { node: value, eaches };
-    if (isComp(value)) {
-      if (value.componentId === componentId) return { node: value, eaches };
-      if (value.name === 'Each' && value.args.length >= 3) {
-        const [items, name, template] = value.args as [ASTNode, ASTNode, ASTNode];
-        const scope = {
-          items,
-          name: name.k === 'Ref' ? name.n : name.k === 'Str' ? name.v : '',
-          top: isComp(template) ? (template.componentId ?? '') : '',
-        };
-        return visit(items, eaches) ?? visit(template, [...eaches, scope]);
-      }
-    }
-    for (const item of Array.isArray(value) ? value : Object.values(value)) {
-      const hit = visit(item, eaches);
-      if (hit) return hit;
-    }
-    return null;
-  };
-  return visit(root, []);
-}
-
-/** A JSON value as the literal that writes it. */
-function literal(value: unknown): ASTNode {
-  if (value === null || value === undefined) return { k: 'Null' };
-  if (typeof value === 'string') return { k: 'Str', v: value };
-  if (typeof value === 'number') return { k: 'Num', v: value };
-  if (typeof value === 'boolean') return { k: 'Bool', v: value };
-  if (Array.isArray(value)) return { k: 'Arr', els: value.map(literal) };
-  return { k: 'Obj', entries: Object.entries(value as object).map(([key, item]) => [key, literal(item)]) };
-}
-
-/** `ast` with each reference to an `@Each` item in `scope` replaced by the item, as lang-core's `@Each` does. */
-function substitute(ast: unknown, scope: Map<string, unknown>): unknown {
-  if (!scope.size || !ast || typeof ast !== 'object') return ast;
-  if (Array.isArray(ast)) return ast.map((item) => substitute(item, scope));
-  const node = ast as { k?: unknown; n?: unknown };
-  if (node.k === 'Ref' && typeof node.n === 'string' && scope.has(node.n)) return literal(scope.get(node.n));
-  return Object.fromEntries(Object.entries(ast).map(([key, item]) => [key, substitute(item, scope)]));
-}
-
-/** Expression kinds that compute a value from their operands alone. */
-const PURE = new Set([
-  'Str',
-  'Num',
-  'Bool',
-  'Null',
-  'Ph',
-  'Arr',
-  'Obj',
-  'Member',
-  'Index',
-  'BinOp',
-  'UnaryOp',
-  'Ternary',
-]);
-
-/**
- * Whether `ast` reads nothing but its operands, the references `refs` allows,
- * and, with `components`, calls of those components: no state, query, function
- * or action, so its value stays while they stay.
- */
-function pure(ast: unknown, refs: (kind: string, name: string) => boolean, components?: object): boolean {
-  if (!ast || typeof ast !== 'object') return true;
-  if (Array.isArray(ast)) return ast.every((item) => pure(item, refs, components));
-  const node = ast as { k?: unknown; n?: unknown; name?: unknown; args?: unknown; mappedProps?: object };
-  if (typeof node.k !== 'string') return false;
-  if (node.k === 'Ref' || node.k === 'StateRef' || node.k === 'RuntimeRef') return refs(node.k, String(node.n));
-  if (node.k === 'Comp') {
-    // A component call holds its arguments twice: in order, and named by prop.
-    return (
-      !!components &&
-      !!node.mappedProps &&
-      Object.hasOwn(components, String(node.name)) &&
-      pure(node.args, refs, components) &&
-      pure(Object.values(node.mappedProps), refs, components)
-    );
-  }
-  if (!PURE.has(node.k)) return false;
-  for (const key in node)
-    if (key !== 'k' && !pure((node as Record<string, unknown>)[key], refs, components)) return false;
-  return true;
-}
-
-type EvalCtx = Parameters<typeof evaluateRoot>[1];
-/** Evaluated `@Each` rows by template, then by position and item, from one render to the next. */
-export type EachMemo = Map<string, Map<string, unknown>>;
-const EACH_ITEMS = '\u0000each';
-
-/**
- * A template's key. A component call holds its arguments twice, in order and
- * named by prop, and lang-core evaluates the named ones, so the ordered ones
- * are left out: with both, the key doubles at each level of nesting.
- */
-const templateKey = (args: ASTNode[]) =>
-  JSON.stringify(args, function (this: { mappedProps?: unknown }, key, value: unknown) {
-    return key === 'args' && this.mappedProps ? undefined : value;
-  });
-
-/**
- * `root` with each `@Each` whose template reads only its item replaced by its
- * evaluated rows: a row whose item and template are unchanged since the last
- * render is the same object, and only new or changed rows evaluate. lang-core
- * evaluates every row of every `@Each` again on each chunk, and a list that
- * streams in grows by a row or two per chunk. A row is the element lang-core's
- * own evaluation gives, marked as having no dynamic props so the evaluator
- * passes it through. An `@Each` that fails or reports an error is left to
- * lang-core.
- */
-export function reuseEaches(root: ElementNode, evalCtx: EvalCtx, memo: EachMemo, next: EachMemo): ElementNode {
-  const { ctx } = evalCtx;
-  const components = (evalCtx.library as { components: object }).components;
-  const errors = evalCtx.errors ?? [];
-  // The rows kept for the next render; past MAX_EVALUATIONS, lang-core evaluates the rest.
-  let kept = 0;
-  const each = (node: CompNode): unknown[] | null => {
-    if (node.args.length < 3) return null;
-    const [items, name, template] = node.args as [ASTNode, ASTNode, ASTNode];
-    const item = name.k === 'Ref' ? name.n : name.k === 'Str' ? name.v : '';
-    if (!item || !pure(items, () => true) || !pure(template, (k, n) => k === 'Ref' && n === item, components)) {
-      return null;
-    }
-    const reported = errors.length;
-    const rows: unknown[] = [];
-    try {
-      // A list that fails or reports an error is left to lang-core, which reports it once.
-      const list = evaluate(items, ctx);
-      if (!Array.isArray(list) || errors.length !== reported || kept + list.length > MAX_EVALUATIONS) {
-        errors.length = reported;
-        return null;
-      }
-      kept += list.length;
-      const key = templateKey(node.args.slice(1));
-      const old = memo.get(key);
-      let fresh = next.get(key);
-      if (!fresh) next.set(key, (fresh = new Map()));
-      for (let i = 0; i < list.length; i++) {
-        const value = list[i];
-        const id = `${i}\u0001${JSON.stringify(value)}`;
-        let row = old?.get(id) ?? fresh.get(id);
-        if (row === undefined) {
-          const before = errors.length;
-          const single = evaluate(
-            { k: 'Comp', name: 'Each', args: [{ k: 'Ref', n: EACH_ITEMS }, name, template] } as ASTNode,
-            { ...ctx, resolveRef: (ref: string) => (ref === EACH_ITEMS ? [value] : ctx.resolveRef(ref)) },
-            { library: evalCtx.library },
-          ) as unknown[];
-          row = single[0];
-          if (isElementNode(row)) row = { ...evaluateElementProps(row, evalCtx), hasDynamicProps: false };
-          if (errors.length !== before) {
-            rows.push(row);
-            continue;
-          }
-        }
-        fresh.set(id, row);
-        rows.push(row);
-      }
-    } catch {
-      errors.length = reported;
-      return null;
-    }
-    return rows;
-  };
-  const prop = (value: unknown): unknown => {
-    if (isComp(value)) return value.name === 'Each' ? (each(value) ?? value) : value;
-    if (Array.isArray(value)) {
-      const out = value.map(prop);
-      return out.some((item, i) => item !== value[i]) ? out : value;
-    }
-    return isElementNode(value) ? element(value) : value;
-  };
-  const element = (el: ElementNode): ElementNode => {
-    if (el.hasDynamicProps === false) return el;
-    let props: Record<string, unknown> | null = null;
-    for (const name in el.props) {
-      const value = prop(el.props[name]);
-      if (value !== el.props[name]) (props ??= { ...el.props })[name] = value;
-    }
-    return props ? { ...el, props } : el;
-  };
-  return element(root);
-}
 
 /** Whether a step sends the form on: to the assistant, to a tool, or as a custom action. */
 const sendsForm = (step: ActionStep) =>
@@ -442,6 +288,39 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
   const sessions = new Map<string, Session>();
   const clock = options.now ?? (() => 0);
 
+  const makeTools = (message: string): ToolProvider | undefined => {
+    if (!options.tools) return undefined;
+    if (!options.onTrace) return options.tools;
+    const raw = options.tools;
+    const trace = options.onTrace;
+    return async (tool, args) => {
+      const t0 = clock();
+      try {
+        const value = await raw(tool, args);
+        trace({ kind: 'tool', message, tool, ok: true, error: '', durationMs: clock() - t0 });
+        return value;
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+        trace({ kind: 'tool', message, tool, ok: false, error, durationMs: clock() - t0 });
+        throw err;
+      }
+    };
+  };
+
+  /** Resets interactive session state before adopting another base's state. */
+  function freshInteractiveState(message: string, s: Session): void {
+    s.epoch += 1;
+    s.runtime = createRuntime(library, { tools: makeTools(message) });
+    s.submitted.clear();
+    s.timers.clear();
+    s.eaches.clear();
+    s.memo = new Map();
+    s.actionErrors = [];
+    s.frozen = null;
+    s.rendered = -1;
+    s.unknownViews.clear();
+  }
+
   const session = (message: string): Session => {
     let s = sessions.get(message);
     if (!s) {
@@ -452,7 +331,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         guard: new NestingGuard(),
         result: null,
         guardErrors: [],
-        runtime: createRuntime(library, { tools: options.tools }),
+        runtime: createRuntime(library, { tools: makeTools(message) }),
         memo: new Map(),
         eaches: new Map(),
         content: '',
@@ -468,6 +347,10 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         submitted: new Set(),
         timers: new Map(),
         unknown: new Set(),
+        unknownViews: new Set(),
+        epoch: 0,
+        queue: null,
+        actingEpoch: null,
       };
       sessions.set(message, s);
     }
@@ -571,6 +454,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     s.runtime.sync(result, !s.done);
     const ctx = s.runtime.context();
     let evalErrors: LangError[] = [];
+    const renderErrors: OpenUIError[] = [];
     const guardErrors = [...s.guardErrors];
     const t0 = clock();
     // Only nested `@Each`s expand past the program's own size, so the counted
@@ -579,7 +463,21 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     const budget = evaluationBudget(ctx.functions ?? {}, nested);
     let root: ElementNode | null = null;
     const evalCtx: EvalCtx = {
-      ctx: { ...ctx, functions: budget.functions },
+      ctx: {
+        ...ctx,
+        functions: budget.functions,
+        reportError: (detail) =>
+          renderErrors.push({
+            source: 'runtime',
+            code: 'runtime-error',
+            statementId: '',
+            component: '',
+            path: '',
+            message: detail,
+            hint: '',
+            severity: 'error',
+          }),
+      },
       library: reactive(),
       store: s.runtime.store,
       errors: evalErrors,
@@ -625,18 +523,25 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         return field ? [{ ...field, value: row.value }] : [];
       }),
     );
+    // Do not drain runtime errors emitted by an in-flight `act()` (e.g. during
+    // `formPasses` or an interleaved `view()` while awaiting a mutation).
+    const runtimeErrors = s.actingEpoch === s.epoch ? s.runtime.peekErrors() : s.runtime.takeErrors();
     const errors = [
       ...guardErrors,
-      ...result.meta.errors.map((e) => toError(e, 'parser')),
-      ...evalErrors.map((e) => toError(e, 'runtime')),
-      ...s.runtime.takeErrors(),
+      ...result.meta.errors.map((e) => toOpenUIError(e, 'parser')),
+      ...evalErrors.map((e) => toOpenUIError(e, 'runtime')),
+      ...renderErrors,
+      ...runtimeErrors,
       ...s.runtime.toolErrors(),
       ...flat.errors,
       ...s.actionErrors,
     ];
     if (s.done && !root && result.meta.errors.every((e) => e.code !== 'no-root')) {
       errors.push(
-        toError({ code: 'no-root', component: '', path: '', message: 'the program has no root component' }, 'parser'),
+        toOpenUIError(
+          { code: 'no-root', component: '', path: '', message: 'the program has no root component' },
+          'parser',
+        ),
       );
     }
     // Created and retired count the ids Contract keys its views by.
@@ -648,6 +553,42 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       if (error.code !== 'unknown-component' || s.unknown.has(key)) continue;
       s.unknown.add(key);
       options.onUnknownComponent?.(message, error);
+      if (options.onTrace && error.source === 'parser') {
+        options.onTrace({ kind: 'unknown-view', message, component: error.component, node: error.statementId });
+      }
+    }
+    const evalMs = t1 - t0;
+    const flattenMs = t2 - t1;
+    if (options.onTrace) {
+      for (const e of guardErrors) {
+        if (e.code === 'too-deep' || e.code === 'too-large') {
+          options.onTrace({ kind: 'guard', message, code: e.code, statementId: e.statementId, detail: e.message });
+        }
+      }
+      for (const e of flat.errors) {
+        if (e.code === 'too-deep' || e.code === 'too-large') {
+          options.onTrace({ kind: 'guard', message, code: e.code, statementId: e.statementId, detail: e.message });
+        }
+      }
+      for (const n of flat.nodes) {
+        if (n.view !== 'Unknown') continue;
+        const key = `${n.type}\u0000${n.id}`;
+        if (s.unknownViews.has(key)) continue;
+        s.unknownViews.add(key);
+        options.onTrace({ kind: 'unknown-view', message, component: n.type, node: n.id });
+      }
+      const totalMs = parseMs + evalMs + flattenMs;
+      if (totalMs >= SLOW_TURN_MS) {
+        options.onTrace({
+          kind: 'turn-slow',
+          message,
+          totalMs,
+          parseMs,
+          evalMs,
+          flattenMs,
+          nodeCount: flat.nodes.length,
+        });
+      }
     }
     const prev = s.snapshot;
     s.flat = flat;
@@ -672,12 +613,13 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         created,
         retired: before.size,
         parseMs,
-        evalMs: t1 - t0,
-        flattenMs: t2 - t1,
+        evalMs,
+        flattenMs,
       },
       ticking,
       loading: s.runtime.loading,
     };
+    if (options.verify) assertValidView(snapshot);
     s.snapshot = snapshot;
     s.rendered = s.runtime.version;
     return snapshot;
@@ -690,6 +632,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     const trimmed = s.content.startsWith(content) && s.content.slice(content.length).trim() === '';
     if ((!content.startsWith(s.content) && !trimmed) || (s.done && content !== s.content)) {
       // A new stream for this message: a fresh parser; typed values and state stay.
+      s.epoch += 1;
       s.parser = parser(done);
       s.strict = done;
       s.chunks = 0;
@@ -726,71 +669,52 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     }
   }
 
-  const bridge: OpenUIBridge = {
-    view(message, text, done, base = '') {
-      const s = session(message);
-      const content = s.framer.push(text, !done);
-      if (!base) return update(message, content, done);
-      if (!done) {
-        // The previous page stays while the patch streams (language.md §7),
-        // its controls disabled as a streaming message's are (§4.6). The copy
-        // is kept, so an unchanged base returns the same object.
-        const previous = sessions.get(base)?.snapshot;
-        if (!previous) return update(message, '', false);
-        if (s.frozen?.from !== previous) {
-          s.frozen = {
-            from: previous,
-            view: { ...previous, nodes: previous.nodes.map((n) => ({ ...n, disabled: true })) },
-          };
-        }
-        return s.frozen.view;
+  async function runAct(
+    message: string,
+    s: Session,
+    epoch: number,
+    node: string,
+    kind: ActKind,
+    value: string,
+  ): Promise<OpenUIAck> {
+    const t0 = options.onTrace ? clock() : 0;
+    const finish = (ack: OpenUIAck): OpenUIAck => {
+      if (options.onTrace) {
+        options.onTrace({
+          kind: 'action',
+          message,
+          node,
+          actKind: kind,
+          ok: ack.ok,
+          error: ack.error,
+          durationMs: clock() - t0,
+        });
       }
-      const baseProgram = bridge.program(base);
-      const key = `${base}\u0000${baseProgram}\u0000${content}`;
-      if (s.merged?.key !== key) {
-        // The merged page goes on from the state the person left on the base
-        // page (§5.1: parsing again never overwrites what the user produced).
-        // A revised patch over the same base keeps the edited page's state; a
-        // different base starts fresh from that base's state.
-        const switchedBase = s.merged !== null && s.merged.base !== base;
-        if (switchedBase) {
-          s.runtime = createRuntime(library, { tools: options.tools });
-          s.submitted.clear();
-          s.timers.clear();
-          s.eaches.clear();
-          s.memo = new Map();
-          s.actionErrors = [];
-        }
-        const from = s.merged === null || switchedBase ? sessions.get(base)?.runtime : undefined;
-        // Garbage collection starts at the `root` statement; a program without one
-        // keeps every statement (language.md §7).
-        s.merged = { base, key, text: mergeStatements(baseProgram, content, 'root') };
-        if (from) s.runtime.adopt(from.exportState());
-      }
-      return update(message, s.merged.text, true);
-    },
-    async act(message, node, kind, value) {
-      const s = sessions.get(message);
-      const seq = (s?.runtime.events.length ?? 0) + 1;
-      const result = s?.result;
-      if (!s?.flat || !result) return { seq, ok: false, error: `no message ${message}` };
-      // Controls are disabled while the message streams (language.md §4.6); edits wait with presses.
-      if (!s.done) return { seq, ok: false, error: 'controls wait for the stream to end' };
-      const rerender = () => render(message, s, s.result ?? result, 0);
-      let error = '';
+      return ack;
+    };
+    const seq = s.runtime.events.length + 1;
+    if (s.epoch !== epoch) return finish({ seq, ok: false, error: `message ${message} was reset` });
+    const result = s.result;
+    if (!s.flat || !result) return finish({ seq, ok: false, error: `no message ${message}` });
+    // Controls are disabled while the message streams (language.md §4.6); edits wait with presses.
+    if (!s.done) return finish({ seq, ok: false, error: 'controls wait for the stream to end' });
+    const rerender = () => render(message, s, s.result ?? result, 0);
+    let error = '';
+    s.actingEpoch = epoch;
+    try {
       if (kind === 'edit' && node === '') {
         // The renderer's clock: "tick" is one second; anything else (its
         // "refresh" while queries load) only renders what settled since.
         if (value === 'tick') tick(s);
       } else if (kind === 'edit') {
         const field = s.flat.fields.get(node);
-        if (!field) return { seq, ok: false, error: `${node} is not a field` };
+        if (!field) return finish({ seq, ok: false, error: `${node} is not a field` });
         const row = s.flat.tables.form.find((r) => r.node === node);
         if (row?.kind === 'timer' && isTimerCommand(value)) timer(s, row, field, value);
         else s.runtime.setField(field.form, field.name, value, field);
       } else {
         const pressable = s.flat.pressables.get(node);
-        if (!pressable) return { seq, ok: false, error: `${node} has no action` };
+        if (!pressable) return finish({ seq, ok: false, error: `${node} has no action` });
         s.actionErrors = [];
         const planNow = livePlan(s, result, pressable, node);
         let plan = pressable.plan;
@@ -807,6 +731,9 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
           }
           const before = s.runtime.version;
           const go = await s.runtime.step(step, { node, label: pressable.label, form: pressable.form });
+          if (s.epoch !== epoch) {
+            return finish({ seq: s.runtime.events.length, ok: false, error: `message ${message} was reset` });
+          }
           if (!go) {
             failed = step.type === 'run' ? step.statementId : '';
             break;
@@ -819,11 +746,79 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
           error = why?.message || `the mutation ${failed} failed`;
         }
       }
+      if (s.actingEpoch === epoch) s.actingEpoch = null;
       rerender();
-      return { seq: s.runtime.events.length, ok: !error, error };
+      return finish({ seq: s.runtime.events.length, ok: !error, error });
+    } finally {
+      if (s.actingEpoch === epoch) s.actingEpoch = null;
+    }
+  }
+
+  const bridge: OpenUIBridge = {
+    view(message, text, done, base = '') {
+      const s = session(message);
+      const content = s.framer.push(text, !done);
+      if (!base) return update(message, content, done);
+      if (!done) {
+        // The previous page stays while the patch streams (language.md §7),
+        // its controls disabled as a streaming message's are (§4.6). The copy
+        // is kept, so an unchanged base returns the same object.
+        const previous = sessions.get(base)?.snapshot;
+        if (!previous) return update(message, '', false);
+        if (s.frozen?.from !== previous) {
+          const view = { ...previous, nodes: previous.nodes.map((n) => ({ ...n, disabled: true })) };
+          if (options.verify) assertValidView(view);
+          s.frozen = { from: previous, view };
+        }
+        return s.frozen.view;
+      }
+      const baseProgram = bridge.program(base);
+      const key = `${base}\u0000${baseProgram}\u0000${content}`;
+      if (s.merged?.key !== key) {
+        // The merged page goes on from the state the person left on the base
+        // page (§5.1: parsing again never overwrites what the user produced).
+        // A revised patch over the same base keeps the edited page's state; a
+        // different base or a prior standalone render starts fresh from that
+        // base's state.
+        const switchedBase = s.merged !== null && s.merged.base !== base;
+        const hadStandalone = s.merged === null && (s.snapshot !== null || s.content !== '');
+        if (switchedBase || hadStandalone) freshInteractiveState(message, s);
+        const from = s.merged === null || switchedBase ? sessions.get(base)?.runtime : undefined;
+        // Garbage collection starts at the `root` statement; a program without one
+        // keeps every statement (language.md §7).
+        s.merged = { base, key, text: mergeStatements(baseProgram, content, 'root') };
+        if (from) s.runtime.adopt(from.exportState());
+      }
+      return update(message, s.merged.text, true);
+    },
+    act(message, node, kind, value) {
+      const s = sessions.get(message);
+      if (!s) {
+        const ack: OpenUIAck = { seq: 1, ok: false, error: `no message ${message}` };
+        if (options.onTrace) {
+          options.onTrace({ kind: 'action', message, node, actKind: kind, ok: false, error: ack.error, durationMs: 0 });
+        }
+        return Promise.resolve(ack);
+      }
+      const epoch = s.epoch;
+      const run = () => runAct(message, s, epoch, node, kind, value);
+      const next = s.queue ? s.queue.then(run, run) : run();
+      const tail = next.then(
+        () => undefined,
+        () => undefined,
+      );
+      s.queue = tail;
+      void tail.then(() => {
+        if (s.queue === tail) s.queue = null;
+      });
+      return next;
     },
     program: (message) => sessions.get(message)?.content ?? '',
-    forget: (message) => void sessions.delete(message),
+    forget(message) {
+      const s = sessions.get(message);
+      if (s) s.epoch += 1;
+      sessions.delete(message);
+    },
     sources: {
       openuiStream: ([url, run]) => streamProgram(url, run),
       openuiView: ([message, text, done, base]) => bridge.view(message, text, done, base),
@@ -831,68 +826,4 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     },
   };
   return bridge;
-}
-
-/**
- * An event `exactStream` hands its mapper. The host ends every stream with an
- * `error` event that carries a `kind` (`Network` when the connection closed);
- * a server's own `event: error` has none.
- */
-export type StreamEvent = { type: string; data: string; kind?: string; message?: string };
-
-/**
- * Why a stream stopped before its `end` event, from the host's closing `error`
- * event, or "" for any other event.
- */
-export function interrupted(event: StreamEvent): string {
-  return event.type === 'error' && event.kind !== undefined ? 'interrupted' : '';
-}
-
-/**
- * Reads an OpenUI Lang stream as server-sent events through Exact's
- * `exactStream`, folding each `data` event's `t` field into the text. An `end`
- * event ends it; a server's `error` event, or a connection that closes before
- * `end`, leaves it not done, with `error` saying why. `run` 0 asks for nothing.
- */
-type ExactStreamFetch = (
-  url: string,
-  init: { exactStream: (event: StreamEvent) => OpenUIStream },
-) => Promise<OpenUIStream>;
-
-export function streamProgram(url: string, run: number): Promise<OpenUIStream> | OpenUIStream {
-  if (run === 0) return { text: '', done: false, chunks: 0, error: '' };
-  const state: OpenUIStream = { text: '', done: false, chunks: 0, error: '' };
-  const at = url.includes('?') ? '&' : '?';
-  const hostFetch = (globalThis as unknown as { fetch: ExactStreamFetch }).fetch;
-  return hostFetch(`${url}${at}run=${run}`, {
-    exactStream: (event: StreamEvent) => foldStreamEvent(state, event),
-  });
-}
-
-/** A server `error` event's reason: its data's `message`, the raw data when that is not JSON, or "interrupted". */
-function serverError(data: string): string {
-  try {
-    const message = (JSON.parse(data) as { message?: unknown } | null)?.message;
-    return typeof message === 'string' && message !== '' ? message : 'interrupted';
-  } catch {
-    return data.trim() || 'interrupted';
-  }
-}
-
-/**
- * Folds one `exactStream` event of an OpenUI Lang SSE stream into `state`, and
- * returns a copy: `message` events add text, `end` sets `done`, and a server's
- * `error` event or the host's closing one sets `error`.
- */
-export function foldStreamEvent(state: OpenUIStream, event: StreamEvent): OpenUIStream {
-  if (state.done || state.error !== '') return { ...state };
-  const cut = interrupted(event);
-  if (cut !== '') state.error = cut;
-  else if (event.type === 'end') state.done = true;
-  else if (event.type === 'error') state.error = serverError(event.data);
-  else if (event.type === 'message' && event.data !== '') {
-    state.text += (JSON.parse(event.data) as { t: string }).t;
-    state.chunks += 1;
-  }
-  return { ...state };
 }

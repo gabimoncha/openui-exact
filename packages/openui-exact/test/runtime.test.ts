@@ -423,3 +423,178 @@ describe('the nesting guard', () => {
     expect(view.nodes[1]?.label).toBe('n: 2100');
   });
 });
+
+const slowProgram = (label: string) =>
+  `root = Stack([go, Text("${label}")])\n` +
+  'm = Mutation("slow", {})\n' +
+  'go = Button("Go", Action([@Run(m), @ToAssistant("After")]))\n';
+
+describe('act serialization, epochs, error drain, and adopt reset', () => {
+  test('concurrent act() calls on one message run serially without interleaving mutations', async () => {
+    // Bug: two concurrent presses interleaved across await, clobbering s.actionErrors and state order.
+    const order: string[] = [];
+    const first = deferred();
+    const second = deferred();
+    const bridge = createOpenUIBridge({
+      library: fixturesLibrary,
+      tools: async (tool, args) => {
+        order.push(`${tool}:${String(args.step)}`);
+        if (tool === 'm1') return first.promise;
+        return second.promise;
+      },
+    });
+    const text =
+      '$step = "init"\n' +
+      'root = Stack([b1, b2])\n' +
+      'm1 = Mutation("m1", {step: $step})\n' +
+      'm2 = Mutation("m2", {step: $step})\n' +
+      'b1 = Button("One", Action([@Run(m1), @Set($step, "after-1")]))\n' +
+      'b2 = Button("Two", Action([@Run(m2), @Set($step, "after-2")]))\n';
+    const view = bridge.view('m', text, true);
+    const p1 = bridge.act('m', byComponent(view, 'b1').id, 'press', '');
+    const p2 = bridge.act('m', byComponent(view, 'b2').id, 'press', '');
+    await turns();
+    // m2 must not start until p1 finishes.
+    expect(order).toEqual(['m1:init']);
+    first.answer({ ok: true });
+    await turns();
+    expect(order).toEqual(['m1:init', 'm2:after-1']);
+    second.answer({ ok: true });
+    const [a1, a2] = await Promise.all([p1, p2]);
+    expect(a1.ok).toBe(true);
+    expect(a2.ok).toBe(true);
+    expect(state(bridge.view('m', text, true))).toEqual({ $step: 'after-2' });
+  });
+
+  test('a suspended act() aborts remaining steps on stream reset, base switch, and forget()', async () => {
+    // Bug: a suspended act() resumed after reset/base-switch/forget and ran remaining steps on the new session.
+    // 1. Stream reset
+    {
+      const slow = deferred();
+      const bridge = createOpenUIBridge({ library: fixturesLibrary, tools: () => slow.promise });
+      const view = bridge.view('r', slowProgram('v1'), true);
+      const pending = bridge.act('r', byComponent(view, 'go').id, 'press', '');
+      await turns();
+      bridge.view('r', slowProgram('v2'), true);
+      slow.answer({ ok: true });
+      const ack = await pending;
+      expect(ack.ok).toBe(false);
+      expect(ack.error).not.toBe('');
+      expect(bridge.view('r', slowProgram('v2'), true).events).toEqual([]);
+    }
+
+    // 2. switchedBase
+    {
+      const slow = deferred();
+      const bridge = createOpenUIBridge({ library: fixturesLibrary, tools: () => slow.promise });
+      bridge.view('a', slowProgram('baseA'), true);
+      bridge.view('b', slowProgram('baseB'), true);
+      const edited = bridge.view('e', 'note = Text("p")\n', true, 'a');
+      const pending = bridge.act('e', byComponent(edited, 'go').id, 'press', '');
+      await turns();
+      bridge.view('e', 'note = Text("p")\n', true, 'b');
+      slow.answer({ ok: true });
+      const ack = await pending;
+      expect(ack.ok).toBe(false);
+      expect(bridge.view('e', 'note = Text("p")\n', true, 'b').events).toEqual([]);
+    }
+
+    // 3. forget() (also aborts a queued act())
+    {
+      const slow = deferred();
+      const bridge = createOpenUIBridge({ library: fixturesLibrary, tools: () => slow.promise });
+      const view = bridge.view('f', slowProgram('v1'), true);
+      const p1 = bridge.act('f', byComponent(view, 'go').id, 'press', '');
+      const p2 = bridge.act('f', byComponent(view, 'go').id, 'press', '');
+      await turns();
+      bridge.forget('f');
+      slow.answer({ ok: true });
+      const [a1, a2] = await Promise.all([p1, p2]);
+      expect(a1.ok).toBe(false);
+      expect(a2.ok).toBe(false);
+    }
+  });
+
+  test('render() during formPasses or an interleaved view() does not steal runtime errors from an active act()', async () => {
+    // Bug: render() called s.runtime.takeErrors(), draining errors emitted by earlier steps of act().
+
+    // Case 1: formPasses() calls rerender() mid-action after @Run(q) emitted tool-not-found.
+    {
+      const bridge = createOpenUIBridge({ library });
+      const text =
+        'root = Stack([Form("f", [qty, send])])\n' +
+        'q = Query("missing", {}, {n: 0})\n' +
+        'qty = Amount("qty", 2, {required: true})\n' +
+        'send = Button("Send", Action([@Run(q), @ToAssistant("Sent")]))\n';
+      const view = bridge.view('m', text, true);
+      const ack = await bridge.act('m', byComponent(view, 'send').id, 'press', '');
+      expect(ack.ok).toBe(true);
+      expect(bridge.view('m', text, true).errors.map((e) => [e.code, e.statementId])).toContainEqual([
+        'tool-not-found',
+        'q',
+      ]);
+    }
+
+    // Case 2: interleaved view() while awaiting a mutation after an earlier step emitted a runtime error.
+    {
+      const slow = deferred();
+      const boomLib = extendLibrary(fixturesLibrary, {
+        functions: {
+          add: [
+            {
+              name: 'Boom',
+              signature: 'Boom() -> number',
+              params: {},
+              fn: () => {
+                throw new Error('step-zero-boom');
+              },
+            },
+          ],
+        },
+      });
+      const bridge = createOpenUIBridge({ library: boomLib, tools: () => slow.promise });
+      const text =
+        '$x = 0\n' +
+        'root = Stack([Text("" + $x), go])\n' +
+        'm = Mutation("save", {})\n' +
+        'go = Button("Go", Action([@Set($x, @Boom()), @Run(m)]))\n';
+      const view = bridge.view('m', text, true);
+      const pending = bridge.act('m', byComponent(view, 'go').id, 'press', '');
+      await turns();
+      // Interleaved view() triggers render() while act() is awaiting `m`.
+      const mid = bridge.view('m', text, true);
+      expect(mid.errors.some((e) => e.message.includes('step-zero-boom'))).toBe(true);
+      slow.answer({ ok: true });
+      const ack = await pending;
+      expect(ack.ok).toBe(true);
+      expect(bridge.view('m', text, true).errors.some((e) => e.message.includes('step-zero-boom'))).toBe(true);
+    }
+  });
+
+  test('transitioning a session from standalone (non-base) to base resets prior interactive state before adopt()', async () => {
+    // Bug: adopting a base over a previously standalone session overlaid state instead of starting fresh.
+    const bridge = createOpenUIBridge({ library });
+    const standalone =
+      '$stale = "old"\n' +
+      'root = Stack([Form("f", [note, go]), Text($stale)])\n' +
+      'note = Input("note", "Note", "")\n' +
+      'go = Button("Go", Action([@Set($stale, "dirty"), @ToAssistant("standalone")]))\n';
+    const v1 = bridge.view('e', standalone, true);
+    await bridge.act('e', byComponent(v1, 'note').id, 'edit', 'typed-before');
+    await bridge.act('e', byComponent(v1, 'go').id, 'press', '');
+    expect(bridge.view('e', standalone, true).events.length).toBe(1);
+
+    const base =
+      '$sel = "A"\n' +
+      'root = Stack([Form("f", [note, Text($sel)]), pick])\n' +
+      'note = Input("note", "Note", "clean")\n' +
+      'pick = Button("Pick", @Set($sel, "B"))\n';
+    const bView = bridge.view('b', base, true);
+    await bridge.act('b', byComponent(bView, 'pick').id, 'press', '');
+
+    const patched = bridge.view('e', 'extra = Text("patched")\n', true, 'b');
+    expect(state(patched)).toEqual({ $sel: 'B' });
+    expect(patched.events).toEqual([]);
+    expect(patched.form[0]?.value).toBe('clean');
+  });
+});

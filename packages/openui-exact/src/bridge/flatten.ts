@@ -73,7 +73,7 @@ export type FlattenInput = {
   memo: AdapterMemo;
 };
 
-const isPlan = (value: unknown): value is ActionPlan =>
+export const isPlan = (value: unknown): value is ActionPlan =>
   !!value && typeof value === 'object' && Array.isArray((value as ActionPlan).steps);
 
 const bindingTypesByLibrary = new WeakMap<OpenUILibrary, Map<string, FieldType>>();
@@ -245,6 +245,24 @@ const blank = (id: string, parent: string, depth: number, type: string): UINode 
 
 const leafViews = new Set<string>(ViewTypeValues);
 
+/** Copies only adapter-owned `NodeFields` so custom adapters cannot overwrite structural `UINode` fields. */
+function applyNodeFields(node: UINode, fields: Adapted['node']): void {
+  if (!fields) return;
+  if (fields.label !== undefined) node.label = fields.label;
+  if (fields.secondary !== undefined) node.secondary = fields.secondary;
+  if (fields.variant !== undefined) node.variant = fields.variant;
+  if (fields.tone !== undefined) node.tone = fields.tone;
+  if (fields.direction !== undefined) node.direction = fields.direction;
+  if (fields.gap !== undefined) node.gap = fields.gap;
+  if (fields.align !== undefined) node.align = fields.align;
+  if (fields.justify !== undefined) node.justify = fields.justify;
+  if (fields.wrap !== undefined) node.wrap = fields.wrap;
+  if (fields.surface !== undefined) node.surface = fields.surface;
+  if (fields.disabled !== undefined) node.disabled = fields.disabled;
+  if (fields.icon !== undefined) node.icon = fields.icon;
+  if (fields.size !== undefined) node.size = fields.size;
+}
+
 /**
  * The view that draws a node: the generic container, the leaf's own view
  * (`<library views><Type>`, such as `FixturesText`), or the placeholder.
@@ -352,7 +370,7 @@ export function flatten(input: FlattenInput): Flat {
     kept.set(id, entry!);
     const { adapted, binding, type } = entry!;
 
-    Object.assign(node, adapted.node);
+    applyNodeFields(node, adapted.node);
     node.container = !!adapter.container;
     node.view = viewOf(library, el.typeName, node.container);
     if (adapter.control) node.disabled = streaming || node.disabled;

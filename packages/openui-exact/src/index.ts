@@ -1,5 +1,8 @@
-export { createOpenUIBridge, foldStreamEvent, interrupted, streamProgram } from './bridge/bridge.ts';
-export type { ActKind, BridgeOptions, OpenUIBridge, OpenUISourceArgs, StreamEvent } from './bridge/bridge.ts';
+export { createOpenUIBridge, SLOW_TURN_MS } from './bridge/bridge.ts';
+export type { ActKind, BridgeOptions, BridgeTraceEvent, OpenUIBridge, OpenUISourceArgs } from './bridge/bridge.ts';
+export { foldStreamEvent, interrupted, streamProgram } from './bridge/stream.ts';
+export type { StreamEvent, StreamInit } from './bridge/stream.ts';
+export { assertValidView } from './bridge/verify.ts';
 export { MAX_DEPTH } from './bridge/flatten.ts';
 export { createRuntime } from './runtime/runtime.ts';
 export type { ActionSource, OpenUIRuntime, RuntimeOptions, ToolProvider } from './runtime/runtime.ts';

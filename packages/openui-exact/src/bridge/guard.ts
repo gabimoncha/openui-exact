@@ -123,6 +123,9 @@ export class NestingGuard {
         else if (c === this.quote) this.quote = '';
         continue;
       }
+      // `//` comments and `.ident` chains need one character of lookahead;
+      // wait at a chunk boundary so incremental scans match whole-string scans.
+      if ((c === '/' || c === '.') && this.at + 1 === text.length) break;
       if (c === '"' || c === "'") this.quote = c;
       else if (c === '/' && text[this.at + 1] === '/') this.comment = true;
       else if (c === '(' || c === '[' || c === '{') {

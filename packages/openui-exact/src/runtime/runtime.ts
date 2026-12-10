@@ -14,9 +14,10 @@ import {
   type ParseResult,
   type QueryStatementInfo,
   type Store,
+  type ValidationError,
 } from '@openuidev/lang-core';
 import type { OpenUILibrary } from '../library/types.ts';
-import type { HostEvent, OpenUIError, StateEntry } from '../schema.ts';
+import type { ErrorSource, HostEvent, OpenUIError, StateEntry } from '../schema.ts';
 import { coerce, validate, type FieldType } from './forms.ts';
 
 /** Where an action came from: the pressed node, its label, its enclosing form. */
@@ -90,6 +91,8 @@ export interface OpenUIRuntime {
   readonly version: number;
   /** Every host event so far, oldest first. */
   readonly events: readonly HostEvent[];
+  /** Runtime errors since the last `takeErrors`, without clearing them. */
+  peekErrors(): OpenUIError[];
   /** Runtime errors since the last `takeErrors`. */
   takeErrors(): OpenUIError[];
   /** Query and mutation errors, as they stand. */
@@ -136,14 +139,14 @@ const toolNotFound = (source: 'query' | 'mutation', statementId: string) =>
     hint: 'the host gave the renderer no tools',
   });
 
-const fromLang = (e: LangError): OpenUIError => ({
-  source: e.source,
+export const toOpenUIError = (e: ValidationError | LangError, source: ErrorSource = 'runtime'): OpenUIError => ({
+  source: 'source' in e ? e.source : source,
   code: e.code,
   statementId: e.statementId ?? '',
   component: e.component ?? '',
   path: e.path ?? '',
   message: e.message,
-  hint: e.hint ?? '',
+  hint: 'hint' in e ? (e.hint ?? '') : '',
   severity: e.severity ?? 'error',
 });
 
@@ -411,12 +414,13 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
       return version;
     },
     events,
+    peekErrors: () => [...errors],
     takeErrors() {
       const taken = errors;
       errors = [];
       return taken;
     },
-    toolErrors: () => queries.getSnapshot()[TOOL_ERRORS].map(fromLang),
+    toolErrors: () => queries.getSnapshot()[TOOL_ERRORS].map((e) => toOpenUIError(e)),
     state() {
       const snapshot = store.getSnapshot();
       return Object.keys(snapshot)
@@ -432,13 +436,16 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
       drafts: [...drafts].map(([key, d]) => [key, { ...d }] as [string, Draft]),
     }),
     adopt(state) {
+      written.clear();
       for (const name of state.written) written.add(name);
       replaceStore(state.values);
+      typed.clear();
       for (const [form, name, f] of state.typed) {
         let fields = typed.get(form);
         if (!fields) typed.set(form, (fields = new Map()));
         fields.set(name, { ...f });
       }
+      drafts.clear();
       for (const [key, d] of state.drafts) drafts.set(key, { ...d });
     },
   };

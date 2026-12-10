@@ -5,14 +5,23 @@ import { resolve } from 'node:path';
 import type { ElementNode, EvaluationContext } from '@openuidev/lang-core';
 import { readRecording } from '../../../apps/server/server.ts';
 import { flatten } from '../src/bridge/flatten.ts';
+import { MAX_CHAIN, NestingGuard } from '../src/bridge/guard.ts';
 import {
+  assertValidView,
   createOpenUIBridge,
+  defaultLibrary,
+  extendLibrary,
   fixturesLibrary,
+  foldStreamEvent,
+  SLOW_TURN_MS,
   streamProgram,
+  type BridgeTraceEvent,
+  type NodeFields,
   type OpenUIBridge,
   type OpenUIStream,
   type OpenUIView,
   type StreamEvent,
+  type StreamInit,
 } from '../src/index.ts';
 
 const recording = await readRecording(resolve(import.meta.dir, '../../../fixtures/streams/order.jsonl'));
@@ -307,6 +316,44 @@ describe('streamProgram', () => {
     expect((await play([{ type: 'error', data: 'upstream 502' }])).error).toBe('upstream 502');
     expect(await play([chunk, { type: 'end', data: '' }])).toMatchObject({ done: true, error: '' });
   });
+
+  // Bug: malformed message frames threw from JSON.parse or appended "undefined".
+  test('malformed message frames set error without throwing or appending undefined', () => {
+    for (const data of ['{bad json', '{}', '{"t":42}', 'null', '"plain"']) {
+      const state: OpenUIStream = { text: 'ok', done: false, chunks: 1, error: '' };
+      const after = foldStreamEvent(state, { type: 'message', data });
+      expect(after.error).not.toBe('');
+      expect(after.done).toBe(false);
+      expect(after.text).toBe('ok');
+      expect(after.chunks).toBe(1);
+    }
+  });
+
+  test('forwards optional request init to host fetch', async () => {
+    const real = globalThis.fetch;
+    let seenUrl = '';
+    let seenInit: (StreamInit & { exactStream?: unknown }) | undefined;
+    globalThis.fetch = (async (url: string, init: StreamInit & { exactStream: (e: StreamEvent) => OpenUIStream }) => {
+      seenUrl = url;
+      seenInit = init;
+      return init.exactStream({ type: 'end', data: '' });
+    }) as unknown as typeof fetch;
+    try {
+      const result = await streamProgram('http://replay/streams/x', 2, {
+        method: 'POST',
+        headers: { authorization: 'Bearer tok' },
+        body: '{"prompt":"hi"}',
+      });
+      expect(seenUrl).toBe('http://replay/streams/x?run=2');
+      expect(seenInit?.method).toBe('POST');
+      expect(seenInit?.headers).toEqual({ authorization: 'Bearer tok' });
+      expect(seenInit?.body).toBe('{"prompt":"hi"}');
+      expect(typeof seenInit?.exactStream).toBe('function');
+      expect(result.done).toBe(true);
+    } finally {
+      globalThis.fetch = real;
+    }
+  });
 });
 
 describe('edit patches', () => {
@@ -376,5 +423,256 @@ describe('the element ceiling', () => {
     });
     expect(flat.nodes).toEqual([]);
     expect(flat.memo.size).toBe(0);
+  });
+});
+
+describe('NestingGuard chunk boundaries', () => {
+  // Bug: splitting `//` across chunks missed lookahead, so brackets inside the
+  // comment counted toward MAX_NESTING and cut the statement.
+  test('splitting // comments across chunks matches whole-string scan at every boundary', () => {
+    const src = `root = Stack([Text("ok")])\n// ${'('.repeat(300)}\n`;
+    const inc = new NestingGuard();
+    for (let i = 1; i <= src.length; i++) {
+      const prefix = src.slice(0, i);
+      const fresh = new NestingGuard();
+      expect(inc.program(prefix)).toBe(fresh.program(prefix));
+      expect(inc.errors()).toEqual(fresh.errors());
+    }
+    expect(inc.errors()).toEqual([]);
+  });
+
+  // Bug: splitting `.ident` chains right after `.` missed lookahead and
+  // bypassed MAX_CHAIN completely.
+  test('splitting .ident and / chains across chunks matches whole-string scan', () => {
+    for (const [chain, sep] of [
+      [`bad = a${'.b'.repeat(MAX_CHAIN + 1)}\nroot = Stack([Text("ok")])\n`, '.'],
+      [`bad = 1${'/1'.repeat(MAX_CHAIN + 1)}\nroot = Stack([Text("ok")])\n`, '/'],
+    ] as const) {
+      const inc = new NestingGuard();
+      for (let i = 0; i < chain.length; i++) {
+        if (chain[i] !== sep && i !== chain.length - 1) continue;
+        const prefix = chain.slice(0, i + 1);
+        const fresh = new NestingGuard();
+        expect(inc.program(prefix)).toBe(fresh.program(prefix));
+        expect(inc.errors()).toEqual(fresh.errors());
+      }
+      expect(inc.errors().map((e) => e.code)).toEqual(['too-deep']);
+      expect(inc.program(chain)).toContain('root = Stack([Text("ok")])');
+    }
+  });
+});
+
+describe('flatten structural protection', () => {
+  // Bug: Object.assign(node, adapted.node) allowed a custom adapter to
+  // overwrite structural UINode fields (id, parent, depth, childStart, ...).
+  test('a custom adapter cannot overwrite structural UINode fields', () => {
+    const custom = extendLibrary(fixturesLibrary, {
+      components: {
+        override: [
+          {
+            name: 'Text',
+            signature: 'Text(text: string)',
+            schema: fixturesLibrary.spec.schema.$defs!.Text as Record<string, unknown>,
+            adapter: {
+              adapt: ({ props }) => ({
+                node: {
+                  label: String(props.text ?? ''),
+                  id: 'spoofed',
+                  parent: 'spoofed-parent',
+                  depth: 99,
+                  childStart: 42,
+                  childCount: 7,
+                  family: 'svg',
+                  props: 99,
+                  view: 'DefaultSvg',
+                } as unknown as NodeFields,
+              }),
+            },
+          },
+        ],
+      },
+    });
+    const bridge = createOpenUIBridge({ library: custom, verify: true });
+    const view = bridge.view('m', 'root = Stack([t])\nt = Text("safe")\n', true);
+    const textNode = view.nodes.find((n) => n.type === 'Text')!;
+    expect(textNode.label).toBe('safe');
+    expect(textNode.id).toBe('root/t');
+    expect(textNode.parent).toBe('root');
+    expect(textNode.depth).toBe(1);
+    expect(textNode.childStart).toBe(0);
+    expect(textNode.childCount).toBe(0);
+    expect(textNode.family).toBe('');
+    expect(textNode.props).toBe(-1);
+    expect(textNode.view).toBe('FixturesText');
+  });
+});
+
+describe('assertValidView', () => {
+  test('passes on streamed views, empty views, SVG views, and Chart views when verify is enabled', () => {
+    const bridge = createOpenUIBridge({ library: fixturesLibrary, verify: true });
+    let text = '';
+    for (const chunk of recording.chunks) {
+      text += chunk.text;
+      bridge.view('m', text, false);
+    }
+    bridge.view('m', text, true);
+    bridge.view('empty', '', true);
+
+    const def = createOpenUIBridge({ library: defaultLibrary, verify: true });
+    const rich =
+      'root = Col([s, c])\n' +
+      's = Svg([G([Circle(10, 10, 5)])], "0 0 20 20")\n' +
+      'c = Chart("bar", [{m: "Jan", v: 10}, {m: "Feb", v: 20}], "m")\n';
+    const richView = def.view('r', rich, true);
+    expect(richView.svg.length).toBe(1);
+    expect(richView.chart.length).toBe(1);
+    assertValidView(richView);
+  });
+
+  test('rejects every structural invariant violation', () => {
+    const base = createOpenUIBridge({ library: fixturesLibrary }).view('m', 'root = Stack([Text("a")])\n', true);
+
+    // Bad root parent / depth
+    const badRootParent = structuredClone(base);
+    badRootParent.nodes[0]!.parent = 'ghost';
+    expect(() => assertValidView(badRootParent)).toThrow(/root/);
+
+    const badRootDepth = structuredClone(base);
+    badRootDepth.nodes[0]!.depth = 1;
+    expect(() => assertValidView(badRootDepth)).toThrow(/depth/);
+
+    // Duplicate id / testId
+    const dupId = structuredClone(base);
+    dupId.nodes[1]!.id = dupId.nodes[0]!.id;
+    expect(() => assertValidView(dupId)).toThrow(/duplicate node id/);
+
+    const dupTestId = structuredClone(base);
+    dupTestId.nodes[1]!.testId = dupTestId.nodes[0]!.testId;
+    expect(() => assertValidView(dupTestId)).toThrow(/duplicate node testId/);
+
+    // Out-of-bounds child range & overlapping range
+    const oobChild = structuredClone(base);
+    oobChild.nodes[0]!.childCount = 5;
+    expect(() => assertValidView(oobChild)).toThrow(/out of bounds/);
+
+    const overlap = structuredClone(base);
+    overlap.nodes[1]!.container = true;
+    overlap.nodes[1]!.childStart = 1;
+    overlap.nodes[1]!.childCount = 1;
+    expect(() => assertValidView(overlap)).toThrow(/overlapping/);
+
+    // Child parent / depth mismatch & non-container with children
+    const badChildParent = structuredClone(base);
+    badChildParent.nodes[1]!.parent = 'wrong';
+    expect(() => assertValidView(badChildParent)).toThrow(/parent/);
+
+    const badChildDepth = structuredClone(base);
+    badChildDepth.nodes[1]!.depth = 3;
+    expect(() => assertValidView(badChildDepth)).toThrow(/depth/);
+
+    const nonContainerKids = structuredClone(base);
+    nonContainerKids.nodes[1]!.childStart = 0;
+    nonContainerKids.nodes[1]!.childCount = 1;
+    expect(() => assertValidView(nonContainerKids)).toThrow(/non-container/);
+
+    // Companion table bounds & .node mismatch
+    const badEmptyProps = structuredClone(base);
+    badEmptyProps.nodes[1]!.props = 0;
+    expect(() => assertValidView(badEmptyProps)).toThrow(/empty family/);
+
+    const oobFamily = structuredClone(base);
+    oobFamily.nodes[1]!.family = 'text';
+    oobFamily.nodes[1]!.props = 0;
+    expect(() => assertValidView(oobFamily)).toThrow(/out of bounds/);
+
+    const mismatchNode = structuredClone(base);
+    mismatchNode.nodes[1]!.family = 'layout';
+    mismatchNode.nodes[1]!.props = 0;
+    mismatchNode.layout.push({
+      node: 'other',
+      padding: 0,
+      radius: 0,
+      border: false,
+      background: '',
+      width: '',
+      height: '',
+      flex: 0,
+      columns: '',
+      marker: '',
+      timeline: false,
+      open: false,
+      space: -1,
+    });
+    expect(() => assertValidView(mismatchNode)).toThrow(/\.node/);
+
+    // Svg slice bounds
+    const def = createOpenUIBridge({ library: defaultLibrary });
+    const svgView = def.view('s', 'root = Svg([G([Circle(10, 10, 5)])], "0 0 20 20")\n', true);
+    const badSvgLayer = structuredClone(svgView);
+    badSvgLayer.svg[0]!.layers[0]!.count = 99;
+    expect(() => assertValidView(badSvgLayer)).toThrow(/layers/);
+
+    const badSvgGroup = structuredClone(svgView);
+    badSvgGroup.svg[0]!.groups[0]!.start = 99;
+    expect(() => assertValidView(badSvgGroup)).toThrow(/groups/);
+
+    // Chart point bounds
+    const chartView = def.view('c', 'root = Chart("line", [{m: "Jan", v: 10}], "m")\n', true);
+    const badSeriesPoint = structuredClone(chartView);
+    badSeriesPoint.chart[0]!.series[0]!.point = 5;
+    expect(() => assertValidView(badSeriesPoint)).toThrow(/series\[0\]\.point/);
+
+    const badDotPoint = structuredClone(chartView);
+    badDotPoint.chart[0]!.series[0]!.dots[0]!.point = -2;
+    expect(() => assertValidView(badDotPoint)).toThrow(/dots\[0\]\.point/);
+
+    // Non-finite numbers
+    const nanNode = structuredClone(base);
+    nanNode.nodes[0]!.depth = Number.NaN;
+    expect(() => assertValidView(nanNode)).toThrow(/not finite/);
+
+    const infChart = structuredClone(chartView);
+    infChart.chart[0]!.height = Number.POSITIVE_INFINITY;
+    expect(() => assertValidView(infChart)).toThrow(/not finite/);
+  });
+});
+
+describe('onTrace', () => {
+  test('emits guard, turn-slow, action, tool, and unknown-view events when enabled', async () => {
+    const events: BridgeTraceEvent[] = [];
+    let tick = 0;
+    const bridge = createOpenUIBridge({
+      library: fixturesLibrary,
+      now: () => (tick += SLOW_TURN_MS),
+      tools: async (tool) => {
+        if (tool === 'fail') throw new Error('boom');
+        return { ok: true };
+      },
+      onTrace: (e) => events.push(e),
+    });
+
+    // turn-slow + unknown-view
+    const prog =
+      'root = Stack([Text("ok"), Mystery("x"), go, bad])\n' +
+      'mOk = Mutation("save", {})\n' +
+      'mFail = Mutation("fail", {})\n' +
+      'go = Button("Go", @Run(mOk))\n' +
+      'bad = Button("Bad", @Run(mFail))\n';
+    const v = bridge.view('t', prog, true);
+    expect(events.some((e) => e.kind === 'turn-slow' && e.message === 't')).toBe(true);
+    expect(events.some((e) => e.kind === 'unknown-view' && e.component === 'Mystery')).toBe(true);
+
+    // action + tool (ok & error)
+    await press(bridge, v, 'go');
+    await press(bridge, v, 'bad');
+    expect(events.some((e) => e.kind === 'tool' && e.tool === 'save' && e.ok)).toBe(true);
+    expect(events.some((e) => e.kind === 'tool' && e.tool === 'fail' && !e.ok && e.error === 'boom')).toBe(true);
+    expect(events.some((e) => e.kind === 'action' && e.ok)).toBe(true);
+    expect(events.some((e) => e.kind === 'action' && !e.ok)).toBe(true);
+
+    // guard (too-deep)
+    const deep = `bad = ${'('.repeat(260)}1${')'.repeat(260)}\nroot = Stack([Text("ok")])\n`;
+    bridge.view('g', deep, true);
+    expect(events.some((e) => e.kind === 'guard' && e.message === 'g' && e.code === 'too-deep')).toBe(true);
   });
 });
