@@ -76,6 +76,30 @@ test "a send to the assistant starts the follow-up, which keeps the page while i
   expect state ui.errors == []
   expect text "demo-status" == "2 chunks, 17 nodes, done"
 
+// Catches: picking a new scenario while an edit patch streams keeping the base
+// reply permanently hidden behind the archived unfinished edit.
+test "starting a new scenario while an edit patch streams keeps the base page visible"
+  answer stream "http://127.0.0.1:4350/stream?name=form" with 200
+    event { "t": "root = Col([done])\ndone = Title(\"Booked\", \"lg\")\n" }
+    event "" name "end" after 100
+  tap "demo-scenario-dashboard"
+  clock +400
+  tap "default-1:weekdayButton"
+  clock +400
+  clock data
+  expect state cur.base == "default-1"
+  expect state stream.done == false
+  expect text "default-1:status" == "4 chunks, 15 nodes, done · edited below"
+  tap "demo-scenario-form"
+  clock +100
+  clock data
+  expect state edited == []
+  expect text "default-1:status" == "4 chunks, 15 nodes, done"
+  expect tree has "default-1:revenueChart"
+  expect tree has "default-1:weekdayButton"
+  expect tree has "default-3:done"
+  expect text "demo-status" == "1 chunk, 2 nodes, done"
+
 // Catches: a new scenario that streams below the fold while the chat stays
 // on the reply above it, or whose start lands under the toolbar.
 test "a new scenario scrolls to its turn, so its reply streams in view"

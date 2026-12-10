@@ -131,7 +131,10 @@ async function info(message: string, liveModel: Promise<string>): Promise<Result
  * words `q`, the current turn last. A default-library reply goes back as a
  * stored message: its program, and its `$state` as context.
  */
-function conversation(path: string): {
+export function buildConversation(
+  path: string,
+  lookup: { view(message: string): OpenUIView | undefined; program(message: string): string },
+): {
   messages: { role: 'user' | 'assistant'; content: string }[];
   edit: boolean;
   message: string;
@@ -143,14 +146,17 @@ function conversation(path: string): {
   turns.forEach((message, i) => {
     if (words[i]) messages.push({ role: 'user', content: words[i]! });
     if (i === turns.length - 1 || !message.startsWith('default-')) return;
-    const view = views.get(message);
-    const content = defaultBridge.program(message);
+    const view = lookup.view(message);
+    const content = lookup.program(message);
     if (!view || view.streaming || view.nodes.length === 0 || !content) return;
     const state = Object.fromEntries(view.state.map((s) => [s.name, JSON.parse(s.value)]));
     messages.push({ role: 'assistant', content: buildMessage({ content, context: { state } }) });
   });
   return { messages, edit: query.get('e') === '1', message: turns.at(-1) ?? '' };
 }
+
+const conversation = (path: string) =>
+  buildConversation(path, { view: (m) => views.get(m), program: (m) => defaultBridge.program(m) });
 
 /**
  * A live reply from the replay server's proxy, read as its events arrive. Why

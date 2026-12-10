@@ -103,6 +103,19 @@ function refusal(status: number, body: string, gateway: boolean): string {
   return detail ? `${why}: ${detail}` : why;
 }
 
+/** Parses one upstream SSE line, emitting its delta and returning true on `[DONE]`. */
+function consumeUpstreamLine(line: string, gateway: boolean, send: (bytes: Uint8Array) => void): boolean {
+  const data = /^data:\s?(.*)$/.exec(line.trimEnd())?.[1];
+  if (data === undefined || data.trim() === '') return false;
+  if (data.trim() === '[DONE]') return true;
+  const chunk = JSON.parse(data) as { choices?: { delta?: { content?: string | null } }[]; error?: unknown };
+  if (chunk.error)
+    throw new Error(`${gateway ? 'the gateway' : 'the API'} stopped: ${JSON.stringify(chunk.error).slice(0, 200)}`);
+  const t = chunk.choices?.[0]?.delta?.content;
+  if (t) send(event({ event: 'message', data: { t } }));
+  return false;
+}
+
 /**
  * Streams one live reply as the replay server's events. The request stops
  * when `signal` aborts (the client left) or the reader cancels the body.
@@ -132,7 +145,9 @@ export async function liveReply(config: LiveConfig, request: LiveRequest, signal
         });
         if (!upstream.ok || !upstream.body) {
           const text = await upstream.text().catch(() => '');
-          send(event({ event: 'error', data: { message: refusal(upstream.status, text, gateway) } }));
+          const message = refusal(upstream.status, text, gateway);
+          console.error(`[live] upstream ${upstream.status} (${config.model}): ${message}`);
+          send(event({ event: 'error', data: { message } }));
           return;
         }
         const decoder = new TextDecoder();
@@ -145,26 +160,28 @@ export async function liveReply(config: LiveConfig, request: LiveRequest, signal
           const lines = buffer.split('\n');
           buffer = lines.pop() ?? '';
           for (const line of lines) {
-            const data = /^data:\s?(.*)$/.exec(line.trimEnd())?.[1];
-            if (data === undefined) continue;
-            if (data === '[DONE]') {
+            if (consumeUpstreamLine(line, gateway, send)) {
               ended = true;
               break;
             }
-            const chunk = JSON.parse(data) as { choices?: { delta?: { content?: string | null } }[]; error?: unknown };
-            if (chunk.error)
-              throw new Error(
-                `${gateway ? 'the gateway' : 'the API'} stopped: ${JSON.stringify(chunk.error).slice(0, 200)}`,
-              );
-            const t = chunk.choices?.[0]?.delta?.content;
-            if (t) send(event({ event: 'message', data: { t } }));
           }
           if (ended) break;
+        }
+        if (open && !ended) {
+          buffer += decoder.decode();
+          for (const line of buffer.split('\n')) {
+            if (consumeUpstreamLine(line, gateway, send)) {
+              ended = true;
+              break;
+            }
+          }
         }
         if (ended) send(event({ event: 'end', data: '' }));
         else send(event({ event: 'error', data: { message: 'the model stream ended early' } }));
       } catch (error) {
-        send(event({ event: 'error', data: { message: (error as Error).message } }));
+        const message = (error as Error).message;
+        if (open && !stop.aborted) console.error(`[live] stream error (${config.model}): ${message}`);
+        send(event({ event: 'error', data: { message } }));
       } finally {
         if (open) {
           open = false;

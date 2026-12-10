@@ -115,7 +115,8 @@ component Demo
   derive following = stream.done and ui.message == cur.message and asks.length > 0 and (mode == "live" or cur.rec == "dashboard")
   derive canEdit = cur.message.startsWith("default-") and stream.done and ui.message == cur.message and ui.nodes.length > 0
   derive views = past.concat([ui])
-  derive edited = all.map(t => t.base)
+  // Only hide a base reply while its edit is active or after its edit finished.
+  derive edited = all.filter(t => t.base != "" and (t.message == cur.message or t.done)).map(t => t.base)
   // Starts a turn: the current one joins the chat above it, with its stream
   // as it stands. `rec` "" asks the model live; a recorded Edit plays the
   // dashboard first (`chain`), then its patch. Stream plays the picked one again.
@@ -154,14 +155,21 @@ component Demo
   action edit(reply: string, id: string, value: string)
     send acted = openuiAct(reply, id, kind("edit"), value)
   // Each reply's clock, which OpenUIReply leaves to the app: a second at a
-  // time while a Timer runs or a query refreshes on an interval.
+  // time while a Timer runs or a query refreshes on an interval, and a look at
+  // the bridge while a query fetches (`ui.loading`), so its result shows when
+  // it settles.
   action tick
     if ui.ticking
       send acted = openuiAct(ui.message, "", kind("edit"), "tick")
     if lastTicks
       send acted = openuiAct(last.message, "", kind("edit"), "tick")
+  action refresh
+    if ui.loading
+      send acted = openuiAct(ui.message, "", kind("edit"), "refresh")
   task clock when ui.ticking or lastTicks
     every(1000, tick)
+  task fetching when ui.loading
+    every(100, refresh)
   // A short pause before the next turn starts, so the send reads first.
   task asked when following key=`${ui.message}:${asks.length}`
     after(400, follow)
@@ -197,8 +205,9 @@ component Demo
           flex-direction="column"
           // The only pinned bar, the title and the perf switch, one row at every
           // text size: on iOS the chat scrolls under it, blurred by its edge
-          // effect. The other controls sit at the top of the chat and scroll
-          // away with it.
+          // effect; tvOS has no bar edge-effect interaction, so it uses the
+          // opaque page background role. The other controls sit at the top of
+          // the chat and scroll away with it.
           header display="flex"
             align-items="center"
             gap=8
@@ -206,6 +215,7 @@ component Demo
             position="relative"
             z-index=1
             -exact-safe-area-bar=(page.platform == "ios" ? "top edge-effect" : "none")
+            background-color=(page.platform == "tvos" ? "-exact-background" : none)
             h1 "OpenUI Exact" flex = 1 min-width = 0
             button aria-pressed=perfOn
               press=setPerf(!perfOn)
@@ -324,8 +334,9 @@ component Demo
                               testId="demo-perf-timing"
                               font="-exact-footnote"
                               color="-exact-secondary-label"
-                        // A reply that a later turn edits shows its page there only.
-                        if !edited.includes(t.message)
+                        // A reply that a later turn edits shows its page there only;
+                        // an archived edit that never finished leaves its base shown above.
+                        if !edited.includes(t.message) and (t.base == "" or t.message == cur.message or t.done)
                           OpenUIReply(ui=v, press=press(v.message), edit=edit(v.message))
                         // What the bridge reported, once the reply's stream ended.
                         if (t.message == cur.message ? stream.done : t.done) and v.errors.length > 0

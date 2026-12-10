@@ -41,6 +41,25 @@ export async function recordings(): Promise<string[]> {
 }
 
 const LOOPBACK_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
+const isTruthy = (v: string | undefined) => /^(1|true|yes)$/i.test(v?.trim() ?? '');
+
+function sleep(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((done) => {
+    if (signal.aborted) {
+      done();
+      return;
+    }
+    const onAbort = () => {
+      clearTimeout(timer);
+      done();
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      done();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
 
 function corsFor(request: Request): { headers: Record<string, string>; blockedOrigin: boolean } {
   const origin = request.headers.get('origin');
@@ -57,6 +76,52 @@ function corsFor(request: Request): { headers: Record<string, string>; blockedOr
   };
 }
 
+async function replayRecording(
+  name: string,
+  speed: number,
+  request: Request,
+  cors: Record<string, string>,
+): Promise<Response> {
+  const { chunks } = await readRecording(resolve(STREAMS, `${name}.jsonl`));
+  const encoder = new TextEncoder();
+  // False once the client leaves (it picked another scenario) or the
+  // reader cancels: the replay stops at its next chunk and writes nothing.
+  let open = true;
+  const stopped = new AbortController();
+  const onAbort = () => stopped.abort();
+  request.signal.addEventListener('abort', onAbort, { once: true });
+  const reading = () => open && !request.signal.aborted;
+  const body = new ReadableStream({
+    async start(controller) {
+      try {
+        if (!reading()) return;
+        // A comment first, so Apple's URLSession hands over the headers at once.
+        controller.enqueue(encoder.encode(':\n\n'));
+        let at = 0;
+        for (const chunk of chunks) {
+          const wait = (chunk.t - at) / speed;
+          if (wait > 0) await sleep(wait, stopped.signal);
+          if (!reading()) return;
+          at = chunk.t;
+          controller.enqueue(encoder.encode(sseText({ event: 'message', data: { t: chunk.text } })));
+        }
+        if (!reading()) return;
+        controller.enqueue(encoder.encode(sseText({ event: 'end', data: '' })));
+        controller.close();
+      } finally {
+        request.signal.removeEventListener('abort', onAbort);
+      }
+    },
+    cancel() {
+      open = false;
+      stopped.abort();
+    },
+  });
+  return new Response(body, {
+    headers: { ...cors, 'content-type': 'text/event-stream', 'cache-control': 'no-store' },
+  });
+}
+
 /**
  * `live` is the live API's settings, read from the environment by default; null
  * turns live mode off. When `liveToken` is set, `POST /live` requires it in
@@ -67,74 +132,56 @@ export function serve(
   live: LiveConfig | null = liveConfig(),
   liveToken = process.env.OPENUI_LIVE_TOKEN?.trim() || '',
 ) {
+  async function respond(request: Request): Promise<Response> {
+    const url = new URL(request.url);
+    const { headers: cors, blockedOrigin } = corsFor(request);
+    if (request.method === 'OPTIONS') return new Response(null, { status: blockedOrigin ? 403 : 204, headers: cors });
+    if (url.pathname === '/live') {
+      if (request.method === 'GET') {
+        const info: LiveInfo = { available: live !== null, model: live?.model ?? '' };
+        return Response.json(info, { headers: cors });
+      }
+      if (request.method !== 'POST') return new Response('method not allowed', { status: 405, headers: cors });
+      if (blockedOrigin || request.headers.get('sec-fetch-site') === 'cross-site') {
+        return new Response('cross-origin live requests are not allowed', { status: 403, headers: cors });
+      }
+      if (liveToken && request.headers.get('x-openui-token') !== liveToken) {
+        return new Response('missing or wrong live token', { status: 401, headers: cors });
+      }
+      if (!live) {
+        return new Response(
+          'live mode needs AI_GATEWAY_API_KEY, OPENUI_API_KEY, or OPENUI_LIVE=1 with OPENAI_API_KEY',
+          { status: 404, headers: cors },
+        );
+      }
+      const parsed = LiveRequest.safeParse(await request.json().catch(() => null));
+      if (!parsed.success) return new Response(z.prettifyError(parsed.error), { status: 400, headers: cors });
+      const response = await liveReply(live, parsed.data, request.signal);
+      for (const [name, value] of Object.entries(cors)) response.headers.set(name, value);
+      return response;
+    }
+    if (url.pathname === '/streams') return Response.json(await recordings(), { headers: cors });
+    if (url.pathname !== '/stream') return new Response('not found', { status: 404, headers: cors });
+    const name = url.searchParams.get('name') ?? (await recordings())[0];
+    if (!name || !/^[\w-]+$/.test(name) || !(await recordings()).includes(name)) {
+      return new Response(`no recording ${name}`, { status: 404, headers: cors });
+    }
+    const speed = Math.max(0.01, Number(url.searchParams.get('speed')) || 1);
+    return replayRecording(name, speed, request, cors);
+  }
+
   return Bun.serve({
     port,
     hostname: '127.0.0.1',
     idleTimeout: 0,
     async fetch(request) {
-      const url = new URL(request.url);
-      const { headers: cors, blockedOrigin } = corsFor(request);
-      if (request.method === 'OPTIONS') return new Response(null, { status: blockedOrigin ? 403 : 204, headers: cors });
-      if (url.pathname === '/live') {
-        if (request.method === 'GET') {
-          const info: LiveInfo = { available: live !== null, model: live?.model ?? '' };
-          return Response.json(info, { headers: cors });
-        }
-        if (request.method !== 'POST') return new Response('method not allowed', { status: 405, headers: cors });
-        if (blockedOrigin || request.headers.get('sec-fetch-site') === 'cross-site') {
-          return new Response('cross-origin live requests are not allowed', { status: 403, headers: cors });
-        }
-        if (liveToken && request.headers.get('x-openui-token') !== liveToken) {
-          return new Response('missing or wrong live token', { status: 401, headers: cors });
-        }
-        if (!live) {
-          return new Response(
-            'live mode needs AI_GATEWAY_API_KEY, OPENUI_API_KEY, or OPENUI_LIVE=1 with OPENAI_API_KEY',
-            { status: 404, headers: cors },
-          );
-        }
-        const parsed = LiveRequest.safeParse(await request.json().catch(() => null));
-        if (!parsed.success) return new Response(z.prettifyError(parsed.error), { status: 400, headers: cors });
-        const response = await liveReply(live, parsed.data, request.signal);
-        for (const [name, value] of Object.entries(cors)) response.headers.set(name, value);
-        return response;
+      const started = performance.now();
+      const response = await respond(request);
+      if (isTruthy(process.env.OPENUI_LOG)) {
+        const { pathname } = new URL(request.url);
+        console.log(`${request.method} ${pathname} ${response.status} ${Math.round(performance.now() - started)}ms`);
       }
-      if (url.pathname === '/streams') return Response.json(await recordings(), { headers: cors });
-      if (url.pathname !== '/stream') return new Response('not found', { status: 404, headers: cors });
-      const name = url.searchParams.get('name') ?? (await recordings())[0];
-      if (!name || !/^[\w-]+$/.test(name) || !(await recordings()).includes(name)) {
-        return new Response(`no recording ${name}`, { status: 404, headers: cors });
-      }
-      const speed = Math.max(0.01, Number(url.searchParams.get('speed')) || 1);
-      const { chunks } = await readRecording(resolve(STREAMS, `${name}.jsonl`));
-      const encoder = new TextEncoder();
-      // False once the client leaves (it picked another scenario) or the
-      // reader cancels: the replay stops at its next chunk and writes nothing.
-      let open = true;
-      const reading = () => open && !request.signal.aborted;
-      const body = new ReadableStream({
-        async start(controller) {
-          // A comment first, so Apple's URLSession hands over the headers at once.
-          controller.enqueue(encoder.encode(':\n\n'));
-          let at = 0;
-          for (const chunk of chunks) {
-            const wait = (chunk.t - at) / speed;
-            if (wait > 0) await Bun.sleep(wait);
-            if (!reading()) return;
-            at = chunk.t;
-            controller.enqueue(encoder.encode(sseText({ event: 'message', data: { t: chunk.text } })));
-          }
-          if (!reading()) return;
-          controller.enqueue(encoder.encode(sseText({ event: 'end', data: '' })));
-          controller.close();
-        },
-        cancel() {
-          open = false;
-        },
-      });
-      return new Response(body, {
-        headers: { ...cors, 'content-type': 'text/event-stream', 'cache-control': 'no-store' },
-      });
+      return response;
     },
   });
 }
