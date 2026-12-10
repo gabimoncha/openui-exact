@@ -6,9 +6,11 @@
 //
 // It runs only when the server has a key, read in this order:
 // `AI_GATEWAY_API_KEY` (Vercel AI Gateway), then `OPENUI_API_KEY`, then
-// `OPENAI_API_KEY`, each with its own `_MODEL` and URL variable. `varlock run`
-// loads them from .env.local (see .env.schema). Without one, `GET /live`
-// answers `{"available": false}` and `POST /live` refuses with 404.
+// `OPENAI_API_KEY` when `OPENUI_LIVE=1` opts in (so an ambient shell key never
+// opens `/live` on ordinary dev startup). Each has its own `_MODEL` and URL
+// variable. `varlock run` loads them from .env.local (see .env.schema).
+// Without one, `GET /live` answers `{"available": false}` and `POST /live`
+// refuses with 404.
 import { z } from 'zod';
 import { defaultLibrary } from '../../packages/openui-exact/src/library/default.ts';
 import { generatePrompt } from '../../packages/openui-exact/src/library/library.ts';
@@ -28,12 +30,17 @@ export type LiveConfig = { key: string; model: string; url: string; gateway?: bo
 /** The Chat Completions URL under an API's base URL. */
 const completions = (base: string) => `${base.replace(/\/+$/, '')}/chat/completions`;
 
+const isTruthy = (v: string | undefined) => /^(1|true|yes)$/i.test(v?.trim() ?? '');
+const isFalsy = (v: string | undefined) => /^(0|false|no)$/i.test(v?.trim() ?? '');
+
 /**
  * The live settings from the environment, or null without a key.
  * `AI_GATEWAY_URL` is for tests; `OPENUI_BASE_URL` and `OPENAI_BASE_URL` are
- * base URLs, such as `https://api.openai.com/v1`.
+ * base URLs, such as `https://api.openai.com/v1`. `OPENAI_API_KEY` requires
+ * `OPENUI_LIVE=1` so an inherited shell key never enables `/live` silently.
  */
 export function liveConfig(env: Record<string, string | undefined> = process.env): LiveConfig | null {
+  if (isFalsy(env.OPENUI_LIVE)) return null;
   const gatewayKey = env.AI_GATEWAY_API_KEY?.trim();
   if (gatewayKey) {
     return {
@@ -43,7 +50,8 @@ export function liveConfig(env: Record<string, string | undefined> = process.env
       gateway: true,
     };
   }
-  for (const prefix of ['OPENUI', 'OPENAI']) {
+  const prefixes = isTruthy(env.OPENUI_LIVE) ? ['OPENUI', 'OPENAI'] : ['OPENUI'];
+  for (const prefix of prefixes) {
     const key = env[`${prefix}_API_KEY`]?.trim();
     if (!key) continue;
     return {

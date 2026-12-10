@@ -61,13 +61,13 @@ The scenario buttons each start a chat turn that plays a recorded reply. **Dashb
 
 To ask a model yourself, give the replay server a key for an OpenAI-compatible API. It reads the first one set:
 
-| Key                  | Model (default)                              | URL (default)                                   |
-| -------------------- | -------------------------------------------- | ----------------------------------------------- |
-| `AI_GATEWAY_API_KEY` | `AI_GATEWAY_MODEL` (`google/gemini-3-flash`) | Vercel AI Gateway                               |
-| `OPENUI_API_KEY`     | `OPENUI_MODEL` (`gpt-5-mini`)                | `OPENUI_BASE_URL` (`https://api.openai.com/v1`) |
-| `OPENAI_API_KEY`     | `OPENAI_MODEL` (`gpt-5-mini`)                | `OPENAI_BASE_URL` (`https://api.openai.com/v1`) |
+| Key                                   | Model (default)                              | URL (default)                                   |
+| ------------------------------------- | -------------------------------------------- | ----------------------------------------------- |
+| `AI_GATEWAY_API_KEY`                  | `AI_GATEWAY_MODEL` (`google/gemini-3-flash`) | Vercel AI Gateway                               |
+| `OPENUI_API_KEY`                      | `OPENUI_MODEL` (`gpt-5-mini`)                | `OPENUI_BASE_URL` (`https://api.openai.com/v1`) |
+| `OPENAI_API_KEY` with `OPENUI_LIVE=1` | `OPENAI_MODEL` (`gpt-5-mini`)                | `OPENAI_BASE_URL` (`https://api.openai.com/v1`) |
 
-Export the key in your shell and run `bun run dev`, or put it in `.env.local`, as `.env.schema` describes, and start the demo with [varlock](https://varlock.dev): `varlock run -- bun run dev`. The demo then shows a prompt box and a **Live** switch, and the replay server forwards each turn with the default library's system prompt. In live mode the picker offers only the scenarios with a prompt. [`docs/agents/dev-runtime.md`](docs/agents/dev-runtime.md#live-mode-and-recordings) has the details.
+Export the key in your shell and run `bun run dev` (`OPENUI_LIVE=1 bun run dev` for an ambient `OPENAI_API_KEY`), or put it in `.env.local`, as `.env.schema` describes, and start the demo with [varlock](https://varlock.dev): `varlock run -- bun run dev`. The demo then shows a prompt box and a **Live** switch, and the loopback proxy accepts only loopback origins (plus a per-run token under `bun run dev`). In live mode the picker offers only scenarios with a prompt, and **Edit** unlocks once a reply finishes. [`docs/agents/dev-runtime.md`](docs/agents/dev-runtime.md#live-mode-and-recordings) covers recording new streams.
 
 ## Native hosts: iOS, Android and macOS
 

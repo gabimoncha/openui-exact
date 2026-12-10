@@ -55,7 +55,13 @@ if (host === 'terminal') {
   process.exit(proc.exitCode ?? 1);
 }
 // The tests answer the stream at the default origin, so the build must not take another.
-const env = { ...process.env, EXACT: exact, EXACT_APP_DIR: DEMO, OPENUI_STREAM_ORIGIN: undefined };
+const env = {
+  ...process.env,
+  EXACT: exact,
+  EXACT_APP_DIR: DEMO,
+  OPENUI_STREAM_ORIGIN: undefined,
+  OPENUI_LIVE_TOKEN: undefined,
+};
 run([process.execPath, 'run', 'build']);
 
 const cli = resolve(exact, 'scripts/exact.mjs');

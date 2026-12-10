@@ -40,31 +40,58 @@ export async function recordings(): Promise<string[]> {
   return StreamList.parse(names.sort());
 }
 
-const cors = {
-  'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET, POST',
-  'access-control-allow-headers': 'content-type',
-};
+const LOOPBACK_ORIGIN = /^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/i;
 
-/** `live` is the gateway's settings, read from the environment by default; null turns live mode off. */
-export function serve(port: number, live: LiveConfig | null = liveConfig()) {
+function corsFor(request: Request): { headers: Record<string, string>; blockedOrigin: boolean } {
+  const origin = request.headers.get('origin');
+  if (!origin) return { headers: { vary: 'Origin' }, blockedOrigin: false };
+  if (!LOOPBACK_ORIGIN.test(origin)) return { headers: { vary: 'Origin' }, blockedOrigin: true };
+  return {
+    headers: {
+      'access-control-allow-origin': origin,
+      'access-control-allow-methods': 'GET, POST',
+      'access-control-allow-headers': 'content-type, x-openui-token',
+      vary: 'Origin',
+    },
+    blockedOrigin: false,
+  };
+}
+
+/**
+ * `live` is the live API's settings, read from the environment by default; null
+ * turns live mode off. When `liveToken` is set, `POST /live` requires it in
+ * `x-openui-token`.
+ */
+export function serve(
+  port: number,
+  live: LiveConfig | null = liveConfig(),
+  liveToken = process.env.OPENUI_LIVE_TOKEN?.trim() || '',
+) {
   return Bun.serve({
     port,
     hostname: '127.0.0.1',
     idleTimeout: 0,
     async fetch(request) {
       const url = new URL(request.url);
-      if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+      const { headers: cors, blockedOrigin } = corsFor(request);
+      if (request.method === 'OPTIONS') return new Response(null, { status: blockedOrigin ? 403 : 204, headers: cors });
       if (url.pathname === '/live') {
         if (request.method === 'GET') {
           const info: LiveInfo = { available: live !== null, model: live?.model ?? '' };
           return Response.json(info, { headers: cors });
         }
+        if (request.method !== 'POST') return new Response('method not allowed', { status: 405, headers: cors });
+        if (blockedOrigin || request.headers.get('sec-fetch-site') === 'cross-site') {
+          return new Response('cross-origin live requests are not allowed', { status: 403, headers: cors });
+        }
+        if (liveToken && request.headers.get('x-openui-token') !== liveToken) {
+          return new Response('missing or wrong live token', { status: 401, headers: cors });
+        }
         if (!live) {
-          return new Response('live mode needs AI_GATEWAY_API_KEY, OPENUI_API_KEY or OPENAI_API_KEY', {
-            status: 404,
-            headers: cors,
-          });
+          return new Response(
+            'live mode needs AI_GATEWAY_API_KEY, OPENUI_API_KEY, or OPENUI_LIVE=1 with OPENAI_API_KEY',
+            { status: 404, headers: cors },
+          );
         }
         const parsed = LiveRequest.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return new Response(z.prettifyError(parsed.error), { status: 400, headers: cors });

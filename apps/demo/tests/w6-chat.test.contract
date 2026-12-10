@@ -212,9 +212,12 @@ test "live mode streams the proxy's reply and shows a gateway refusal"
   expect text "default-1:prompt" == "Say hello"
   expect text "default-1:title" == "Hello from the m"
   expect tree missing "default-1:note"
+  // Catches: live Edit offered while a reply is still streaming.
+  expect tree missing "demo-scenario-edit-patch"
   clock +200
   expect text "default-1:note" == "Live"
   expect text "demo-status" == "2 chunks, 3 nodes, done"
+  expect tree has "demo-scenario-edit-patch"
   answer stream "http://127.0.0.1:4350/live" method POST with 200
     event { "message": "the gateway refused the request" } name "error"
   type "demo-prompt" "Again"
@@ -222,3 +225,5 @@ test "live mode streams the proxy's reply and shows a gateway refusal"
   clock data
   expect state stream.done == false
   expect text "demo-status" == "0 chunks, 0 nodes, the gateway refused the request"
+  // Catches: live Edit offered after a failed reply.
+  expect tree missing "demo-scenario-edit-patch"

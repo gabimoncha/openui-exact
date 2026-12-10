@@ -2,6 +2,7 @@
 // local mock of the Chat Completions API.
 import { expect, test } from 'bun:test';
 import { DEFAULT_MODEL, GATEWAY_URL, liveConfig, liveReply, OPENAI_DEFAULT_MODEL } from './live.ts';
+import { serve } from './server.ts';
 
 async function collect(chunks: string[]) {
   const server = Bun.serve({
@@ -39,11 +40,13 @@ test('liveReply emits error when upstream closes before [DONE]', async () => {
   expect(text).not.toContain('event: end');
 });
 
-// Catches: an OpenAI or OpenUI key that leaves live mode off, a gateway key
-// that loses its place first, or a base URL whose trailing slash doubles.
-test('liveConfig reads the gateway key first, then OpenUI, then OpenAI', () => {
+// Catches: an ambient OPENAI_API_KEY opening `/live` during ordinary dev
+// startup, an OpenUI key losing to it, or a base URL whose trailing slash doubles.
+test('liveConfig reads gateway and OpenUI directly, and OpenAI only with OPENUI_LIVE=1', () => {
   expect(liveConfig({})).toBeNull();
-  expect(liveConfig({ AI_GATEWAY_API_KEY: 'g', OPENAI_API_KEY: 'o' })).toEqual({
+  expect(liveConfig({ OPENAI_API_KEY: 'o' })).toBeNull();
+  expect(liveConfig({ AI_GATEWAY_API_KEY: 'g', OPENUI_LIVE: '0' })).toBeNull();
+  expect(liveConfig({ AI_GATEWAY_API_KEY: 'g', OPENAI_API_KEY: 'o', OPENUI_LIVE: '1' })).toEqual({
     key: 'g',
     model: DEFAULT_MODEL,
     url: GATEWAY_URL,
@@ -55,12 +58,78 @@ test('liveConfig reads the gateway key first, then OpenUI, then OpenAI', () => {
     url: 'http://127.0.0.1:9/v1/chat/completions',
     gateway: false,
   });
-  expect(liveConfig({ OPENAI_API_KEY: ' o ', OPENAI_MODEL: 'gpt-x' })).toEqual({
+  expect(liveConfig({ OPENAI_API_KEY: ' o ', OPENUI_LIVE: '1', OPENAI_MODEL: 'gpt-x' })).toEqual({
     key: 'o',
     model: 'gpt-x',
     url: 'https://api.openai.com/v1/chat/completions',
     gateway: false,
   });
+});
+
+// Catches: wildcard CORS or an unauthenticated caller spending against `/live`.
+test('serve allows only loopback origins and enforces the live token on POST /live', async () => {
+  const upstream = Bun.serve({
+    port: 0,
+    fetch() {
+      return new Response('data: {"choices":[{"delta":{"content":"ok"}}]}\n\ndata: [DONE]\n\n', {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    },
+  });
+  const server = serve(
+    0,
+    { key: 'k', model: 'm', url: `http://127.0.0.1:${upstream.port}/v1/chat/completions`, gateway: false },
+    'secret-token',
+  );
+  const base = `http://127.0.0.1:${server.port}`;
+  const body = JSON.stringify({ messages: [{ role: 'user', content: 'Hi' }], edit: false });
+  try {
+    const evilPreflight = await fetch(`${base}/live`, {
+      method: 'OPTIONS',
+      headers: { origin: 'https://evil.example' },
+    });
+    expect(evilPreflight.status).toBe(403);
+    expect(evilPreflight.headers.get('access-control-allow-origin')).toBeNull();
+
+    const evilPost = await fetch(`${base}/live`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://evil.example', 'x-openui-token': 'secret-token' },
+      body,
+    });
+    expect(evilPost.status).toBe(403);
+    expect(evilPost.headers.get('access-control-allow-origin')).toBeNull();
+
+    const crossSite = await fetch(`${base}/live`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'sec-fetch-site': 'cross-site', 'x-openui-token': 'secret-token' },
+      body,
+    });
+    expect(crossSite.status).toBe(403);
+
+    const noToken = await fetch(`${base}/live`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://127.0.0.1:5173' },
+      body,
+    });
+    expect(noToken.status).toBe(401);
+    expect(noToken.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:5173');
+
+    const ok = await fetch(`${base}/live`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://127.0.0.1:5173',
+        'x-openui-token': 'secret-token',
+      },
+      body,
+    });
+    expect(ok.status).toBe(200);
+    expect(ok.headers.get('access-control-allow-origin')).toBe('http://127.0.0.1:5173');
+    expect(await ok.text()).toContain('event: end');
+  } finally {
+    await server.stop(true);
+    await upstream.stop(true);
+  }
 });
 
 // Catches: a reader that leaves mid-reply while the upstream request keeps

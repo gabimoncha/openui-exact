@@ -19,6 +19,7 @@ import type { Answer, Result, Sources } from './app.contract.d.ts';
 
 // The replay server's origin, fixed at build; `bun run dev` sets it to the port it found free.
 const ORIGIN = import.meta.env.OPENUI_STREAM_ORIGIN ?? 'http://127.0.0.1:4350';
+const LIVE_TOKEN = import.meta.env.OPENUI_LIVE_TOKEN ?? '';
 export const grants = `net.fetch ${ORIGIN}`;
 // A slow phone's turn on a long reply may pass Exact's 100 ms default; the bridge runs one chunk per turn.
 export const turnBudgets = { openuiView: 400, openuiAct: 400 } as const;
@@ -142,9 +143,10 @@ function conversation(path: string): {
   turns.forEach((message, i) => {
     if (words[i]) messages.push({ role: 'user', content: words[i]! });
     if (i === turns.length - 1 || !message.startsWith('default-')) return;
+    const view = views.get(message);
     const content = defaultBridge.program(message);
-    if (!content) return;
-    const state = Object.fromEntries((views.get(message)?.state ?? []).map((s) => [s.name, JSON.parse(s.value)]));
+    if (!view || view.streaming || view.nodes.length === 0 || !content) return;
+    const state = Object.fromEntries(view.state.map((s) => [s.name, JSON.parse(s.value)]));
     messages.push({ role: 'assistant', content: buildMessage({ content, context: { state } }) });
   });
   return { messages, edit: query.get('e') === '1', message: turns.at(-1) ?? '' };
@@ -159,9 +161,11 @@ function liveStream(path: string, run: number): Promise<OpenUIStream> | OpenUISt
   const state: OpenUIStream = { text: '', done: false, chunks: 0, error: '' };
   if (run === 0) return state;
   const body = conversation(path);
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (LIVE_TOKEN) headers['x-openui-token'] = LIVE_TOKEN;
   return fetch(`${ORIGIN}/live?run=${run}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers,
     body: JSON.stringify({ messages: body.messages, edit: body.edit }),
     exactStream: (event: StreamEvent) => foldStreamEvent(state, event),
   } as RequestInit) as unknown as Promise<OpenUIStream>;

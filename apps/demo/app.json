@@ -31,5 +31,5 @@
     "id": "dev.openui.exact",
     "name": "OpenUI Exact"
   },
-  "env": ["OPENUI_STREAM_ORIGIN"]
+  "env": ["OPENUI_STREAM_ORIGIN", "OPENUI_LIVE_TOKEN"]
 }

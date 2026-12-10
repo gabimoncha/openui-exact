@@ -52,9 +52,10 @@ fn label(rec: string): string = rec == "edit-patch" ? "Edit" : rec == "order" ? 
 fn pickId(rec: string): string = rec == "order" ? "demo-library-fixtures" : rec == "gallery" ? "demo-library-default" : `demo-scenario-${rec}`
 // A live turn always asks for the default library, so it is a `default-` message.
 fn message(rec: string, run: number, live: bool): string = `${rec == "order" and !live ? "demo" : "default"}-${run}`
-// What a live turn can ask for: a scenario with a prompt, and Edit only over a
-// default-library reply. The hand-written demos have no prompt to send.
-fn offered(rec: string, live: bool, last: string): bool = !live or (prompt(rec) != "" and (rec != "edit-patch" or last.startsWith("default-")))
+// What a live turn can ask for: a scenario with a prompt, and Edit only once
+// a default-library reply finished with nodes to edit. The hand-written demos
+// have no prompt to send.
+fn offered(rec: string, live: bool, canEdit: bool): bool = !live or (prompt(rec) != "" and (rec != "edit-patch" or canEdit))
 // A send to the assistant shows its words; another event (an @OpenUrl, a
 // custom action) its type and parameters.
 fn sentText(type: string, words: string, params: string): string = words != "" ? `Sent: ${words}` : `Sent: ${type} ${params}`
@@ -112,18 +113,20 @@ component Demo
   derive asks = ui.events.filter(e => e.type == "continue_conversation")
   // While an edit patch streams, `ui` is the edited reply's snapshot: its sends are not this turn's.
   derive following = stream.done and ui.message == cur.message and asks.length > 0 and (mode == "live" or cur.rec == "dashboard")
+  derive canEdit = cur.message.startsWith("default-") and stream.done and ui.message == cur.message and ui.nodes.length > 0
   derive views = past.concat([ui])
   derive edited = all.map(t => t.base)
   // Starts a turn: the current one joins the chat above it, with its stream
   // as it stands. `rec` "" asks the model live; a recorded Edit plays the
   // dashboard first (`chain`), then its patch. Stream plays the picked one again.
   action pick(rec: string)
-    scenario = rec
-    chain = rec == "edit-patch" and mode != "live"
-    turns = run == 0 ? turns : closed
-    cur = fresh(message(rec, run + 1, mode == "live"), rec, mode == "live" ? "" : rec, mode == "live" and rec == "edit-patch" ? cur.message : "")
-    pace = speed
-    run = run + 1
+    if offered(rec, mode == "live", canEdit)
+      scenario = rec
+      chain = rec == "edit-patch" and mode != "live"
+      turns = run == 0 ? turns : closed
+      cur = fresh(message(rec, run + 1, mode == "live"), rec, mode == "live" ? "" : rec, mode == "live" and rec == "edit-patch" ? cur.message : "")
+      pace = speed
+      run = run + 1
   // The next turn after a send to the assistant, or after the recorded
   // dashboard of an Edit: an edit patch over the current reply.
   action follow
@@ -231,7 +234,7 @@ component Demo
                 flex-wrap="wrap"
                 -exact-control-size=segments
                 // Live mode offers only what it can ask a model for.
-                for r in ["dashboard", "form", "charts", "table", "travel", "edit-patch", "order", "gallery"].filter(r => offered(r, mode == "live", cur.message)) key=r
+                for r in ["dashboard", "form", "charts", "table", "travel", "edit-patch", "order", "gallery"].filter(r => offered(r, mode == "live", canEdit)) key=r
                   button role="radio"
                     aria-checked=(scenario == r)
                     press=pick(r)
@@ -243,7 +246,7 @@ component Demo
                 // One label before and after the first play, so the button's
                 // width, and the controls that wrap after it, stay put.
                 button press=pick(scenario)
-                  disabled=!offered(scenario, mode == "live", cur.message)
+                  disabled=!offered(scenario, mode == "live", canEdit)
                   testId="demo-stream"
                   min-height=target
                   text "Stream"

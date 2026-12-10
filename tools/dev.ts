@@ -14,6 +14,7 @@
 //   without it. A native loop builds and runs an app, so it holds the lock
 //   until it stops.
 import { resolve } from 'node:path';
+import { liveConfig } from '../apps/server/live.ts';
 import { serve } from '../apps/server/server.ts';
 import { DEMO, run } from './exact.ts';
 import { acquire, release, spawnGroup } from './heavy-lock.ts';
@@ -21,10 +22,10 @@ import { ensureExact } from './pin-exact.ts';
 
 const native = process.argv.find((arg) => arg === '--mac' || arg === '--ios' || arg === '--android');
 
-function replayServer(from: number) {
+function replayServer(from: number, live: ReturnType<typeof liveConfig>, liveToken: string) {
   for (let port = from; port < from + 50; port++) {
     try {
-      return serve(port);
+      return serve(port, live, liveToken);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
     }
@@ -36,11 +37,14 @@ const exact = ensureExact();
 // The demo imports openui-exact's dist/, which a source edit leaves stale.
 run([process.execPath, 'run', 'build']);
 
-const server = replayServer(Number(process.env.OPENUI_STREAM_PORT ?? 4350));
+const live = liveConfig();
+const liveToken = live ? crypto.randomUUID() : '';
+const server = replayServer(Number(process.env.OPENUI_STREAM_PORT ?? 4350), live, liveToken);
 const env = {
   ...process.env,
   EXACT: exact,
   OPENUI_STREAM_ORIGIN: `http://127.0.0.1:${server.port}`,
+  OPENUI_LIVE_TOKEN: liveToken,
   OPENUI_TELEMETRY_DISABLED: '1',
 };
 
