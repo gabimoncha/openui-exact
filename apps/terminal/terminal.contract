@@ -21,10 +21,23 @@ component OpenUITerminal
   action edit(id: string, value: string)
     send acted = openuiAct(id, "edit", value)
   view
-    column testId="terminal" padding="0 1ch" aria-busy=ui.streaming
+    // The status line stays on top; the reply scrolls under it with the
+    // wheel, Page Down and Space, and Tab brings a control into view.
+    column testId="terminal" width="100%" height="100%" aria-busy=ui.streaming
       if ui.errors.filter(e => e.code == "worker").length > 0
         head status=503
       text (ui.streaming ? `${scenario} · streaming · ${count(ui.perf.chunks, "chunk")}` : `${scenario} · ${count(ui.perf.chunks, "chunk")} · ${count(ui.perf.nodeCount, "node")}`)
         testId="status"
+        padding="0 1ch"
+        flex-shrink=0
         color="-exact-secondary-label"
-      OpenUITerminalRenderer(ui=ui, press=press, edit=edit)
+      // What the last press sent on: its message, or its action's type.
+      match ui.events.at(ui.events.length - 1)
+        case some(e)
+          text `Sent: ${e.message != "" ? e.message : e.type}` testId="sent"
+            padding="0 1ch"
+            flex-shrink=0
+            color="-exact-system-green"
+        case none
+      scroll testId="reply" flex=1 min-height=0 padding="0 1ch"
+        OpenUITerminalRenderer(ui=ui, press=press, edit=edit)
