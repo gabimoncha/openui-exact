@@ -3,24 +3,7 @@
 // bar of a Tabs. Lengths are cells (`ch` a column, `lh` a row), colours are
 // roles, so the host maps them onto the terminal's palette.
 use UINode, OpenUIView from "../../shapes.contract"
-
-// A layout node's list marker ("number", "none", or its own glyph), or "".
-// The GUI's Container.contract words it the same way; the terminal profile
-// refuses that file's views, so it is not imported.
-fn termMarkerOf(ui: OpenUIView, n: UINode): string = n.family != "layout" ? "" : match ui.layout.at(n.props) {
-  case some(l) => l.marker,
-  case none => ""
-}
-
-// A list item's marker: its own, else its list's for its place (`i`) in it.
-fn termItemMarker(ui: OpenUIView, parent: number, n: UINode, i: number): string = termMarkerOf(ui, n) != "" ? termMarkerOf(ui, n) : match ui.nodes.at(parent) {
-  case some(p) => match termMarkerOf(ui, p) {
-    case "none" => "",
-    case "number" => `${i + 1}.`,
-    else => "•"
-  },
-  case none => ""
-}
+use itemMarker, tabOf, isOpen from "../core/helpers.contract"
 
 // A container drawn inside a rounded frame.
 fn framed(n: UINode): bool = n.surface == "card" or n.surface == "soft" or n.surface == "box"
@@ -39,20 +22,12 @@ fn rowGap(n: UINode): string = n.gap == "none" ? "0" : (n.gap == "s" ? "1ch" : "
 
 // The picked tab of Tabs node `n`, by id among its children, as the GUI
 // levels keep it ("<reply>|<id>=<tab id>" entries of `picked`).
-fn tabKey(ui: OpenUIView, n: UINode): string = `${ui.message}|${n.id}=`
-
-fn termTab(ui: OpenUIView, picked: string[], n: UINode): number = n.surface != "tabs" ? 0 : match first(picked.filter(p => p.startsWith(tabKey(ui, n)))) {
-  case some(p) => max(0, ui.nodes.slice(n.childStart, n.childStart + n.childCount).map(c => c.id).indexOf(p.slice(tabKey(ui, n).length))),
-  case none => 0
-}
+fn termTab(ui: OpenUIView, picked: string[], n: UINode): number = n.surface != "tabs" ? 0 : tabOf(ui, picked, n)
 
 // Whether a container's children show: an accordion item is open as its
 // `open` prop says, and each toggle ("<reply>|<id>" in `flipped`) flips it,
 // as the GUI's isOpen; every other container is always open.
-fn termOpen(ui: OpenUIView, flipped: string[], n: UINode): bool = n.surface != "accordionItem" ? true : (n.family != "layout" ? flipped.includes(`${ui.message}|${n.id}`) : match ui.layout.at(n.props) {
-    case some(l) => l.open != flipped.includes(`${ui.message}|${n.id}`),
-    case none => flipped.includes(`${ui.message}|${n.id}`)
-})
+fn termOpen(ui: OpenUIView, flipped: string[], n: UINode): bool = n.surface != "accordionItem" ? true : isOpen(ui, flipped, n)
 
 // What a container draws above its children, as the GUI's ContainerChrome:
 // a card's title, a tab bar whose picked tab is bold and underlined, an
@@ -82,8 +57,8 @@ component TermChrome
         text `${open ? "▾" : "▸"} ${n.label}` font-weight=700 // no-tells: a terminal's bold is its only heading style
     if n.surface == "listItem"
       row column-gap="1ch"
-        if termItemMarker(ui, parent, n, place) != ""
-          text termItemMarker(ui, parent, n, place) flex-shrink=0 color="-exact-secondary-label"
+        if itemMarker(ui, parent, n, place) != ""
+          text itemMarker(ui, parent, n, place) flex-shrink=0 color="-exact-secondary-label"
         column flex-grow=1 flex-basis="0" min-width="0"
           // A titled item (a description under it) is bold; a plain one, body text.
           if n.secondary != ""

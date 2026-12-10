@@ -9,8 +9,8 @@
 // its type, as a model that leaves out the Svg would otherwise draw nothing.
 import { isElementNode, type ElementNode } from '@openuidev/lang-core';
 import type { SvgGroup, SvgShape, SvgShapeKind } from '../../schema.ts';
-import type { DefaultProps } from '../generated/default.ts';
-import { list, text } from '../props.ts';
+import { DefaultSvgTextAnchorValues, DefaultSvgTextWeightValues, type DefaultProps } from '../generated/default.ts';
+import { list, oneOf, text } from '../props.ts';
 import type { Adapter, AdapterMap } from '../types.ts';
 import { paint } from './paint.ts';
 
@@ -166,8 +166,8 @@ export function shapeOf(el: ElementNode, id: string): SvgShape | null {
         y: num(p.y),
         text: text(p.text),
         size: size(p.size ?? 12) || 12,
-        anchor: ['start', 'middle', 'end'].includes(p.anchor as string) ? (p.anchor as string) : 'start',
-        weight: ['normal', 'medium', 'semibold'].includes(p.weight as string) ? (p.weight as string) : 'normal',
+        anchor: oneOf(p.anchor, DefaultSvgTextAnchorValues, 'start'),
+        weight: oneOf(p.weight, DefaultSvgTextWeightValues, 'normal'),
       };
     default:
       return null;
@@ -294,7 +294,12 @@ function extent(s: SvgShape): number[] {
     case 'text':
       return [s.x, s.y - s.size, s.x + s.size * s.text.length * 0.6, s.y];
     default:
-      return (s.points || s.d).match(/-?\d*\.?\d+(e[-+]?\d+)?/gi)?.map(Number) ?? [];
+      return (
+        (s.points || s.d)
+          .match(/-?\d*\.?\d+(e[-+]?\d+)?/gi)
+          ?.map(Number)
+          .filter(Number.isFinite) ?? []
+      );
   }
 }
 
@@ -305,14 +310,29 @@ function bounds(shapes: SvgShape[]): [number, number, number, number] {
     const pad = s.strokeWidth / 2;
     const nums = extent(s);
     for (let i = 0; i + 1 < nums.length; i += 2) {
-      x0 = Math.min(x0, nums[i]! - pad);
-      y0 = Math.min(y0, nums[i + 1]! - pad);
-      x1 = Math.max(x1, nums[i]! + pad);
-      y1 = Math.max(y1, nums[i + 1]! + pad);
+      const lx = nums[i]! - pad;
+      const ly = nums[i + 1]! - pad;
+      const rx = nums[i]! + pad;
+      const ry = nums[i + 1]! + pad;
+      if (!Number.isFinite(lx) || !Number.isFinite(ly) || !Number.isFinite(rx) || !Number.isFinite(ry)) continue;
+      x0 = Math.min(x0, lx);
+      y0 = Math.min(y0, ly);
+      x1 = Math.max(x1, rx);
+      y1 = Math.max(y1, ry);
     }
   }
-  if (!Number.isFinite(x0) || x1 <= x0 || y1 <= y0) return [0, 0, 24, 24];
-  return [x0, y0, x1 - x0, y1 - y0];
+  const width = x1 - x0;
+  const height = y1 - y0;
+  if (
+    !Number.isFinite(x0) ||
+    !Number.isFinite(y0) ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    width <= 0 ||
+    height <= 0
+  )
+    return [0, 0, 24, 24];
+  return [x0, y0, width, height];
 }
 
 const svg: Adapter<DefaultProps['Svg']> = {

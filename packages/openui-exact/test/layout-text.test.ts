@@ -4,6 +4,8 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createOpenUIBridge, defaultLibrary, type OpenUIView, type UINode } from '../src/index.ts';
+import { gapOf, layoutAdapters, spaceOf } from '../src/library/adapters/layout.ts';
+import { textAdapters } from '../src/library/adapters/text.ts';
 
 const EXAMPLES = resolve(import.meta.dir, '../../../fixtures/upstream/openui/intelligent-ui/Examples');
 const example = (name: string) =>
@@ -26,6 +28,13 @@ const labels = (ui: OpenUIView, n: UINode): string[] =>
   childrenOf(ui, n).flatMap((c) => [c.label, ...labels(ui, c)].filter(Boolean));
 const textRow = (ui: OpenUIView, n: UINode) => (n.family === 'text' ? ui.text[n.props] : undefined);
 const layoutRow = (ui: OpenUIView, n: UINode) => (n.family === 'layout' ? ui.layout[n.props] : undefined);
+const adapterCtx = (typeName: string, props: Record<string, unknown>) =>
+  ({
+    el: { type: 'element', typeName, props, partial: false },
+    props,
+    form: '',
+    field: () => undefined,
+  }) as never;
 
 describe('@Each cards', () => {
   // Catches: cards made by @Each that show the first card's data, or none,
@@ -111,6 +120,41 @@ describe('spacing and tracks', () => {
     expect(layoutRow(ui, byType(ui, 'Grid')[0]!)?.columns).toBe(
       'repeat(auto-fill, minmax(max(min(100%, 11.25rem), calc((100% - 24px) / 3)), 1fr))',
     );
+  });
+
+  // Bug: Infinity props leaked into CSS `repeat(Infinity, ...)`, flex, space, maxLines and aspectRatio.
+  test('non-finite layout and text props fall back to finite defaults', () => {
+    expect(gapOf(Infinity)).toBe('m');
+    expect(gapOf(Number.NaN)).toBe('m');
+    expect(spaceOf(1e308)).toBe(-1);
+
+    const box = layoutAdapters.Box.adapt(adapterCtx('Box', { flex: Infinity, gap: 1e308, padding: 1e308 }));
+    const boxRow = box.family!.row as { flex: number; space: number; padding: number };
+    expect([boxRow.flex, boxRow.space, boxRow.padding]).toEqual([0, -1, 0]);
+
+    const gridInf = layoutAdapters.Grid.adapt(
+      adapterCtx('Grid', { children: [], columns: Infinity, minChildWidth: Infinity, gap: Infinity }),
+    );
+    const gridInfRow = gridInf.family!.row as { columns: string; space: number };
+    expect(gridInfRow.columns).toBe('repeat(2, minmax(0, 1fr))');
+    expect(gridInfRow.space).toBe(-1);
+
+    const gridOverflow = layoutAdapters.Grid.adapt(
+      adapterCtx('Grid', { children: [], columns: 1e308, minChildWidth: 180, gap: 4 }),
+    );
+    expect((gridOverflow.family!.row as { columns: string }).columns).not.toContain('Infinity');
+
+    const carousel = layoutAdapters.Carousel.adapt(adapterCtx('Carousel', { children: [], itemWidth: Infinity }));
+    expect((carousel.family!.row as { columns: string }).columns).toBe('repeat(1, 15rem)');
+
+    const textInf = textAdapters.Text.adapt(adapterCtx('Text', { text: 'Hello', maxLines: Infinity }));
+    expect((textInf.family!.row as { lines: number }).lines).toBe(0);
+
+    const imageInf = textAdapters.Image.adapt(
+      adapterCtx('Image', { src: 'https://example.com/a.png', alt: 'A', aspectRatio: Infinity, radius: Infinity }),
+    );
+    expect(imageInf.node?.size).toBe('');
+    expect((imageInf.family!.row as { ratio: number }).ratio).toBe(0);
   });
 });
 

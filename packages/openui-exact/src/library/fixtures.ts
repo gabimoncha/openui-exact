@@ -5,7 +5,13 @@
 import spec from './generated/fixtures.spec.json';
 import { isRequired, validate } from '../runtime/forms.ts';
 import { blankRow } from './adapters/forms.ts';
-import type { FixturesProps } from './generated/fixtures.ts';
+import {
+  FixturesButtonVariantValues,
+  FixturesStackDirectionValues,
+  FixturesTagColorValues,
+  FixturesTextVariantValues,
+  type FixturesProps,
+} from './generated/fixtures.ts';
 import { defineLibrary } from './library.ts';
 import { elements, isNumeric, list, oneOf, text } from './props.ts';
 import type { Adapter, AdapterMap, OpenUISpec } from './types.ts';
@@ -18,7 +24,7 @@ export const fixturesAdapters: AdapterMap<FixturesProps> = {
   // A row wraps, so its children stay inside it at a large text size.
   Stack: container(({ props }) => ({
     node: {
-      direction: oneOf(props.direction, ['row', 'column'] as const, 'column'),
+      direction: oneOf(props.direction, FixturesStackDirectionValues, 'column'),
       gap: 'm',
       wrap: props.direction === 'row',
     },
@@ -34,16 +40,16 @@ export const fixturesAdapters: AdapterMap<FixturesProps> = {
     form: text(props.name),
   })),
   Text: leaf(({ props }) => ({
-    node: { label: text(props.text), variant: oneOf(props.variant, ['body', 'heading'], 'body') },
+    node: { label: text(props.text), variant: oneOf(props.variant, FixturesTextVariantValues, 'body') },
   })),
   Tag: leaf(({ props }) => ({
-    node: { label: text(props.text), tone: oneOf(props.color, ['gray', 'green', 'red'], 'gray') },
+    node: { label: text(props.text), tone: oneOf(props.color, FixturesTagColorValues, 'gray') },
   })),
   Metric: leaf(({ props }) => ({
     node: { label: text(props.label), secondary: text(props.value) },
   })),
   Button: control(({ props }) => ({
-    node: { label: text(props.label), variant: oneOf(props.variant, ['primary', 'secondary'], 'secondary') },
+    node: { label: text(props.label), variant: oneOf(props.variant, FixturesButtonVariantValues, 'secondary') },
   })),
   Input: control(({ props, form, field, submitted }) => {
     const name = text(props.name);

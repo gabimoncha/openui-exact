@@ -30,7 +30,7 @@ const TOKENS: Record<string, string> = {
 };
 
 /** A hex colour, or a CSS colour function over numbers, percentages and units. */
-const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\([\d\s.,%/+-a-z]*\)|[a-z]{3,24})$/i;
+const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|rgba|hsl|hsla|hwb|lab|lch|oklab|oklch)\([\d\s.,%/+a-z-]*\)|[a-z]{3,24})$/i;
 
 /** The paint for a `Color` prop, or `fallback` when it is absent or not a colour. */
 export function paint(value: unknown, fallback: string): string {

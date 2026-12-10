@@ -2,14 +2,7 @@
 // draws as a pill with a dot in its tone, a muted Text cell in the secondary ink. A wide
 // table scrolls sideways inside its own box.
 use UINode, OpenUIView from "../../shapes.contract"
-
-// The rows to draw: a whole count from 0, whatever the number says.
-fn rowCount(rows: number): number = max(0, floor(min(rows, 10000)))
-
-fn cell(xs: string[], i: number): string = match xs.at(i) {
-  case some(v) => v,
-  case none => ""
-}
+use rowCount, cell from "../core/helpers.contract"
 
 component DefaultTableView
   props

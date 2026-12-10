@@ -4,7 +4,17 @@
 // by the level's generic container.
 import { isElementNode, type ElementNode } from '@openuidev/lang-core';
 import type { TextRun, TextRunKind } from '../../schema.ts';
-import type { DefaultProps } from '../generated/default.ts';
+import {
+  DefaultBadgeColorValues,
+  DefaultIconSizeValues,
+  DefaultImageFitValues,
+  DefaultListMarkerValues,
+  DefaultRadiusTokenValues,
+  DefaultTextSizeValues,
+  DefaultTextWeightValues,
+  DefaultTitleSizeValues,
+  type DefaultProps,
+} from '../generated/default.ts';
 import { list, oneOf, text } from '../props.ts';
 import type { AdapterMap } from '../types.ts';
 import { layoutRow, role, symbol, textRow } from './common.ts';
@@ -166,7 +176,7 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
     adapt: ({ props }) => ({
       node: {
         label: text(props.text),
-        size: oneOf(props.size, ['sm', 'md', 'lg', 'xl', '2xl', '3xl'], 'lg'),
+        size: oneOf(props.size, DefaultTitleSizeValues, 'lg'),
         tone: role(props.color),
       },
     }),
@@ -182,14 +192,17 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
       return {
         node: {
           label,
-          size: oneOf(props.size, ['xs', 'sm', 'md', 'lg'], 'md'),
+          size: oneOf(props.size, DefaultTextSizeValues, 'md'),
           tone: role(props.color),
-          variant: oneOf(props.weight, ['normal', 'medium', 'semibold'], 'normal'),
+          variant: oneOf(props.weight, DefaultTextWeightValues, 'normal'),
         },
         family: textRow({
           text: plainInline(label),
           runs: mixed ? runsOf(props.text) : [],
-          lines: typeof props.maxLines === 'number' && props.maxLines > 0 ? Math.floor(props.maxLines) : 0,
+          lines:
+            typeof props.maxLines === 'number' && Number.isFinite(props.maxLines) && props.maxLines > 0
+              ? Math.floor(props.maxLines)
+              : 0,
           italic: props.italic === true,
           strike: props.lineThrough === true,
           tabular: props.tabularNums === true,
@@ -203,7 +216,7 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
     adapt: ({ props }) => ({
       node: {
         label: text(props.text),
-        tone: oneOf(props.color, ['neutral', 'info', 'success', 'warning', 'danger', 'purple', 'pink'], 'neutral'),
+        tone: oneOf(props.color, DefaultBadgeColorValues, 'neutral'),
         icon: symbol(text(props.icon)),
       },
     }),
@@ -218,7 +231,7 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
     adapt: ({ el, props }) => ({
       node: { direction: 'column', gap: 's', surface: 'list' },
       family: layoutRow({
-        marker: oneOf(props.marker, ['bullet', 'number', 'none'], 'bullet'),
+        marker: oneOf(props.marker, DefaultListMarkerValues, 'bullet'),
         timeline: props.timeline === true,
       }),
       children: list(props.items).map((item, i): unknown =>
@@ -262,15 +275,18 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
     adapt: ({ props }) => ({
       node: {
         label: text(props.alt),
-        variant: oneOf(props.fit, ['cover', 'contain'], 'cover'),
+        variant: oneOf(props.fit, DefaultImageFitValues, 'cover'),
         size:
-          typeof props.radius === 'number'
+          typeof props.radius === 'number' && Number.isFinite(props.radius)
             ? String(props.radius)
-            : oneOf(props.radius, ['sm', 'md', 'lg', 'xl', 'full'], ''),
+            : oneOf<string>(props.radius, DefaultRadiusTokenValues, ''),
       },
       family: textRow({
         url: text(props.src),
-        ratio: typeof props.aspectRatio === 'number' && props.aspectRatio > 0 ? props.aspectRatio : 0,
+        ratio:
+          typeof props.aspectRatio === 'number' && Number.isFinite(props.aspectRatio) && props.aspectRatio > 0
+            ? props.aspectRatio
+            : 0,
       }),
     }),
   },
@@ -279,7 +295,7 @@ export const textAdapters: Pick<AdapterMap<DefaultProps>, TextComponent> = {
       node: {
         label: text(props.name),
         icon: symbol(text(props.name)),
-        size: oneOf(props.size, ['sm', 'md', 'lg', 'xl'], 'md'),
+        size: oneOf(props.size, DefaultIconSizeValues, 'md'),
         tone: role(props.color),
       },
     }),

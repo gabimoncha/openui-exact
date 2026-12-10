@@ -5,7 +5,14 @@
 // components/layout/Default<Type>.contract.
 import { isElementNode } from '@openuidev/lang-core';
 import type { Gap } from '../../schema.ts';
-import type { DefaultProps } from '../generated/default.ts';
+import {
+  DefaultBoxAlignValues,
+  DefaultBoxJustifyValues,
+  DefaultColAlignValues,
+  DefaultRowAlignValues,
+  DefaultRowJustifyValues,
+  type DefaultProps,
+} from '../generated/default.ts';
 import { list, oneOf, text } from '../props.ts';
 import type { AdapterMap } from '../types.ts';
 import { backgroundRole, layoutRow, role, symbol, textRow } from './common.ts';
@@ -28,7 +35,7 @@ export type LayoutComponent =
 
 /** Intelligent UI spaces in steps of 4 points; the seam names four sizes. */
 export function gapOf(value: unknown, fallback: Gap = 'm'): Gap {
-  if (typeof value !== 'number') return fallback;
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
   if (value <= 0) return 'none';
   if (value <= 1) return 's';
   if (value <= 2) return 'm';
@@ -36,11 +43,17 @@ export function gapOf(value: unknown, fallback: Gap = 'm'): Gap {
 }
 
 /** A gap in points (4 a step: 3 is 12), or -1 for none given, which draws the node's `gap`. */
-export const spaceOf = (value: unknown): number =>
-  typeof value === 'number' && Number.isFinite(value) ? Math.max(0, value) * 4 : -1;
+export const spaceOf = (value: unknown): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return -1;
+  const px = Math.max(0, value) * 4;
+  return Number.isFinite(px) ? px : -1;
+};
 
-const step = (value: unknown, fallback = 0): number =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value * 4 : fallback;
+const step = (value: unknown, fallback = 0): number => {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return fallback;
+  const px = value * 4;
+  return Number.isFinite(px) ? px : fallback;
+};
 
 const RADII: Record<string, number> = { sm: 4, md: 8, lg: 12, xl: 16, full: 9999 };
 const radius = (value: unknown): number =>
@@ -50,14 +63,11 @@ const radius = (value: unknown): number =>
 const length = (value: unknown): string =>
   typeof value === 'number' && Number.isFinite(value) ? `${value}px` : typeof value === 'string' ? value : '';
 
-const ALIGN = ['start', 'center', 'end', 'stretch'] as const;
-const JUSTIFY = ['start', 'center', 'end', 'between'] as const;
-
 export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
   Col: {
     container: true,
     adapt: ({ props }) => ({
-      node: { direction: 'column', gap: gapOf(props.gap), align: oneOf(props.align, ALIGN, 'stretch') },
+      node: { direction: 'column', gap: gapOf(props.gap), align: oneOf(props.align, DefaultColAlignValues, 'stretch') },
       family: layoutRow({ space: spaceOf(props.gap) }),
       children: list(props.children),
     }),
@@ -68,8 +78,8 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
       node: {
         direction: 'row',
         gap: gapOf(props.gap),
-        align: oneOf(props.align, ALIGN, 'center'),
-        justify: oneOf(props.justify, JUSTIFY, 'start'),
+        align: oneOf(props.align, DefaultRowAlignValues, 'center'),
+        justify: oneOf(props.justify, DefaultRowJustifyValues, 'start'),
         wrap: props.wrap === true,
       },
       family: layoutRow({ space: spaceOf(props.gap) }),
@@ -82,8 +92,8 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
       node: {
         direction: props.direction === 'row' ? 'row' : 'column',
         gap: gapOf(props.gap),
-        align: oneOf(props.align, ALIGN, props.direction === 'row' ? 'center' : 'stretch'),
-        justify: oneOf(props.justify, JUSTIFY, 'start'),
+        align: oneOf(props.align, DefaultBoxAlignValues, props.direction === 'row' ? 'center' : 'stretch'),
+        justify: oneOf(props.justify, DefaultBoxJustifyValues, 'start'),
         wrap: props.wrap === true,
         surface: 'box',
         tone: props.background === 'surface' ? '' : role(props.background),
@@ -95,7 +105,7 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
         background: backgroundRole(props.background),
         width: length(props.width),
         height: length(props.height),
-        flex: typeof props.flex === 'number' && props.flex > 0 ? props.flex : 0,
+        flex: typeof props.flex === 'number' && Number.isFinite(props.flex) && props.flex > 0 ? props.flex : 0,
         space: spaceOf(props.gap),
       }),
       children: list(props.children),
@@ -104,13 +114,20 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
   Grid: {
     container: true,
     adapt: ({ props }) => {
-      const columns = typeof props.columns === 'number' && props.columns >= 1 ? Math.floor(props.columns) : 0;
-      const min = typeof props.minChildWidth === 'number' && props.minChildWidth > 0 ? props.minChildWidth : 0;
+      const columns =
+        typeof props.columns === 'number' && Number.isFinite(props.columns) && props.columns >= 1
+          ? Math.floor(props.columns)
+          : 0;
+      const min =
+        typeof props.minChildWidth === 'number' && Number.isFinite(props.minChildWidth) && props.minChildWidth > 0
+          ? props.minChildWidth
+          : 0;
       const space = spaceOf(props.gap);
       const gap = space < 0 ? 8 : space;
+      const gapTotal = (columns - 1) * gap;
       // A minimum child width drops columns on a narrow window; a column count
       // caps them, as a track never narrower than its share of the row.
-      const share = columns ? `calc((100% - ${(columns - 1) * gap}px) / ${columns})` : '';
+      const share = columns && Number.isFinite(gapTotal) ? `calc((100% - ${gapTotal}px) / ${columns})` : '';
       const tracks = min
         ? `repeat(auto-fill, minmax(${share ? `max(min(100%, ${min / 16}rem), ${share})` : `min(100%, ${min / 16}rem)`}, 1fr))`
         : `repeat(${columns || 2}, minmax(0, 1fr))`;
@@ -143,7 +160,10 @@ export const layoutAdapters: Pick<AdapterMap<DefaultProps>, LayoutComponent> = {
   Carousel: {
     container: true,
     adapt: ({ props }) => {
-      const width = typeof props.itemWidth === 'number' && props.itemWidth > 0 ? props.itemWidth : 240;
+      const width =
+        typeof props.itemWidth === 'number' && Number.isFinite(props.itemWidth) && props.itemWidth > 0
+          ? props.itemWidth
+          : 240;
       const children = list(props.children).filter(isElementNode);
       // One fixed-width track per item; the row scrolls sideways and snaps.
       return {

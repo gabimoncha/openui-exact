@@ -1,25 +1,21 @@
 // The default library's data adapters: Table, Chart.
 // Views: components/data/Default<Type>.contract.
 import { isElementNode } from '@openuidev/lang-core';
+import { finite } from '../../runtime/forms.ts';
 import type { ChartKind, ChartPoint, ChartProps, ChartSeries, ChartTick, TableColumn } from '../../schema.ts';
-import type { DefaultProps } from '../generated/default.ts';
-import { list, text } from '../props.ts';
+import {
+  DefaultBadgeColorValues,
+  DefaultChartFormatValues,
+  DefaultChartTypeValues,
+  type DefaultProps,
+} from '../generated/default.ts';
+import { list, oneOf, text } from '../props.ts';
 import type { Adapter, AdapterMap } from '../types.ts';
 import { chartColor, paint, CHART_COLORS } from './paint.ts';
 
 export type DataComponent = 'Table' | 'Chart';
 
 // ---------------------------------------------------------------- Table
-
-const BADGE_TONES: Record<string, string> = {
-  neutral: '-exact-secondary-label',
-  info: '-exact-system-blue',
-  success: '-exact-system-green',
-  warning: '-exact-system-orange',
-  danger: '-exact-system-red',
-  purple: '-exact-system-purple',
-  pink: '-exact-system-pink',
-};
 
 type Cell = { text: string; kind: string; tone: string; numeric: boolean };
 
@@ -36,7 +32,12 @@ export function cellOf(value: unknown): Cell {
   const p = value.props as Record<string, unknown>;
   const label = inline(p.text ?? p.label ?? p.title ?? p.name ?? '');
   if (value.typeName === 'Badge')
-    return { text: label, kind: 'badge', tone: BADGE_TONES[text(p.color)] ?? BADGE_TONES.neutral!, numeric: false };
+    return {
+      text: label,
+      kind: 'badge',
+      tone: paint(oneOf(p.color, DefaultBadgeColorValues, 'neutral'), '-exact-secondary-label'),
+      numeric: false,
+    };
   const color = paint(p.color, '');
   const muted = color === '-exact-secondary-label' || color === '-exact-tertiary-label';
   return { text: label, kind: muted ? 'muted' : '', tone: muted ? '' : color, numeric: false };
@@ -81,7 +82,9 @@ const LABEL_REM = 0.42;
 /** Line and area points draw as dots up to this many rows; past it only isolated points do. */
 const MAX_DOTS = 24;
 
-const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+/** Maximum ticks niceTicks emits before falling back to [min, max]. */
+const MAX_TICKS = 32;
+
 /** Rounds a coordinate to 0.01, so the props stay short and equal across equal inputs. */
 const r2 = (v: number) => Math.round(v * 100) / 100;
 
@@ -108,20 +111,33 @@ const decimals = (step: number): number => String(Number(step.toPrecision(6))).s
 export const tickLabel = (v: number, step: number): string =>
   Math.abs(v) >= 1e4 ? compact(v) : v.toFixed(Math.min(decimals(step), 10));
 
-/** Round tick values covering [min, max], about `count` of them. */
-export function niceTicks(min: number, max: number, count = 4): number[] {
-  if (!(max > min)) {
-    const v = finite(min) ? min : 0;
-    return v === 0 ? [0, 1] : v > 0 ? [0, v] : [v, 0];
-  }
-  const raw = (max - min) / count;
+const fallbackTick = (min: number, max: number): number[] => {
+  const v = Number.isFinite(min) ? min : Number.isFinite(max) ? max : 0;
+  return v === 0 ? [0, 1] : v > 0 ? [0, v] : [v, 0];
+};
+
+function niceStep(raw: number): number {
   const mag = 10 ** Math.floor(Math.log10(raw));
   const step = ([1, 2, 2.5, 5, 10].find((s) => s * mag >= raw) ?? 10) * mag;
+  return step > 0 && Number.isFinite(step) ? step : 0;
+}
+
+/** Round tick values covering [min, max], about `count` of them. */
+export function niceTicks(min: number, max: number, count = 4): number[] {
+  if (!(max > min) || !Number.isFinite(min) || !Number.isFinite(max)) return fallbackTick(min, max);
+  const raw = (max - min) / (Number.isFinite(count) && count > 0 ? count : 4);
+  const step = raw > 0 && Number.isFinite(raw) ? niceStep(raw) : 0;
+  const first = step > 0 ? Math.floor(min / step) : Number.NaN;
+  const start = first * step;
+  if (!Number.isFinite(start) || !(start + step > start)) return [min, max];
   const ticks: number[] = [];
-  for (let v = Math.floor(min / step) * step; v < max + step / 2; v += step)
-    ticks.push(Number((Math.round(v / step) * step).toPrecision(12)));
-  if (ticks.at(-1)! < max) ticks.push(Number((ticks.at(-1)! + step).toPrecision(12)));
-  return ticks;
+  for (let k = 0; k < MAX_TICKS; k++) {
+    const v = Number(((first + k) * step).toPrecision(12));
+    if (!Number.isFinite(v) || (ticks.length > 0 && !(v > ticks.at(-1)!))) return [min, max];
+    ticks.push(v);
+    if (v >= max) break;
+  }
+  return ticks.length >= 2 && ticks.at(-1)! >= max ? ticks : [min, max];
 }
 
 type Row = Record<string, unknown>;
@@ -135,13 +151,14 @@ const LIMIT = 1e15;
 /** A row's number under `key`, or null when it has none yet: a missing sample draws no mark. */
 const sample = (row: Row | undefined, key: string): number | null => {
   const v = row?.[key];
-  return finite(v) ? Math.min(Math.max(v, -LIMIT), LIMIT) : null;
+  return typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(v, -LIMIT), LIMIT) : null;
 };
 
 /** The keys that hold a number in some row, in first-seen order: the order rows stream in. */
 function numberKeys(rows: Row[], except?: string): string[] {
   const keys: string[] = [];
-  for (const row of rows) for (const k in row) if (k !== except && finite(row[k]) && !keys.includes(k)) keys.push(k);
+  for (const row of rows)
+    for (const k in row) if (k !== except && Number.isFinite(row[k]) && !keys.includes(k)) keys.push(k);
   return keys;
 }
 
@@ -210,33 +227,127 @@ type Plot = Pick<
   'labels' | 'series' | 'xTicks' | 'yTicks' | 'baseline' | 'points' | 'headers' | 'minWidth' | 'labelWidth'
 >;
 
-/** A bar, line, area or scatter chart: the plot spans 0–100 on x, and TOP..bottom on y, in percent. */
-function cartesian(
-  kind: ChartKind,
-  rows: Row[],
-  xKey: string,
-  keys: { name: string; index: number }[],
-  stacked: boolean,
-  height: number,
-): Plot | null {
-  const top = (TOP_PX / height) * 100;
-  const bottom = ((height - AXIS_PX) / height) * 100;
-  const n = rows.length;
-  const labels = rows.map((row, i) => (xKey ? text(row[xKey]) : '') || `${i + 1}`);
-  const values = keys.map(({ name }) => rows.map((row) => sample(row, name)));
-  const scatter = kind === 'scatter';
-  const stack = stacked && (kind === 'bar' || kind === 'area');
-  const xs = scatter ? rows.map((row) => sample(row, xKey)) : [];
-  // A scatter point needs both numbers; a row missing either draws nothing.
-  const shown = (s: number, i: number) => values[s]![i] !== null && (!scatter || xs[i] !== null);
+type SeriesKey = { name: string; index: number };
 
-  // The value domain: stacked charts stack positives up and negatives down from 0.
+type CartesianContext = {
+  n: number;
+  keys: SeriesKey[];
+  values: (number | null)[][];
+  band: number;
+  xAt: (i: number) => number;
+  y: (v: number) => number;
+  points: ChartPoint[];
+};
+
+function stackBounds(v: number, i: number, above: number[], below: number[]): [number, number] {
+  const from = v >= 0 ? above[i]! : below[i]!;
+  const to = from + v;
+  if (v >= 0) above[i] = to;
+  else below[i] = to;
+  return [from, to];
+}
+
+function barMarks(ctx: CartesianContext, stack: boolean): ChartSeries[] {
+  const { n, keys, values, band, y, points } = ctx;
+  const below = Array.from({ length: n }, () => 0);
+  const above = Array.from({ length: n }, () => 0);
+  return keys.map(({ name, index }, s) => {
+    const out = seriesBase(name, index);
+    out.values = values[s]!.map((v) => v ?? 0);
+    for (let i = 0; i < n; i++) {
+      const v = values[s]![i];
+      if (v === null || v === undefined) continue;
+      const [from, to] = stack ? stackBounds(v, i, above, below) : [0, v];
+      // Grouped bars share 80% of the band; stacked ones take 60%, one per band.
+      const width = stack ? band * 0.6 : (band * 0.8) / keys.length;
+      const x = stack ? (i + 0.2) * band : i * band + band * 0.1 + width * s;
+      const [ya, yb] = [y(from), y(to)];
+      // A thin gap between neighbouring bars, so touching fills stay apart.
+      const gap = width * 0.15;
+      out.bars.push({
+        key: `${i}`,
+        x: r2(x + gap / 2),
+        y: r2(Math.min(ya, yb)),
+        width: r2(width - gap),
+        height: r2(Math.abs(yb - ya)),
+        label: points[i]!.label,
+      });
+    }
+    return out;
+  });
+}
+
+function scatterMarks(ctx: CartesianContext, xKey: string, xs: (number | null)[]): ChartSeries[] {
+  const { n, keys, values, xAt, y, points } = ctx;
+  return keys.map(({ name, index }, s) => {
+    const out = seriesBase(name, index);
+    out.values = values[s]!.map((v) => v ?? 0);
+    for (let i = 0; i < n; i++) {
+      const v = values[s]![i];
+      const x = xs[i];
+      if (v === null || v === undefined || x === null || x === undefined) continue;
+      const label = `${name}: ${xKey} ${formatValue(x)}, ${formatValue(v)}`;
+      points.push({
+        key: `${out.key}/${i}`,
+        x: 0,
+        width: 0,
+        label,
+        cells: [formatValue(x), ...keys.map((_, k) => (k === s ? formatValue(v) : ''))],
+      });
+      out.dots.push({ key: `${i}`, x: r2(xAt(i)), y: r2(y(v)), label, point: points.length - 1 });
+    }
+    return out;
+  });
+}
+
+function lineAreaMarks(ctx: CartesianContext, filled: boolean, stack: boolean): ChartSeries[] {
+  const { n, keys, values, xAt, y, points } = ctx;
+  const below = Array.from({ length: n }, () => 0);
+  const above = Array.from({ length: n }, () => 0);
+  return keys.map(({ name, index }, s) => {
+    const out = seriesBase(name, index);
+    out.values = values[s]!.map((v) => v ?? 0);
+    // Runs of consecutive samples: a missing one breaks the line.
+    const runs: { top: [number, number][]; floor: [number, number][] }[] = [];
+    let run: (typeof runs)[number] | null = null;
+    for (let i = 0; i < n; i++) {
+      const v = values[s]![i];
+      if (v === null || v === undefined) {
+        run = null;
+        continue;
+      }
+      const [from, to] = stack ? stackBounds(v, i, above, below) : [0, v];
+      if (!run) runs.push((run = { top: [], floor: [] }));
+      run.top.push([xAt(i), y(to)]);
+      run.floor.push([xAt(i), y(from)]);
+      out.dots.push({ key: `${i}`, x: r2(xAt(i)), y: r2(y(to)), label: points[i]!.label, point: i });
+    }
+    const lines = runs.filter((r) => r.top.length > 1);
+    out.d = lines.map((r) => path(r.top)).join(' ');
+    if (filled) out.area = lines.map((r) => `${path([...r.top, ...r.floor.toReversed()])} Z`).join(' ');
+    // Past MAX_DOTS rows only a point with no neighbour keeps its dot, since no line shows it.
+    if (n > MAX_DOTS) {
+      const alone = new Set(runs.filter((r) => r.top.length === 1).map((r) => r2(r.top[0]![0])));
+      out.dots = out.dots.filter((d) => alone.has(d.x));
+    }
+    return out;
+  });
+}
+
+function valueDomain(
+  n: number,
+  seriesCount: number,
+  values: (number | null)[][],
+  shown: (s: number, i: number) => boolean,
+  scatter: boolean,
+  stack: boolean,
+): [number, number] | null {
   let lo = scatter ? Infinity : 0;
   let hi = scatter ? -Infinity : 0;
   for (let i = 0; i < n; i++) {
     let up = 0;
     let down = 0;
-    for (let s = 0; s < keys.length; s++) {
+    for (let s = 0; s < seriesCount; s++) {
       if (!shown(s, i)) continue;
       const v = values[s]![i]!;
       if (scatter) {
@@ -254,8 +365,68 @@ function cartesian(
       lo = Math.min(lo, down);
     }
   }
-  if (lo > hi) return null;
-  const yTickValues = niceTicks(lo, hi);
+  return lo > hi ? null : [lo, hi];
+}
+
+function scatterXAxis(xs: (number | null)[]): { xAt: (i: number) => number; xTicks: ChartTick[] } {
+  const present = xs.filter((v): v is number => v !== null);
+  const ticks = niceTicks(Math.min(...present), Math.max(...present));
+  const [a, b] = [ticks[0]!, ticks.at(-1)!];
+  const step = ticks.length > 1 ? ticks[1]! - a : 1;
+  const pad = 3;
+  const sx = (v: number) => pad + ((v - a) / (b - a)) * (100 - 2 * pad);
+  return {
+    xAt: (i) => sx(xs[i]!),
+    xTicks: ticks.map((t, i) => ({ key: `x-${i}`, label: tickLabel(t, step), at: r2(sx(t)) })),
+  };
+}
+
+function categoryPoints(
+  n: number,
+  band: number,
+  labels: string[],
+  keys: SeriesKey[],
+  values: (number | null)[][],
+  shown: (s: number, i: number) => boolean,
+): ChartPoint[] {
+  const points: ChartPoint[] = [];
+  for (let i = 0; i < n; i++) {
+    const said = keys.flatMap(({ name }, s) => (shown(s, i) ? [`${name} ${formatValue(values[s]![i]!)}`] : []));
+    points.push({
+      key: `p-${i}`,
+      x: r2(i * band),
+      width: r2(band),
+      label: `${labels[i]}: ${said.length ? said.join(', ') : 'no value'}`,
+      cells: [labels[i]!, ...keys.map((_, s) => (shown(s, i) ? formatValue(values[s]![i]!) : ''))],
+    });
+  }
+  return points;
+}
+
+/** A bar, line, area or scatter chart: the plot spans 0–100 on x, and TOP..bottom on y, in percent. */
+function cartesian(
+  kind: ChartKind,
+  rows: Row[],
+  xKey: string,
+  keys: SeriesKey[],
+  stacked: boolean,
+  height: number,
+): Plot | null {
+  const top = (TOP_PX / height) * 100;
+  const bottom = ((height - AXIS_PX) / height) * 100;
+  const n = rows.length;
+  const labels = rows.map((row, i) => (xKey ? text(row[xKey]) : '') || `${i + 1}`);
+  const values = keys.map(({ name }) => rows.map((row) => sample(row, name)));
+  const scatter = kind === 'scatter';
+  const stack = stacked && (kind === 'bar' || kind === 'area');
+  const xs = scatter ? rows.map((row) => sample(row, xKey)) : [];
+  // A scatter point needs both numbers; a row missing either draws nothing.
+  const shown = (s: number, i: number) => values[s]![i] !== null && (!scatter || xs[i] !== null);
+
+  // The value domain: stacked charts stack positives up and negatives down from 0.
+  const domain = valueDomain(n, keys.length, values, shown, scatter, stack);
+  if (!domain) return null;
+  const yTickValues = niceTicks(domain[0], domain[1]);
   const y0 = yTickValues[0]!;
   const y1 = yTickValues.at(-1)!;
   const yStep = yTickValues.length > 1 ? yTickValues[1]! - y0 : 1;
@@ -264,100 +435,20 @@ function cartesian(
   // Dense bars widen the plot, which then scrolls, so each bar keeps a few px.
   const minWidth = kind === 'bar' ? n * (stack ? 6 : keys.length * 4 + 4) : 0;
   const band = 100 / Math.max(n, 1);
-  let xAt = (i: number) => (i + 0.5) * band;
-  let xTicks = categoryTicks(labels, xAt, Math.max(8, Math.floor(minWidth / LABEL_PX)));
-  if (scatter) {
-    const present = xs.filter((v): v is number => v !== null);
-    const ticks = niceTicks(Math.min(...present), Math.max(...present));
-    const [a, b] = [ticks[0]!, ticks.at(-1)!];
-    const step = ticks.length > 1 ? ticks[1]! - a : 1;
-    const pad = 3;
-    const sx = (v: number) => pad + ((v - a) / (b - a)) * (100 - 2 * pad);
-    xAt = (i) => sx(xs[i]!);
-    xTicks = ticks.map((t, i) => ({ key: `x-${i}`, label: tickLabel(t, step), at: r2(sx(t)) }));
-  }
-
-  const points: ChartPoint[] = [];
-  if (!scatter)
-    for (let i = 0; i < n; i++) {
-      const said = keys.flatMap(({ name }, s) => (shown(s, i) ? [`${name} ${formatValue(values[s]![i]!)}`] : []));
-      points.push({
-        key: `p-${i}`,
-        x: r2(i * band),
-        width: r2(band),
-        label: `${labels[i]}: ${said.length ? said.join(', ') : 'no value'}`,
-        cells: [labels[i]!, ...keys.map((_, s) => (shown(s, i) ? formatValue(values[s]![i]!) : ''))],
-      });
-    }
-
-  const below = rows.map(() => 0);
-  const above = rows.map(() => 0);
-  const series = keys.map(({ name, index }, s) => {
-    const out = seriesBase(name, index);
-    out.values = values[s]!.map((v) => v ?? 0);
-    // Runs of consecutive samples: a missing one breaks the line.
-    const runs: { top: [number, number][]; floor: [number, number][] }[] = [];
-    let run: (typeof runs)[number] | null = null;
-    for (let i = 0; i < n; i++) {
-      if (!shown(s, i)) {
-        run = null;
-        continue;
-      }
-      const v = values[s]![i]!;
-      let from = 0;
-      let to = v;
-      if (stack) {
-        from = v >= 0 ? above[i]! : below[i]!;
-        to = from + v;
-        if (v >= 0) above[i] = to;
-        else below[i] = to;
-      }
-      if (kind === 'bar') {
-        // Grouped bars share 80% of the band; stacked ones take 60%, one per band.
-        const width = stack ? band * 0.6 : (band * 0.8) / keys.length;
-        const x = stack ? (i + 0.2) * band : i * band + band * 0.1 + width * s;
-        const [ya, yb] = [y(from), y(to)];
-        // A thin gap between neighbouring bars, so touching fills stay apart.
-        const gap = width * 0.15;
-        out.bars.push({
-          key: `${i}`,
-          x: r2(x + gap / 2),
-          y: r2(Math.min(ya, yb)),
-          width: r2(width - gap),
-          height: r2(Math.abs(yb - ya)),
-          label: points[i]!.label,
-        });
-        continue;
-      }
-      if (scatter) {
-        const label = `${name}: ${xKey} ${formatValue(xs[i]!)}, ${formatValue(v)}`;
-        points.push({
-          key: `${out.key}/${i}`,
-          x: 0,
-          width: 0,
-          label,
-          cells: [formatValue(xs[i]!), ...keys.map((_, k) => (k === s ? formatValue(v) : ''))],
-        });
-        out.dots.push({ key: `${i}`, x: r2(xAt(i)), y: r2(y(v)), label, point: points.length - 1 });
-        continue;
-      }
-      if (!run) runs.push((run = { top: [], floor: [] }));
-      run.top.push([xAt(i), y(to)]);
-      run.floor.push([xAt(i), y(from)]);
-      out.dots.push({ key: `${i}`, x: r2(xAt(i)), y: r2(y(to)), label: points[i]!.label, point: i });
-    }
-    if (kind === 'line' || kind === 'area') {
-      const lines = runs.filter((r) => r.top.length > 1);
-      out.d = lines.map((r) => path(r.top)).join(' ');
-      if (kind === 'area') out.area = lines.map((r) => `${path([...r.top, ...r.floor.toReversed()])} Z`).join(' ');
-      // Past MAX_DOTS rows only a point with no neighbour keeps its dot, since no line shows it.
-      if (n > MAX_DOTS) {
-        const alone = new Set(runs.filter((r) => r.top.length === 1).map((r) => r2(r.top[0]![0])));
-        out.dots = out.dots.filter((d) => alone.has(d.x));
-      }
-    }
-    return out;
-  });
+  const { xAt, xTicks } = scatter
+    ? scatterXAxis(xs)
+    : {
+        xAt: (i: number) => (i + 0.5) * band,
+        xTicks: categoryTicks(labels, (i) => (i + 0.5) * band, Math.max(8, Math.floor(minWidth / LABEL_PX))),
+      };
+  const points = scatter ? [] : categoryPoints(n, band, labels, keys, values, shown);
+  const ctx: CartesianContext = { n, keys, values, band, xAt, y, points };
+  const series =
+    kind === 'bar'
+      ? barMarks(ctx, stack)
+      : scatter
+        ? scatterMarks(ctx, xKey, xs)
+        : lineAreaMarks(ctx, kind === 'area', stack);
 
   const yTicks = yTickValues.map((t, i) => ({ key: `y-${i}`, label: tickLabel(t, yStep), at: r2(y(t)) }));
   return {
@@ -438,11 +529,11 @@ function radial(kind: ChartKind, rows: Row[], xKey: string, valueKey: string, fo
 export function chartProps(
   props: DefaultProps['Chart'] | Partial<Record<keyof DefaultProps['Chart'], unknown>>,
 ): Omit<ChartProps, 'node'> {
-  const kinds: readonly ChartKind[] = ['bar', 'line', 'area', 'pie', 'donut', 'scatter'];
-  const kind: ChartKind = kinds.includes(props.type as ChartKind) ? (props.type as ChartKind) : 'bar';
+  const kind: ChartKind = oneOf(props.type, DefaultChartTypeValues, 'bar');
   const rows = rowsOf(props.data);
-  const height = finite(props.height) ? Math.min(Math.max(props.height, 80), 600) : DEFAULT_HEIGHT;
-  const scatterX = typeof props.x === 'string' && rows.some((r) => finite(r[props.x as string])) ? props.x : undefined;
+  const height = Math.min(Math.max(finite(props.height, DEFAULT_HEIGHT), 80), 600);
+  const scatterX =
+    typeof props.x === 'string' && rows.some((r) => Number.isFinite(r[props.x as string])) ? props.x : undefined;
   const xKey = kind === 'scatter' ? (scatterX ?? numberKeys(rows)[0] ?? '') : categoryKey(rows, props.x);
   const keys = seriesKeys(rows, xKey, props.series);
   const what = `${kind[0]!.toUpperCase()}${kind.slice(1)} chart`;
@@ -451,7 +542,7 @@ export function chartProps(
 
   if (kind === 'pie' || kind === 'donut') {
     const valueKey = keys[0]!.name;
-    const pie = radial(kind, rows, xKey, valueKey, props.format === 'percent' ? 'percent' : 'number');
+    const pie = radial(kind, rows, xKey, valueKey, oneOf(props.format, DefaultChartFormatValues, 'number'));
     if (!pie.series.length) return nothing;
     return {
       ...nothing,

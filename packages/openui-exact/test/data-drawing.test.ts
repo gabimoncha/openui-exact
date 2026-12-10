@@ -6,7 +6,8 @@ import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chartProps, formatValue, niceTicks } from '../src/library/adapters/data.ts';
-import { transformList } from '../src/library/adapters/drawing.ts';
+import { drawingAdapters, transformList } from '../src/library/adapters/drawing.ts';
+import { paint } from '../src/library/adapters/paint.ts';
 import {
   createOpenUIBridge,
   defaultLibrary,
@@ -130,6 +131,37 @@ describe('Chart', () => {
     expect(niceTicks(0, 61)).toEqual([0, 20, 40, 60, 80]);
     expect(niceTicks(0, 0)).toEqual([0, 1]);
     expect(niceTicks(-5, 8)).toEqual([-5, 0, 5, 10]);
+  });
+
+  // Bug: a step below float64 ULP at 1e15 stalled `v += step` in an infinite loop;
+  // subnormal spans underflowed `raw` to 0 and returned [].
+  test('niceTicks handles sub-ULP and subnormal ranges without hanging or returning empty', () => {
+    const subUlp = niceTicks(1e15, 1e15 + 0.125);
+    expect(subUlp).toEqual([1e15, 1e15 + 0.125]);
+
+    for (const [lo, hi] of [
+      [1e-320, 2e-320],
+      [5e-324, 1e-323],
+    ] as const) {
+      const ticks = niceTicks(lo, hi);
+      expect(ticks.length).toBeGreaterThanOrEqual(2);
+      expect(ticks.length).toBeLessThanOrEqual(32);
+      expect(ticks.every(Number.isFinite)).toBe(true);
+      expect(ticks[0]!).toBeLessThanOrEqual(lo);
+      expect(ticks.at(-1)!).toBeGreaterThanOrEqual(hi);
+      for (let i = 1; i < ticks.length; i++) expect(ticks[i]!).toBeGreaterThan(ticks[i - 1]!);
+    }
+  });
+});
+
+describe('paint', () => {
+  // Bug: unescaped `+-a` in CSS_COLOR matched `;`, `<` and `>` inside rgb(...).
+  test('rejects injected punctuation inside CSS colour functions while keeping valid colours', () => {
+    expect(paint('rgb(1;2)', '')).toBe('');
+    expect(paint('rgb(1<2)', '')).toBe('');
+    expect(paint('rgb(1>2)', '')).toBe('');
+    expect(paint('rgb(10 20 30 / 50%)', '')).toBe('rgb(10 20 30 / 50%)');
+    expect(paint('hsl(-10deg 50% 50%)', '')).toBe('hsl(-10deg 50% 50%)');
   });
 });
 
@@ -385,6 +417,25 @@ describe('Svg', () => {
     const [path, polygon, circle] = view.svg[0]!.shapes;
     expect([path!.d, polygon!.points, circle!.r]).toEqual(['', '', 0]);
     expect(notFinite(view.svg)).toEqual([]);
+  });
+
+  // Bug: overflowing path coordinates or shapes at ±1e308 produced Infinity width/height in fallback bounds.
+  test('overflowing path numbers and ±1e308 shapes never emit Infinity bounds', () => {
+    const children = [
+      { type: 'element', typeName: 'Line', props: { x1: -1e308, y1: -1e308, x2: 1e308, y2: 1e308 }, partial: false },
+      { type: 'element', typeName: 'Circle', props: { cx: 1e308, cy: 1e308, r: 1e308 }, partial: false },
+      { type: 'element', typeName: 'Path', props: { d: 'M 0 0 L 1e500 10' }, partial: false },
+    ];
+    const extreme = drawingAdapters.Svg.adapt({
+      el: { type: 'element', typeName: 'Svg', props: {}, partial: false },
+      props: { children, viewBox: '' },
+      form: '',
+      field: () => undefined,
+    } as never);
+    expect(notFinite(extreme)).toEqual([]);
+    const row = extreme.family!.row as { viewBox: string; width: number; height: number };
+    expect(row.viewBox).toBe('0 0 24 24');
+    expect([row.width, row.height]).toEqual([24, 24]);
   });
 
   test('Svg-1, Svg-2 and SvgText-1 draw every shape at every prefix of their stream', () => {

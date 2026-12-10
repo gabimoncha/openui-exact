@@ -1,14 +1,7 @@
 // The leaves the terminal views share: a table of equal columns, a field's
 // label and error, and text with Markdown's inline marks taken out.
 use UINode, OpenUIView, FormProps from "../../shapes.contract"
-
-fn termCell(xs: string[], i: number): string = match xs.at(i) {
-  case some(v) => v,
-  case none => ""
-}
-
-// The rows to draw: a whole count from 0, whatever the number says.
-fn termRows(rows: number): number = max(0, floor(min(rows, 10000)))
+use rowCount, cell as termCell from "../core/helpers.contract"
 
 // What a normalized plain-Markdown line is: "blank", "heading" (`# `),
 // "bullet" (`- `), "quote" (`> `), or "text".
@@ -63,7 +56,7 @@ component TermTable
                 text-overflow="ellipsis"
                 white-space="nowrap"
                 font-weight=700 // no-tells: a terminal's bold marks the header
-          for r in range(termRows(t.rows)) key=r
+          for r in range(rowCount(t.rows)) key=r
             row role="row" column-gap="1ch"
               for c in t.columns key=c.key
                 text termCell(c.cells, r) role="cell"

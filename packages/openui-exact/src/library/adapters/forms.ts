@@ -8,7 +8,14 @@
 // under it by its statement id, as Intelligent UI does.
 import { coerce, finite, isRequired, validate } from '../../runtime/forms.ts';
 import type { FieldOption, FormFieldKind, FormProps } from '../../schema.ts';
-import type { DefaultProps } from '../generated/default.ts';
+import {
+  DefaultButtonColorValues,
+  DefaultButtonSizeValues,
+  DefaultButtonVariantValues,
+  DefaultIconButtonVariantValues,
+  DefaultRadioGroupVariantValues,
+  type DefaultProps,
+} from '../generated/default.ts';
 import { list, oneOf, text } from '../props.ts';
 import type { Adapted, AdapterContext, AdapterMap, EvaluatedProps } from '../types.ts';
 import { symbolRole } from './common.ts';
@@ -154,9 +161,9 @@ export const formsAdapters: Pick<AdapterMap<DefaultProps>, FormsComponent> = {
   Button: control<DefaultProps['Button']>(({ props }: { props: Props<'Button'> }) => ({
     node: {
       label: text(props.label),
-      variant: oneOf(props.variant, ['solid', 'outline', 'soft', 'ghost'], 'solid'),
-      tone: oneOf(props.color, ['primary', 'danger', 'success'], 'primary'),
-      size: oneOf(props.size, ['sm', 'md', 'lg'], 'md'),
+      variant: oneOf(props.variant, DefaultButtonVariantValues, 'solid'),
+      tone: oneOf(props.color, DefaultButtonColorValues, 'primary'),
+      size: oneOf(props.size, DefaultButtonSizeValues, 'md'),
       // The role only: the view writes `symbol:`, which Exact must see in a native button.
       icon: symbolRole(text(props.icon)),
       disabled: props.disabled === true,
@@ -170,7 +177,7 @@ export const formsAdapters: Pick<AdapterMap<DefaultProps>, FormsComponent> = {
       label: text(props.label) || text(props.icon),
       // An icon-only button always shows a symbol: a circle while its name streams.
       icon: symbolRole(text(props.icon)) || 'circle',
-      variant: oneOf(props.variant, ['outline', 'ghost', 'solid'], 'ghost'),
+      variant: oneOf(props.variant, DefaultIconButtonVariantValues, 'ghost'),
     },
   })),
   Pressable: {
@@ -294,7 +301,10 @@ export const formsAdapters: Pick<AdapterMap<DefaultProps>, FormsComponent> = {
       required: isRequired(props.rules),
       error: choiceError(value, choices.options, props.rules),
     });
-    return { ...row, node: { ...row.node, variant: oneOf(props.variant, ['list', 'pills', 'cards'], 'list') } };
+    return {
+      ...row,
+      node: { ...row.node, variant: oneOf(props.variant, DefaultRadioGroupVariantValues, 'list') },
+    };
   }),
   DatePicker: control<DefaultProps['DatePicker']>((ctx) => {
     const props = ctx.props as Props<'DatePicker'>;

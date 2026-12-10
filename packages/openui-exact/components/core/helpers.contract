@@ -1,0 +1,48 @@
+// Pure view-free helpers shared by the GUI and terminal Contract views.
+// Keep this file free of components so the terminal profile admits it.
+use UINode, OpenUIView, LayoutProps from "../../shapes.contract"
+
+fn layoutOf(ui: OpenUIView, n: UINode): option<LayoutProps> = n.family == "layout" ? ui.layout.at(n.props) : none
+
+// Level state is keyed by the reply and the node, so a reply that reuses a
+// node id (the next run of the same program) starts afresh.
+fn stateKey(ui: OpenUIView, n: UINode): string = `${ui.message}|${n.id}`
+
+// The tab of Tabs node `n` that `picked` ("<key>=<tab id>" entries) names, by its
+// id, so a tab that arrives before it later leaves the pick on the same tab.
+fn tabOf(ui: OpenUIView, picked: string[], n: UINode): number = match first(picked.filter(p => p.startsWith(`${stateKey(ui, n)}=`))) {
+  case some(p) => max(0, ui.nodes.slice(n.childStart, n.childStart + n.childCount).map(c => c.id).indexOf(p.slice(stateKey(ui, n).length + 1))),
+  case none => 0
+}
+
+// An accordion item is open by default as its `open` prop says; each toggle flips it.
+fn isOpen(ui: OpenUIView, flipped: string[], n: UINode): bool = match layoutOf(ui, n) {
+  case some(l) => l.open != flipped.includes(stateKey(ui, n)),
+  case none => flipped.includes(stateKey(ui, n))
+}
+
+fn boxMarker(ui: OpenUIView, n: UINode): string = match layoutOf(ui, n) {
+  case some(l) => l.marker,
+  case none => ""
+}
+
+fn listMarker(marker: string, i: number): string = match marker {
+  case "none" => "",
+  case "number" => `${i + 1}.`,
+  else => "•"
+}
+
+// A list item's marker: its own, else its list's for its place (`i`) in it.
+// `parent` is the list's index in `ui.nodes`.
+fn itemMarker(ui: OpenUIView, parent: number, n: UINode, i: number): string = boxMarker(ui, n) != "" ? boxMarker(ui, n) : match ui.nodes.at(parent) {
+  case some(p) => listMarker(boxMarker(ui, p), i),
+  case none => ""
+}
+
+// The rows to draw: a whole count from 0, whatever the number says.
+fn rowCount(rows: number): number = max(0, floor(min(rows, 10000)))
+
+fn cell(xs: string[], i: number): string = match xs.at(i) {
+  case some(v) => v,
+  case none => ""
+}
