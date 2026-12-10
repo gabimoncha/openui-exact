@@ -237,19 +237,18 @@ The iOS feel probe (`vendor/exact/host/apple/feel/probe.mjs`) on `bun apps/demo/
 | Tap Dashboard                        | 289 ms busy in 2.2 s | 4, longest 56 ms                    | Exact host 45 ms (UIKit 23 ms) |
 | Scroll the streamed gallery          | p95 4.1 ms a frame   | hitch ratio 0.9 ms/s, longest 33 ms | 19 of 19 checks ok             |
 
-`agent <host> "perf frames live 3000"` reads no frames while a reply streams on iOS, Android and macOS: Exact's display link runs only for animation, and a streamed update requests none. The web host has no live frame reading.
+The web host has no live frame reading.
 
 ## Known gaps
 
 - The Travel recording (`fixtures/streams/travel.jsonl`) plays from the replay server, but the demo's picker has no button for it.
-- At the largest text size, Exact's Badge does not wrap its label, and a segmented control's labels do not fit.
+- At the largest text size, a segmented control's labels do not fit.
 - Exact's `verify` reports a `lower-key-position` finding on the Select view that is a false positive.
 - One Timer statement used twice (`root = Col([t, t])`) shares one running state through flatten's repeat memo. Two Timer statements run apart.
 - An `@Each` row keeps its old text when its item changes from `null` to `1e309`, or to a value that looks like a `StateRef`: the repeat memo reads both as the same JSON.
 - On iOS, a Popover's text is clipped at the largest text size.
 - The terminal demo plays one recording per launch: it has no chat, no live mode, and no edit patch. It draws a chart of any kind as text bars, Markdown as plain text, a Select or a RadioGroup as a row of buttons, and a DatePicker as a field for a typed `YYYY-MM-DD` date. An accordion item is always open, and the components it has no view for (Svg, Image, Slider, Timer and others) show their type and label.
-- Exact builds Android apps for `arm64-v8a` and `x86_64` only, so a phone with only 32-bit ARM cannot install the demo: the install fails with `INSTALL_FAILED_NO_MATCHING_ABIS`.
-- On Android at 200% system font size, Exact's Material textarea draws its placeholder as a single-line floating label that clips at the right edge.
+- TypeScript/Hermes Android apps in Exact still ship 64-bit (`arm64-v8a`, `x86_64`) Hermes bundles only, so 32-bit-only Android phones and Google TVs cannot install the demo (`INSTALL_FAILED_NO_MATCHING_ABIS`).
 
 ## Develop
 

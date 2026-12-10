@@ -36,6 +36,6 @@
   "packageManager": "bun@1.4.5",
   "exact": {
     "repository": "https://github.com/expo/exact.git",
-    "commit": "4c5908cb6a78854bace3f23bf8ef59cd0e54bc5a"
+    "commit": "e716f5e7107a6bd18347e43b0219178431bd5581"
   }
 }
