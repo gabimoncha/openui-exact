@@ -226,15 +226,15 @@ impl Worker {
                             break;
                         }
                         let line = raw.trim_end_matches(['\r', '\n']);
-                        if serde_json::from_str::<Json>(line).is_err() {
+                        let Ok(view) = serde_json::from_str::<Json>(line) else {
                             break;
-                        }
+                        };
                         let mut state = shared.lock();
                         if state.ended {
                             state.answered += 1;
                         } else {
                             // The last view of a stream says `"streaming":false`.
-                            state.ended = line.contains("\"streaming\":false");
+                            state.ended = view["streaming"] == Json::Bool(false);
                         }
                         // A stream's view shows at once; an action's, once every
                         // action sent has its answer.
