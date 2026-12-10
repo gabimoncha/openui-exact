@@ -27,6 +27,25 @@ exclude = [
   "/apps/demo/AGENTS.md",
 ]
 
+# Two of poly's built-in ast-grep rules that ship off, for the terminal
+# binary's Rust: no `todo!()`/`unimplemented!()` stub, and a `// SAFETY:`
+# comment on every `unsafe` block. build.rs is left out below.
+[lint.astgrep]
+extend_select = ["placeholder-implementation", "undocumented-unsafe-block"]
+
+[lint.astgrep.rules.placeholder-implementation]
+level = "error"
+
+[lint.astgrep.rules.undocumented-unsafe-block]
+level = "error"
+
+# A file that opens with `@AGENTS.md` or a PR template has no title heading.
+[per_file_ignores]
+"apps/terminal/build.rs" = ["placeholder-implementation", "undocumented-unsafe-block"]
+"CLAUDE.md" = ["MD041"]
+"apps/demo/CLAUDE.md" = ["MD041"]
+".github/pull_request_template.md" = ["MD041"]
+
 # `poly hooks install` (in `bun run setup`) installs these git hooks:
 # pre-commit checks the staged files, commit-msg the message, pre-push runs
 # `bun run check`.

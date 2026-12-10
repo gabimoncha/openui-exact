@@ -59,6 +59,7 @@ The file must be complete, as a finished reply is: a statement the file ends ins
 The linter reads the finished program. The oracle checks the stream: at every chunk boundary, and at every character, the bridge's snapshot must equal a fresh parse of the same prefix. A failure there means the page flickers or shows a stale node while the reply streams.
 
 1. Put the recording in `fixtures/streams/<name>.jsonl`. `bun tools/record-stream.ts <scenario>` records one of the demo's scenarios with Codex CLI.
+
 2. Run the oracle on it:
 
    ```sh
