@@ -24,17 +24,25 @@
 // It imports each library's source only, never a module that reads a file it
 // writes, so it runs with every generated file deleted.
 import { resolve } from 'node:path';
+import fixturesSpec from '../fixtures/spec/1.0/library.json';
 import { buildDefaultLibrary } from '../packages/openui-exact/src/library/default-source.ts';
-import { fixturesLibrary } from '../packages/openui-exact/src/library/fixtures.ts';
-import { generatePrompt } from '../packages/openui-exact/src/library/library.ts';
-import type { OpenUILibrary } from '../packages/openui-exact/src/library/types.ts';
+import { fixturesAdapters } from '../packages/openui-exact/src/library/fixtures.ts';
+import { defineLibrary, generatePrompt } from '../packages/openui-exact/src/library/library.ts';
+import type { OpenUILibrary, OpenUISpec } from '../packages/openui-exact/src/library/types.ts';
 import { PACKAGE, ROOT } from './exact.ts';
 import { emit, finish, formatAll, header } from './gen-util.ts';
 
 type Json = Record<string, unknown>;
 
+const fixturesSource = defineLibrary(
+  fixturesSpec as unknown as OpenUISpec,
+  fixturesAdapters,
+  { Upper: ({ text: value }) => (typeof value === 'string' ? value.toUpperCase() : null) },
+  { views: 'Fixtures' },
+);
+
 /** The libraries of src/library/libraries.ts, each made from its source. */
-const libraries: Record<string, OpenUILibrary> = { fixtures: fixturesLibrary, default: buildDefaultLibrary() };
+const libraries: Record<string, OpenUILibrary> = { fixtures: fixturesSource, default: buildDefaultLibrary() };
 
 const CONTRACTS = resolve(PACKAGE, 'components/generated');
 const TS = resolve(PACKAGE, 'src/library/generated');
@@ -197,14 +205,6 @@ function libraryOutputs(name: string, library: OpenUILibrary, outputs: Map<strin
     return `${description ? `/** ${description} */\n` : ''}${component}: ${type};`;
   });
   const source = SOURCES[name] ?? `packages/openui-exact/src/library/libraries.ts (${name})`;
-
-  const contract = [
-    header('gen-library.ts', source),
-    `// The string enums of the ${name} library's component props, for its Contract views.`,
-    '',
-    typer.enums.map(contractEnum).join('\n'),
-  ].join('\n');
-  outputs.set(resolve(CONTRACTS, `${name}.contract`), contract);
 
   const aliases = [...typer.aliases].map(
     ([def, type]) => `/** \`$defs.${def}\` */\nexport type ${prefix}${pascal(def)} = ${type};`,

@@ -293,7 +293,8 @@ function extendNow(base: OpenUILibrary, extension: LibraryExtension): OpenUILibr
     return defineLibrary(spec, adapters, { ...base.functions }, { source, views: base.views });
   }
 
-  const spec = structuredClone(base.spec) as OpenUISpec;
+  // JSON round-trip rather than structuredClone, which Hermes lacks.
+  const spec = JSON.parse(JSON.stringify(base.spec)) as OpenUISpec;
   const defs = (spec.schema.$defs ??= {}) as Record<string, Json>;
   const properties = (spec.schema.properties ??= {}) as Record<string, unknown>;
   const top = spec.schema as { required?: string[] };

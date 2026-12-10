@@ -319,7 +319,9 @@ describe('Intelligent UI: default prompt', () => {
     }
     const want = readText(join(PROMPTS, `${name}.prompt.txt`));
     ratchetCase('iui-prompt', `${name}/lang-core`, async () => {
-      const { buildDefaultLibrary } = (await import(DEFAULT_LIBRARY)) as { buildDefaultLibrary: () => OpenUILibrary };
+      const { buildDefaultLibrary } = (await import('../../openui-exact/src/library/default-source.ts')) as {
+        buildDefaultLibrary: () => OpenUILibrary;
+      };
       return firstDiff(want, generateSystemPrompt({ library: buildDefaultLibrary().spec, promptOptions: options }));
     });
     ratchetCase('iui-prompt', `${name}/library`, () => firstDiff(want, generatePrompt(library, options)));

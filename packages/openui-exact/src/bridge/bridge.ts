@@ -854,13 +854,19 @@ export function interrupted(event: StreamEvent): string {
  * event ends it; a server's `error` event, or a connection that closes before
  * `end`, leaves it not done, with `error` saying why. `run` 0 asks for nothing.
  */
+type ExactStreamFetch = (
+  url: string,
+  init: { exactStream: (event: StreamEvent) => OpenUIStream },
+) => Promise<OpenUIStream>;
+
 export function streamProgram(url: string, run: number): Promise<OpenUIStream> | OpenUIStream {
   if (run === 0) return { text: '', done: false, chunks: 0, error: '' };
   const state: OpenUIStream = { text: '', done: false, chunks: 0, error: '' };
   const at = url.includes('?') ? '&' : '?';
-  return fetch(`${url}${at}run=${run}`, {
+  const hostFetch = (globalThis as unknown as { fetch: ExactStreamFetch }).fetch;
+  return hostFetch(`${url}${at}run=${run}`, {
     exactStream: (event: StreamEvent) => foldStreamEvent(state, event),
-  } as RequestInit) as unknown as Promise<OpenUIStream>;
+  });
 }
 
 /** A server `error` event's reason: its data's `message`, the raw data when that is not JSON, or "interrupted". */

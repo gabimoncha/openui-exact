@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.json",
   "compilerOptions": {
+    "lib": ["ES2023", "ES2024.Object", "ES2024.Promise"],
     "noEmit": false,
     "declaration": true,
     "emitDeclarationOnly": true,
@@ -10,5 +11,5 @@
     "types": []
   },
   "include": ["src/**/*.ts"],
-  "exclude": ["src/cli/**"]
+  "exclude": ["src/cli/**", "src/library/default-source.ts"]
 }

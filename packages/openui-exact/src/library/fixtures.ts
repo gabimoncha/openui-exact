@@ -2,7 +2,7 @@
 // (root `Stack`), its function `@Upper` and its action `@CopyToClipboard`.
 // The spec is the vendored library.json, unchanged; each adapter reads its
 // component's props as the generated `FixturesProps` types them.
-import spec from '../../../../fixtures/spec/1.0/library.json';
+import spec from './generated/fixtures.spec.json';
 import { isRequired, validate } from '../runtime/forms.ts';
 import { blankRow } from './adapters/forms.ts';
 import type { FixturesProps } from './generated/fixtures.ts';
