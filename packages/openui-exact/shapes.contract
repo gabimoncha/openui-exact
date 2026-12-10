@@ -70,6 +70,50 @@ enum ActionKind
   "press"
   "edit"
 
+// One piece of a mixed text line, popover panel, or Markdown block.
+enum TextRunKind
+  "text"
+  "icon"
+  "badge"
+  "heading"
+  "caption"
+  "link"
+  "markdown"
+  "table"
+
+// Which form control a FormProps row feeds.
+enum FormFieldKind
+  "text"
+  "number"
+  "textarea"
+  "select"
+  "segmented"
+  "slider"
+  "checkbox"
+  "radio"
+  "date"
+  "timer"
+
+// Which chart layout a ChartProps row describes.
+enum ChartKind
+  "bar"
+  "line"
+  "area"
+  "pie"
+  "donut"
+  "scatter"
+
+// Which primitive an SvgShape row draws.
+enum SvgShapeKind
+  "circle"
+  "ellipse"
+  "rect"
+  "line"
+  "path"
+  "polyline"
+  "polygon"
+  "text"
+
 shape UINode
   // lang-core's component id: the statement name, or `name.n` for the nth inline call.
   id: string
@@ -118,7 +162,7 @@ shape UINode
 shape TextRun
   // "text", "icon", "badge", "heading", "caption" or "link"; in a Markdown
   // block, "markdown" or "table" (rows by "\n", cells by "\t", the first the header).
-  kind: string
+  kind: TextRunKind
   text: string
   // A `symbol:<role>` image source, or "".
   icon: string
@@ -154,7 +198,7 @@ shape FormProps
   form: string
   name: string
   // "text", "select", "checkbox", "textarea", …
-  kind: string
+  kind: FormFieldKind
   value: string
   placeholder: string
   options: FieldOption[]
@@ -264,7 +308,7 @@ shape ChartSeries
 
 shape ChartProps
   node: string
-  kind: string
+  kind: ChartKind
   labels: string[]
   series: ChartSeries[]
   // The plot's height in px; pie and donut size themselves.
@@ -296,7 +340,7 @@ shape SvgGroup
 
 shape SvgShape
   id: string
-  kind: string
+  kind: SvgShapeKind
   d: string
   x: number
   y: number

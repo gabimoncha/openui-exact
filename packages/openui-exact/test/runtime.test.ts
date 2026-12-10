@@ -3,11 +3,11 @@
 import { describe, expect, test } from 'bun:test';
 import { defineComponent, markReactive, ToolNotFoundError } from '@openuidev/lang-core';
 import { z } from 'zod/v4';
-import { createOpenUIBridge, fixturesLibrary, type OpenUIView } from '../src/index.ts';
+import { createOpenUIBridge, fixturesLibrary, type FormFieldKind, type OpenUIView } from '../src/index.ts';
 import { blankRow } from '../src/library/adapters/forms.ts';
 import { extendLibrary } from '../src/library/library.ts';
 import type { Adapter } from '../src/library/types.ts';
-import { timerRunningKey, validate } from '../src/runtime/forms.ts';
+import { validate } from '../src/runtime/forms.ts';
 
 const bindableNumber = z.number().optional();
 markReactive(bindableNumber);
@@ -28,7 +28,7 @@ const Amount = defineComponent({
 let submittedSeen = false;
 const amountAdapter: Adapter = {
   control: true,
-  adapt: ({ props, form, field, submitted }) => {
+  adapt: ({ props, form, field, timerRunning, submitted }) => {
     const name = String(props.name ?? '');
     const value = field(name) ?? (props.value == null ? '' : String(props.value));
     submittedSeen ||= !!submitted;
@@ -37,9 +37,9 @@ const amountAdapter: Adapter = {
       family: {
         name: 'form',
         row: {
-          ...blankRow(form, name, typeof props.kind === 'string' ? props.kind : 'number'),
+          ...blankRow(form, name, (typeof props.kind === 'string' ? props.kind : 'number') as FormFieldKind),
           value,
-          checked: field(timerRunningKey(name)) === 'true',
+          checked: timerRunning === true,
           error: validate(value, props.rules),
         },
       },

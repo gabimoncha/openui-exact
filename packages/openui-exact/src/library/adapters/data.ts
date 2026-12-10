@@ -1,7 +1,7 @@
 // The default library's data adapters: Table, Chart.
 // Views: components/data/Default<Type>.contract.
 import { isElementNode } from '@openuidev/lang-core';
-import type { ChartPoint, ChartProps, ChartSeries, ChartTick, TableColumn } from '../../schema.ts';
+import type { ChartKind, ChartPoint, ChartProps, ChartSeries, ChartTick, TableColumn } from '../../schema.ts';
 import type { DefaultProps } from '../generated/default.ts';
 import { list, text } from '../props.ts';
 import type { Adapter, AdapterMap } from '../types.ts';
@@ -168,7 +168,7 @@ function seriesKeys(rows: Row[], xKey: string, series: unknown): { name: string;
   return [...new Set(named.length ? named : all)].map((name) => ({ name, index: all.indexOf(name) }));
 }
 
-const empty = (kind: string, height: number, summary: string): Omit<ChartProps, 'node'> => ({
+const empty = (kind: ChartKind, height: number, summary: string): Omit<ChartProps, 'node'> => ({
   kind,
   labels: [],
   series: [],
@@ -212,7 +212,7 @@ type Plot = Pick<
 
 /** A bar, line, area or scatter chart: the plot spans 0–100 on x, and TOP..bottom on y, in percent. */
 function cartesian(
-  kind: string,
+  kind: ChartKind,
   rows: Row[],
   xKey: string,
   keys: { name: string; index: number }[],
@@ -392,7 +392,7 @@ function slice(a: number, b: number, outer: number, inner: number): string {
     : `${outerArc} L50 50 Z`;
 }
 
-function radial(kind: string, rows: Row[], xKey: string, valueKey: string, format: string) {
+function radial(kind: ChartKind, rows: Row[], xKey: string, valueKey: string, format: string) {
   let items = rows
     .map((row, i) => ({
       key: `s-${i}`,
@@ -438,8 +438,8 @@ function radial(kind: string, rows: Row[], xKey: string, valueKey: string, forma
 export function chartProps(
   props: DefaultProps['Chart'] | Partial<Record<keyof DefaultProps['Chart'], unknown>>,
 ): Omit<ChartProps, 'node'> {
-  const kinds = ['bar', 'line', 'area', 'pie', 'donut', 'scatter'];
-  const kind = kinds.includes(props.type as string) ? (props.type as string) : 'bar';
+  const kinds: readonly ChartKind[] = ['bar', 'line', 'area', 'pie', 'donut', 'scatter'];
+  const kind: ChartKind = kinds.includes(props.type as ChartKind) ? (props.type as ChartKind) : 'bar';
   const rows = rowsOf(props.data);
   const height = finite(props.height) ? Math.min(Math.max(props.height, 80), 600) : DEFAULT_HEIGHT;
   const scatterX = typeof props.x === 'string' && rows.some((r) => finite(r[props.x as string])) ? props.x : undefined;

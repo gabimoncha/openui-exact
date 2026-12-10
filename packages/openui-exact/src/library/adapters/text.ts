@@ -3,7 +3,7 @@
 // Views: components/text/Default<Type>.contract; List and ListItem are drawn
 // by the level's generic container.
 import { isElementNode, type ElementNode } from '@openuidev/lang-core';
-import type { TextRun } from '../../schema.ts';
+import type { TextRun, TextRunKind } from '../../schema.ts';
 import type { DefaultProps } from '../generated/default.ts';
 import { list, oneOf, text } from '../props.ts';
 import type { AdapterMap } from '../types.ts';
@@ -78,7 +78,7 @@ export function plainMarkdown(source: string): string {
     .join('\n');
 }
 
-const run = (kind: string, value: string, icon = '', tone = '', url = '', plain = value): TextRun => ({
+const run = (kind: TextRunKind, value: string, icon = '', tone = '', url = '', plain = value): TextRun => ({
   kind,
   text: value,
   icon,

@@ -8,12 +8,15 @@
 // A G or a shape outside an Svg has no view of its own: the placeholder names
 // its type, as a model that leaves out the Svg would otherwise draw nothing.
 import { isElementNode, type ElementNode } from '@openuidev/lang-core';
-import type { SvgGroup, SvgShape } from '../../schema.ts';
+import type { SvgGroup, SvgShape, SvgShapeKind } from '../../schema.ts';
 import type { DefaultProps } from '../generated/default.ts';
 import { list, text } from '../props.ts';
 import type { Adapter, AdapterMap } from '../types.ts';
 import { paint } from './paint.ts';
-import { placeholderLeaf as leaf } from './placeholder.ts';
+
+const leaf = (labelProp?: string): Adapter<Record<string, unknown>> => ({
+  adapt: ({ props }) => ({ node: { label: labelProp ? text(props[labelProp]) : '' } }),
+});
 
 export type DrawingComponent =
   | 'Svg'
@@ -91,7 +94,7 @@ function open(p: Paint, fill = 'none') {
   return { fill: paint(p.fill, fill), stroke: paint(p.stroke, INK), strokeWidth: size(p.strokeWidth ?? 2) };
 }
 
-const blank = (id: string, kind: string): SvgShape => ({
+const blank = (id: string, kind: SvgShapeKind): SvgShape => ({
   id,
   kind,
   d: '',
@@ -119,15 +122,24 @@ const blank = (id: string, kind: string): SvgShape => ({
 /** One shape element as an `SvgShape`, or null for a type that is not a shape. */
 export function shapeOf(el: ElementNode, id: string): SvgShape | null {
   const p = el.props as Record<string, unknown>;
-  const base = { ...blank(id, el.typeName.toLowerCase()), opacity: Math.min(1, size(p.opacity ?? 1)) };
+  const opacity = Math.min(1, size(p.opacity ?? 1));
   switch (el.typeName) {
     case 'Circle':
-      return { ...base, ...closed(p), x: num(p.cx), y: num(p.cy), r: size(p.r) };
+      return { ...blank(id, 'circle'), opacity, ...closed(p), x: num(p.cx), y: num(p.cy), r: size(p.r) };
     case 'Ellipse':
-      return { ...base, ...closed(p), x: num(p.cx), y: num(p.cy), rx: size(p.rx), ry: size(p.ry) };
+      return {
+        ...blank(id, 'ellipse'),
+        opacity,
+        ...closed(p),
+        x: num(p.cx),
+        y: num(p.cy),
+        rx: size(p.rx),
+        ry: size(p.ry),
+      };
     case 'Rect':
       return {
-        ...base,
+        ...blank(id, 'rect'),
+        opacity,
         ...closed(p),
         x: num(p.x),
         y: num(p.y),
@@ -136,19 +148,19 @@ export function shapeOf(el: ElementNode, id: string): SvgShape | null {
         rx: size(p.rx),
       };
     case 'Line':
-      return { ...base, ...open(p), x: num(p.x1), y: num(p.y1), x2: num(p.x2), y2: num(p.y2) };
+      return { ...blank(id, 'line'), opacity, ...open(p), x: num(p.x1), y: num(p.y1), x2: num(p.x2), y2: num(p.y2) };
     case 'Path': {
       const d = text(p.d);
-      return { ...base, ...open(p), d: PATH_DATA.test(d) ? d.trim() : '' };
+      return { ...blank(id, 'path'), opacity, ...open(p), d: PATH_DATA.test(d) ? d.trim() : '' };
     }
     case 'Polyline':
-      return { ...base, ...open(p), points: points(p.points) };
+      return { ...blank(id, 'polyline'), opacity, ...open(p), points: points(p.points) };
     case 'Polygon':
-      return { ...base, ...closed(p), points: points(p.points) };
+      return { ...blank(id, 'polygon'), opacity, ...closed(p), points: points(p.points) };
     case 'SvgText':
       return {
-        ...base,
-        kind: 'text',
+        ...blank(id, 'text'),
+        opacity,
         fill: paint(p.fill, INK),
         x: num(p.x),
         y: num(p.y),

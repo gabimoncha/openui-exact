@@ -6,8 +6,8 @@
 // the variable's value), or for a literal value what the person typed. A
 // field's name is its label, else its component id; a Form scopes the fields
 // under it by its statement id, as Intelligent UI does.
-import { coerce, finite, isRequired, timerRunningKey, validate } from '../../runtime/forms.ts';
-import type { FieldOption, FormProps } from '../../schema.ts';
+import { coerce, finite, isRequired, validate } from '../../runtime/forms.ts';
+import type { FieldOption, FormFieldKind, FormProps } from '../../schema.ts';
 import type { DefaultProps } from '../generated/default.ts';
 import { list, oneOf, text } from '../props.ts';
 import type { Adapted, AdapterContext, AdapterMap, EvaluatedProps } from '../types.ts';
@@ -54,7 +54,7 @@ function options(value: unknown): { options: FieldOption[]; notes: string[] } {
 }
 
 /** A form row with every field at its empty value. */
-export const blankRow = (form: string, name: string, kind: string): Row => ({
+export const blankRow = (form: string, name: string, kind: FormFieldKind): Row => ({
   form,
   name,
   kind,
@@ -91,7 +91,7 @@ function current(ctx: AdapterContext, name: string, prop: unknown): unknown {
 }
 
 /** A field node: its label as the node's label, and its form row. */
-function field(ctx: AdapterContext, kind: string, name: string, row: Partial<Row>): Adapted<'form'> {
+function field(ctx: AdapterContext, kind: FormFieldKind, name: string, row: Partial<Row>): Adapted<'form'> {
   return {
     node: { label: row.label || name },
     family: {
@@ -321,7 +321,7 @@ export const formsAdapters: Pick<AdapterMap<DefaultProps>, FormsComponent> = {
       value: String(seconds),
       number: seconds,
       display: mmss(seconds),
-      running: ctx.field(timerRunningKey(name)) === 'true' && seconds > 0,
+      running: ctx.timerRunning === true && seconds > 0,
     });
   }),
   Form: {

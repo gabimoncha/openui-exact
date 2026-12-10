@@ -240,24 +240,36 @@ async function shapeOrder(): Promise<Result> {
   if (!base.ok) return { ok: true, out: 'skipped (no base ref; fetch origin/main or set OPENUI_BASE_REF)' };
   const before = git(ROOT, 'show', `${base.out}:${source}`);
   if (!before.ok) return { ok: true, out: `no ${source} on ${base.out.slice(0, 8)}` };
-  const shapes = (text: string) =>
-    new Map(
-      parseContract(text, source)
-        .decls.filter((d): d is ContractShape => d.kind === 'shape')
-        .map((s) => [s.name, s.fields.map((f) => `${f.name}: ${f.type}`)]),
+  const parse = (text: string) => {
+    const parsed = parseContract(text, source);
+    const enums = new Set(parsed.decls.filter((d) => d.kind === 'enum').map((d) => d.name));
+    const shapes = new Map(
+      parsed.decls
+        .filter((d): d is ContractShape => d.kind === 'shape')
+        .map((s) => [s.name, s.fields.map((f) => ({ name: f.name, type: f.type }))]),
     );
-  const now = shapes(await Bun.file(resolve(ROOT, source)).text());
+    return { enums, shapes };
+  };
+  const prev = parse(before.out);
+  const curr = parse(await Bun.file(resolve(ROOT, source)).text());
   const bad: string[] = [];
   let count = 0;
-  for (const [name, old] of shapes(before.out)) {
-    const fields = now.get(name);
+  for (const [name, old] of prev.shapes) {
+    const fields = curr.shapes.get(name);
     if (!fields) {
-      bad.push(`${name}: shape removed (was ${old.join(', ')})`);
+      bad.push(`${name}: shape removed (was ${old.map((f) => `${f.name}: ${f.type}`).join(', ')})`);
       continue;
     }
     count++;
-    if (old.some((field, i) => fields[i] !== field))
-      bad.push(`${name}: fields were ${old.join(', ')}; now ${fields.join(', ')} (add a field only at the end)`);
+    const incompatible = old.some((field, i) => {
+      const next = fields[i];
+      if (!next || next.name !== field.name) return true;
+      return next.type !== field.type && !(field.type === 'string' && curr.enums.has(next.type));
+    });
+    if (incompatible)
+      bad.push(
+        `${name}: fields were ${old.map((f) => `${f.name}: ${f.type}`).join(', ')}; now ${fields.map((f) => `${f.name}: ${f.type}`).join(', ')} (add a field only at the end)`,
+      );
   }
   return { ok: bad.length === 0, out: bad.length ? bad.join('\n') : `${count} shapes against ${base.out.slice(0, 8)}` };
 }

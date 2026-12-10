@@ -7,16 +7,20 @@
 // compared in both directions.
 import type {
   ActionKind,
+  ChartKind,
   Direction,
   ErrorSeverity,
   ErrorSource,
   Family,
+  FormFieldKind,
   Gap,
   NodeSurface,
   OpenUIAck,
   OpenUISourceArgs,
   OpenUIStream,
   OpenUIView,
+  SvgShapeKind,
+  TextRunKind,
   ViewType,
 } from 'openui-exact';
 import type * as App from '../app.contract.d.ts';
@@ -35,11 +39,15 @@ export const seam = [
   ok<Same<App.Args<'openuiStream'>, OpenUISourceArgs['openuiStream']>>(),
   ok<Same<App.Args<'openuiAct'>, OpenUISourceArgs['openuiAct']>>(),
   ok<Same<App.ActionKind, ActionKind>>(),
+  ok<Same<App.ChartKind, ChartKind>>(),
   ok<Same<App.Direction, Direction>>(),
   ok<Same<App.ErrorSeverity, ErrorSeverity>>(),
   ok<Same<App.ErrorSource, ErrorSource>>(),
   ok<Same<App.Family, Family>>(),
+  ok<Same<App.FormFieldKind, FormFieldKind>>(),
   ok<Same<App.Gap, Gap>>(),
   ok<Same<App.NodeSurface, NodeSurface>>(),
+  ok<Same<App.SvgShapeKind, SvgShapeKind>>(),
+  ok<Same<App.TextRunKind, TextRunKind>>(),
   ok<Same<App.ViewType, ViewType>>(),
 ];

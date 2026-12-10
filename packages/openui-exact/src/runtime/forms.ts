@@ -79,12 +79,6 @@ export const isTimerCommand = (value: string): value is TimerCommand =>
  */
 export type TimerState = { seconds: number; running: boolean; initial: number };
 
-/**
- * The key under which the runtime keeps whether the Timer field `name` runs,
- * as a typed field value ("true" or absent), next to the field itself.
- */
-export const timerRunningKey = (name: string): string => `${name}\u0001running`;
-
 /** The Timer after a command: it counts down by one second per tick and stops at 0. */
 export function timerEdit(command: TimerCommand, timer: TimerState): Pick<TimerState, 'seconds' | 'running'> {
   const seconds = Math.max(0, Math.floor(finite(timer.seconds)));

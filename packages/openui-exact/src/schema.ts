@@ -104,6 +104,33 @@ export type ErrorSeverity = (typeof ErrorSeverityValues)[number];
 export const ActionKindValues = ['press', 'edit'] as const;
 export type ActionKind = (typeof ActionKindValues)[number];
 
+/** One piece of a mixed text line, popover panel, or Markdown block. */
+export const TextRunKindValues = ['text', 'icon', 'badge', 'heading', 'caption', 'link', 'markdown', 'table'] as const;
+export type TextRunKind = (typeof TextRunKindValues)[number];
+
+/** Which form control a FormProps row feeds. */
+export const FormFieldKindValues = [
+  'text',
+  'number',
+  'textarea',
+  'select',
+  'segmented',
+  'slider',
+  'checkbox',
+  'radio',
+  'date',
+  'timer',
+] as const;
+export type FormFieldKind = (typeof FormFieldKindValues)[number];
+
+/** Which chart layout a ChartProps row describes. */
+export const ChartKindValues = ['bar', 'line', 'area', 'pie', 'donut', 'scatter'] as const;
+export type ChartKind = (typeof ChartKindValues)[number];
+
+/** Which primitive an SvgShape row draws. */
+export const SvgShapeKindValues = ['circle', 'ellipse', 'rect', 'line', 'path', 'polyline', 'polygon', 'text'] as const;
+export type SvgShapeKind = (typeof SvgShapeKindValues)[number];
+
 export type UINode = {
   /** lang-core's component id: the statement name, or `name.n` for the nth inline call. */
   id: string;
@@ -153,7 +180,7 @@ export type UINode = {
 export type TextRun = {
   /** "text", "icon", "badge", "heading", "caption" or "link"; in a Markdown
    * block, "markdown" or "table" (rows by "\n", cells by "\t", the first the header). */
-  kind: string;
+  kind: TextRunKind;
   text: string;
   /** A `symbol:<role>` image source, or "". */
   icon: string;
@@ -192,7 +219,7 @@ export type FormProps = {
   form: string;
   name: string;
   /** "text", "select", "checkbox", "textarea", … */
-  kind: string;
+  kind: FormFieldKind;
   value: string;
   placeholder: string;
   options: FieldOption[];
@@ -310,7 +337,7 @@ export type ChartSeries = {
 
 export type ChartProps = {
   node: string;
-  kind: string;
+  kind: ChartKind;
   labels: string[];
   series: ChartSeries[];
   /** The plot's height in px; pie and donut size themselves. */
@@ -344,7 +371,7 @@ export type SvgGroup = {
 
 export type SvgShape = {
   id: string;
-  kind: string;
+  kind: SvgShapeKind;
   d: string;
   x: number;
   y: number;
