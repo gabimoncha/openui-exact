@@ -3,6 +3,24 @@
   "version": "0.1.0",
   "description": "Streams OpenUI Lang into native UI on every Expo Exact host",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gabimoncha/openui-exact.git",
+    "directory": "packages/openui-exact"
+  },
+  "homepage": "https://github.com/gabimoncha/openui-exact#readme",
+  "bugs": {
+    "url": "https://github.com/gabimoncha/openui-exact/issues"
+  },
+  "keywords": [
+    "openui",
+    "openui-lang",
+    "expo-exact",
+    "contract",
+    "generative-ui",
+    "streaming",
+    "llm"
+  ],
   "files": [
     "dist",
     "*.contract",

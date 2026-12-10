@@ -6,3 +6,7 @@ use OpenUIRenderer, OpenUIReply from "./renderer.contract"
 use UINode, TextProps, FieldOption, FormProps, TableColumn, TableProps, ChartSeries, ChartProps, SvgShape, SvgProps, LayoutProps, OpenUIError, HostEvent, StateEntry, OpenUIPerf, OpenUIView, OpenUIStream, OpenUIAck from "./shapes.contract"
 use Family, Direction, Gap, NodeSurface, ErrorSource, ErrorSeverity, ActionKind from "./shapes.contract"
 use ViewType from "./components/generated/views.contract"
+
+// Types an action's kind, so an app's `openuiAct` call passes "press" or
+// "edit" as an ActionKind rather than a string.
+fn kind(k: ActionKind): ActionKind = k
