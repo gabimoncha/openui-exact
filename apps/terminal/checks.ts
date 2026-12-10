@@ -692,3 +692,246 @@ test('the worker keeps a character split across two reads', async () => {
   expect(view.form[0]!.value).toBe('José');
   expect(await worker.exited).toBe(0);
 });
+
+const normalizeFrame = (out: string) =>
+  out
+    .split('\n')
+    .map((line) => line.trimEnd())
+    .join('\n');
+
+const readSnapshot = (name: string) => readFileSync(resolve(import.meta.dir, 'snapshots', `${name}.txt`), 'utf8');
+
+// Catches layout, wrapping, border, or spacing regressions in settled ASCII frames.
+for (const name of ['travel', 'order', 'form'] as const) {
+  test(`${name} matches its 100-column golden ASCII frame`, () => {
+    const run = launch(`/${name}`, '--speed', '100', '--print', '--columns', '100');
+    expect(run.err).toBe('');
+    expect(run.code).toBe(0);
+    expect(normalizeFrame(run.out)).toBe(readSnapshot(name));
+  });
+}
+
+// Catches terminal form control regressions across Checkbox, Select, DatePicker
+// and TextArea: verifies both the settled 100-column golden ASCII frame and
+// interactive state round-trips through the bridge.
+test('Checkbox, Select, DatePicker and TextArea match golden frame and interact cleanly', async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'openui-terminal-'));
+  try {
+    const bun = resolve(dir, 'bun');
+    const pkgIndex = resolve(import.meta.dir, '../../packages/openui-exact/src/index.ts');
+    const libs = resolve(import.meta.dir, '../../packages/openui-exact/src/library/libraries.ts');
+    await Bun.write(
+      bun,
+      `#!${process.execPath}
+import { createOpenUIBridge } from ${JSON.stringify(pkgIndex)};
+import { findLibrary } from ${JSON.stringify(libs)};
+const bridge = createOpenUIBridge({ library: findLibrary('openui-exact@0.1.0')! });
+const prog = [
+  '$agree = false',
+  '$plan = "basic"',
+  '$day = ""',
+  '$notes = ""',
+  'root = Col([agree, plan, day, notes, summary])',
+  'agree = Checkbox($agree, "Accept terms")',
+  'plan = Select($plan, [{value: "basic", label: "Basic"}, {value: "pro", label: "Pro"}], "Plan")',
+  'day = DatePicker($day, "Start date")',
+  'notes = TextArea($notes, "Notes", "Details...", 2)',
+  'summary = Text("State: " + ($agree ? "yes" : "no") + " / " + $plan + " / " + $day + " / " + $notes)',
+].join('\\n') + '\\n';
+process.stdout.write(JSON.stringify(bridge.view('controls', prog, true)) + '\\n');
+const decoder = new TextDecoder();
+let buf = '';
+for await (const bytes of Bun.stdin.stream()) {
+  buf += decoder.decode(bytes, { stream: true });
+  let at: number;
+  while ((at = buf.indexOf('\\n')) >= 0) {
+    const line = buf.slice(0, at).trim();
+    buf = buf.slice(at + 1);
+    if (!line) continue;
+    const { id, kind, value } = JSON.parse(line) as { id: string; kind: 'press' | 'edit'; value: string };
+    await bridge.act('controls', id, kind, value);
+    process.stdout.write(JSON.stringify(bridge.view('controls', prog, true)) + '\\n');
+  }
+}
+`,
+    );
+    chmodSync(bun, 0o755);
+
+    const settled = launchWith({ BUN: bun }, '/controls', '--print', '--columns', '100');
+    expect(settled.err).toBe('');
+    expect(settled.code).toBe(0);
+    expect(normalizeFrame(settled.out)).toBe(readSnapshot('controls'));
+
+    const driven = launchWith(
+      { BUN: bun },
+      '/controls',
+      '--size',
+      '100x24',
+      '--drive',
+      'until',
+      'nodes',
+      'tap',
+      'controls:agree',
+      'until',
+      '[x] Accept terms',
+      'tap',
+      'controls:plan/option-1',
+      'until',
+      '(•) Pro',
+      'tap',
+      'controls:day',
+      ...Array.from('2026-06-15').flatMap((k) => ['key', k]),
+      'until',
+      '2026-06-15',
+      'tap',
+      'controls:notes',
+      ...Array.from('Ready').flatMap((k) => ['key', k]),
+      'until',
+      'State: yes / pro / 2026-06-15 / Ready',
+      'print',
+    );
+    expect(driven.err).toBe('');
+    expect(driven.code).toBe(0);
+    expect(driven.out).toContain('[x] Accept terms');
+    expect(driven.out).toContain('( ) Basic    (•) Pro');
+    expect(driven.out).toContain('2026-06-15');
+    expect(driven.out).toContain('Ready');
+    expect(driven.out).toContain('State: yes / pro / 2026-06-15 / Ready');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Catches corrupt JSON on Bun stdout silently turning into a generic
+// "the Bun worker stopped" instead of reporting the parse error and snippet.
+test('corrupt JSON from worker stdout reports the parse error and snippet', async () => {
+  const dir = mkdtempSync(resolve(tmpdir(), 'openui-terminal-'));
+  try {
+    const bun = resolve(dir, 'bun');
+    const pkgIndex = resolve(import.meta.dir, '../../packages/openui-exact/src/index.ts');
+    const libs = resolve(import.meta.dir, '../../packages/openui-exact/src/library/libraries.ts');
+    await Bun.write(
+      bun,
+      `#!${process.execPath}
+import { createOpenUIBridge } from ${JSON.stringify(pkgIndex)};
+import { findLibrary } from ${JSON.stringify(libs)};
+const bridge = createOpenUIBridge({ library: findLibrary('openui-exact@0.1.0')! });
+process.stdout.write(JSON.stringify(bridge.view('order', 'root = Text("Hello")\\n', false)) + '\\n');
+process.stdout.write('{corrupt-json-line\\n');
+for await (const _ of Bun.stdin.stream()) {}
+`,
+    );
+    chmodSync(bun, 0o755);
+    const run = launchWith({ BUN: bun }, '/order', '--print', '--columns', '100');
+    expect(run.code).toBe(1);
+    expect(run.out).toContain('Hello');
+    expect(run.err).toContain('invalid JSON from the Bun worker');
+    expect(run.err).toContain('{corrupt-json-line');
+    expect(run.err).not.toContain('the Bun worker stopped');
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Catches malformed stdin action JSON slipping past worker.ts validation.
+for (const [label, payload, expected] of [
+  ['invalid JSON', '{not json', 'invalid action JSON'],
+  ['non-object JSON', '["press"]', 'expected a JSON object'],
+  ['missing id', JSON.stringify({ kind: 'press', value: '' }), '"id" must be a string'],
+  ['invalid kind', JSON.stringify({ id: 'n1', kind: 'click', value: '' }), '"kind" must be "press" or "edit"'],
+  ['non-string value', JSON.stringify({ id: 'n1', kind: 'edit', value: 42 }), '"value" must be a string'],
+] as const) {
+  test(`worker.ts rejects malformed stdin action (${label})`, async () => {
+    const worker = Bun.spawn([process.execPath, resolve(import.meta.dir, 'worker.ts'), 'rename', '1000'], {
+      stdin: 'pipe',
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: { ...process.env, OPENUI_TELEMETRY_DISABLED: '1' },
+    });
+    worker.stdin.write(`${payload}\n`);
+    await worker.stdin.end();
+    const [code, stderr] = await Promise.all([worker.exited, new Response(worker.stderr).text()]);
+    expect(code).toBe(1);
+    expect(stderr).toContain(expected);
+  });
+}
+
+// Catches multi-byte UTF-8 corruption or dropped lines when back-to-back NDJSON
+// action frames are arbitrarily split across stdin reads.
+test('worker.ts decodes multi-byte UTF-8 and back-to-back NDJSON across arbitrary byte splits', async () => {
+  const payloads = [
+    'José',
+    'Belém — €42',
+    '日本語テスト',
+    '🚀 Launch 🧪',
+    'niño / café / naïve',
+    'a'.repeat(30) + '🌟✨🔥',
+    'final ✓',
+  ];
+
+  // Deterministic PRNG (xorshift32) for repeatable adversarial chunk sizes 1..11 bytes.
+  let seed = 0x5eed1234;
+  const nextChunkSize = () => {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    return (Math.abs(seed) % 11) + 1;
+  };
+
+  for (const mode of ['fixed-3', 'random-1-11'] as const) {
+    const worker = Bun.spawn([process.execPath, resolve(import.meta.dir, 'worker.ts'), 'rename', '1000'], {
+      stdin: 'pipe',
+      stdout: 'pipe',
+      stderr: 'pipe',
+      env: { ...process.env, OPENUI_TELEMETRY_DISABLED: '1' },
+    });
+    const lines = (async function* () {
+      const decoder = new TextDecoder();
+      let buffered = '';
+      for await (const bytes of worker.stdout) {
+        buffered += decoder.decode(bytes, { stream: true });
+        let at: number;
+        while ((at = buffered.indexOf('\n')) >= 0) {
+          yield JSON.parse(buffered.slice(0, at)) as {
+            streaming: boolean;
+            form: { node: string; value: string }[];
+          };
+          buffered = buffered.slice(at + 1);
+        }
+      }
+    })();
+
+    let view = (await lines.next()).value!;
+    while (view.streaming) view = (await lines.next()).value!;
+    const id = view.form[0]!.node;
+
+    const encoded = new TextEncoder().encode(
+      payloads.map((value) => `${JSON.stringify({ id, kind: 'edit', value })}\n`).join(''),
+    );
+
+    const writer = (async () => {
+      let offset = 0;
+      while (offset < encoded.length) {
+        const size = mode === 'fixed-3' ? 3 : nextChunkSize();
+        const end = Math.min(encoded.length, offset + size);
+        worker.stdin.write(encoded.slice(offset, end));
+        await worker.stdin.flush();
+        offset = end;
+      }
+      await worker.stdin.end();
+    })();
+
+    const observed: string[] = [];
+    for (let i = 0; i < payloads.length; i++) {
+      const next = await lines.next();
+      expect(next.done).toBe(false);
+      observed.push(next.value!.form[0]!.value);
+    }
+
+    await writer;
+    const [code, stderr] = await Promise.all([worker.exited, new Response(worker.stderr).text()]);
+    expect(stderr).toBe('');
+    expect(code).toBe(0);
+    expect(observed).toEqual(payloads);
+  }
+});

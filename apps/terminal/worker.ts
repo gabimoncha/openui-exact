@@ -59,13 +59,32 @@ async function play() {
   return text;
 }
 
-const Action = (line: string) => JSON.parse(line) as { id: string; kind: 'press' | 'edit'; value: string };
+type WorkerAction = { id: string; kind: 'press' | 'edit'; value: string };
+
+function parseAction(line: string): WorkerAction {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(line);
+  } catch (err) {
+    fail(`invalid action JSON: ${err instanceof Error ? err.message : String(err)}`);
+  }
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
+    fail(`invalid action: expected a JSON object, got ${Array.isArray(raw) ? 'array' : String(raw)}`);
+  const { id, kind, value } = raw as Record<string, unknown>;
+  if (typeof id !== 'string') fail(`invalid action: "id" must be a string, got ${typeof id}`);
+  if (kind !== 'press' && kind !== 'edit')
+    fail(
+      `invalid action: "kind" must be "press" or "edit", got ${kind === undefined ? 'missing' : JSON.stringify(kind)}`,
+    );
+  if (typeof value !== 'string') fail(`invalid action: "value" must be a string, got ${typeof value}`);
+  return { id, kind, value };
+}
 
 // Actions wait for the stream's end, as the bridge refuses them before it.
 const played = play();
 async function run(line: string) {
+  const { id, kind, value } = parseAction(line);
   const text = await played;
-  const { id, kind, value } = Action(line);
   await bridge.act(name, id, kind, value);
   write(bridge.view(name, text, true), true);
 }

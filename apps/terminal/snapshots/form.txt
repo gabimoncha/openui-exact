@@ -1,0 +1,17 @@
+ form · 42 chunks · 9 nodes
+ Book a bike repair
+
+ Name *
+ Your full name
+ Email *
+ Your email address
+ Service *
+  ( ) Tune-up    ( ) Flat tire repair    ( ) Brake service    ( ) Gear adjustment
+  ( ) Other repair
+ Preferred date *
+ YYYY-MM-DD
+ Notes (optional)
+ Tell us what needs attention.
+
+
+  [ Request booking ]

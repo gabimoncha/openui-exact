@@ -17,18 +17,117 @@
 //! actions, the view stops streaming and holds one error that says why, and
 //! [`FAILED`] makes the binary exit non-zero.
 
-use exact_js_value::{from_json, from_json_text, Shape};
+use exact_js_value::{from_json, from_json_text, project_json_text, Shape};
 use exact_plan::{Plan, Value};
 use exact_runner::{Answer, Changed, DataError, DataSource, Store};
 use serde_json::{json, Value as Json};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
+use std::thread::JoinHandle;
 
 const TOPIC: &str = "ui";
+const JSON_SNIPPET_CHARS: usize = 120;
 
 /// Why the worker failed, once it did: `main` exits non-zero with it.
 pub static FAILED: OnceLock<String> = OnceLock::new();
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Phase {
+    /// Streaming views from the recording; counts any actions queued before settle.
+    Streaming { sent: u64 },
+    /// The recording ended; `answered` tracks action replies received since settle.
+    Settled { sent: u64, answered: u64 },
+    /// The worker failed with the first recorded reason.
+    Failed(String),
+    /// The source is being dropped: the worker's exit is no failure.
+    Closing,
+}
+
+impl Default for Phase {
+    fn default() -> Self {
+        Self::Streaming { sent: 0 }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ActionKind {
+    Press,
+    Edit,
+}
+
+impl ActionKind {
+    fn parse(kind: &str) -> Result<Self, String> {
+        match kind {
+            "press" => Ok(Self::Press),
+            "edit" => Ok(Self::Edit),
+            other => Err(format!("unknown action kind {other:?}")),
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Press => "press",
+            Self::Edit => "edit",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct WorkerAction<'a> {
+    id: &'a str,
+    kind: ActionKind,
+    value: &'a str,
+}
+
+impl WorkerAction<'_> {
+    fn to_json(self) -> Json {
+        json!({
+            "id": self.id,
+            "kind": self.kind.as_str(),
+            "value": self.value,
+        })
+    }
+}
+
+/// Minimal header projected from each stdout line without building a JSON DOM.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct ViewHeader {
+    streaming: bool,
+}
+
+impl ViewHeader {
+    fn shape() -> Shape {
+        Shape::Record(vec![("streaming".into(), Shape::Bool)])
+    }
+
+    fn parse(line: &str, shape: &Shape) -> Result<Self, String> {
+        let value = project_json_text(line, shape).map_err(|e| e.to_string())??;
+        match value {
+            Value::Record(fields) => match fields.first() {
+                Some(Value::Bool(streaming)) => Ok(Self {
+                    streaming: *streaming,
+                }),
+                _ => Err("field `streaming`: expected a bool".into()),
+            },
+            _ => Err("expected a JSON object".into()),
+        }
+    }
+}
+
+fn snippet(text: &str, max_chars: usize) -> String {
+    let mut chars = text.chars();
+    let head: String = chars.by_ref().take(max_chars).collect();
+    if chars.next().is_some() {
+        format!("{head}...")
+    } else {
+        head
+    }
+}
+
+fn arg_str(args: &[Value], i: usize) -> &str {
+    args.get(i).and_then(Value::as_str).unwrap_or("")
+}
 
 /// What the reader threads share with the source.
 #[derive(Default)]
@@ -37,15 +136,7 @@ struct State {
     shown: Option<String>,
     /// Bumped with each shown line, so the source decodes each line once.
     seen: u64,
-    /// Whether the worker wrote its stream's last view.
-    ended: bool,
-    /// Actions written to the worker, and the views it answered them with.
-    sent: u64,
-    answered: u64,
-    /// Why the worker stopped or cannot take an action.
-    failed: Option<String>,
-    /// The source is being dropped: the worker's end is no failure.
-    closing: bool,
+    phase: Phase,
     changed: Option<Changed>,
     pending: bool,
 }
@@ -74,14 +165,109 @@ impl Shared {
     /// Record the first reason the worker failed, and show it.
     fn fail(&self, why: String) {
         let mut state = self.lock();
-        if state.closing || state.failed.is_some() {
+        if matches!(state.phase, Phase::Closing | Phase::Failed(_)) {
             return;
         }
         let _ = FAILED.set(why.clone());
-        state.failed = Some(why);
+        state.phase = Phase::Failed(why);
         drop(state);
         self.announce();
     }
+
+    fn close(&self) {
+        let mut state = self.lock();
+        if !matches!(state.phase, Phase::Failed(_)) {
+            state.phase = Phase::Closing;
+        }
+    }
+
+    fn record_sent(&self) {
+        let mut state = self.lock();
+        match &mut state.phase {
+            Phase::Streaming { sent } | Phase::Settled { sent, .. } => *sent += 1,
+            Phase::Failed(_) | Phase::Closing => {}
+        }
+    }
+
+    fn is_settled(&self) -> bool {
+        matches!(self.lock().phase, Phase::Settled { .. })
+    }
+
+    fn on_view(&self, line: &str, header: ViewHeader) {
+        let mut state = self.lock();
+        let publish = match &mut state.phase {
+            Phase::Streaming { sent } => {
+                if !header.streaming {
+                    let sent = *sent;
+                    state.phase = Phase::Settled { sent, answered: 0 };
+                }
+                true
+            }
+            Phase::Settled { sent, answered } => {
+                *answered += 1;
+                *answered >= *sent
+            }
+            Phase::Failed(_) | Phase::Closing => return,
+        };
+        if publish {
+            state.shown = Some(line.to_string());
+            state.seen += 1;
+            drop(state);
+            self.announce();
+        }
+    }
+}
+
+/// Read newline-delimited view snapshots from the worker until EOF or an
+/// invalid line, then reap the worker and record any failure reason.
+fn read_stdout(
+    mut reader: impl BufRead,
+    shared: &Shared,
+    slot: &Mutex<Option<Child>>,
+    stderr: Option<JoinHandle<String>>,
+) {
+    let header_shape = ViewHeader::shape();
+    let mut raw = String::new();
+    let mut bad_json: Option<String> = None;
+    loop {
+        raw.clear();
+        match reader.read_line(&mut raw) {
+            Ok(0) | Err(_) => break,
+            Ok(_) => {
+                // A line without a newline means the worker died mid-write;
+                // keep the last complete view and report the failure.
+                if !raw.ends_with('\n') {
+                    break;
+                }
+                let line = raw.trim_end_matches(['\r', '\n']);
+                match ViewHeader::parse(line, &header_shape) {
+                    Ok(header) => shared.on_view(line, header),
+                    Err(err) => {
+                        bad_json = Some(format!(
+                            "invalid JSON from the Bun worker ({err}): {}",
+                            snippet(line, JSON_SNIPPET_CHARS)
+                        ));
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    // stdout closed, or failed: end the worker so its stderr closes
+    // and it is reaped now, then say why it stopped.
+    end(slot);
+    let text = stderr.and_then(|h| h.join().ok()).unwrap_or_default();
+    let why = bad_json.unwrap_or_else(|| {
+        let line = text.trim().lines().last().unwrap_or("");
+        if !line.is_empty() {
+            line.to_string()
+        } else if shared.is_settled() {
+            "the Bun worker stopped".into()
+        } else {
+            "the Bun worker stopped before the reply ended".into()
+        }
+    });
+    shared.fail(why);
 }
 
 pub struct Worker {
@@ -176,6 +362,13 @@ impl Worker {
         view
     }
 
+    fn fallback_view(&self, name: &str) -> Json {
+        let mut view = empty(&self.view);
+        view["message"] = json!(name);
+        view["streaming"] = json!(true);
+        view
+    }
+
     fn start(&mut self, name: &str, speed: &str) {
         self.started = true;
         let script = concat!(env!("CARGO_MANIFEST_DIR"), "/worker.ts");
@@ -212,77 +405,35 @@ impl Worker {
         let Some(out) = out else { return };
         let shared = self.shared.clone();
         let slot = self.child.clone();
-        std::thread::spawn(move || {
-            let mut reader = BufReader::new(out);
-            let mut raw = String::new();
-            loop {
-                raw.clear();
-                match reader.read_line(&mut raw) {
-                    Ok(0) | Err(_) => break,
-                    Ok(_) => {
-                        // A line without a newline means the worker died mid-write;
-                        // keep the last complete view and report the failure.
-                        if !raw.ends_with('\n') {
-                            break;
-                        }
-                        let line = raw.trim_end_matches(['\r', '\n']);
-                        let Ok(view) = serde_json::from_str::<Json>(line) else {
-                            break;
-                        };
-                        let mut state = shared.lock();
-                        if state.ended {
-                            state.answered += 1;
-                        } else {
-                            // The last view of a stream says `"streaming":false`.
-                            state.ended = view["streaming"] == Json::Bool(false);
-                        }
-                        // A stream's view shows at once; an action's, once every
-                        // action sent has its answer.
-                        let stream = !state.ended || state.answered == 0;
-                        if stream || state.answered >= state.sent {
-                            state.shown = Some(line.to_string());
-                            state.seen += 1;
-                            drop(state);
-                            shared.announce();
-                        }
-                    }
-                }
-            }
-            // stdout closed, or failed: end the worker so its stderr closes
-            // and it is reaped now, then say why it stopped.
-            end(&slot);
-            let text = stderr.and_then(|h| h.join().ok()).unwrap_or_default();
-            let why = text.trim().lines().last().unwrap_or("").to_string();
-            let ended = shared.lock().ended;
-            shared.fail(match (why.is_empty(), ended) {
-                (false, _) => why,
-                (true, false) => "the Bun worker stopped before the reply ended".into(),
-                (true, true) => "the Bun worker stopped".into(),
-            });
-        });
+        std::thread::spawn(move || read_stdout(BufReader::new(out), &shared, &slot, stderr));
     }
 
     fn view(&mut self, args: &[Value]) -> Result<Value, DataError> {
-        let text = |i: usize| {
-            args.get(i)
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string()
-        };
-        let name = text(0);
+        let name = arg_str(args, 0);
         if !self.started {
-            self.start(&name, &text(1));
+            self.start(name, arg_str(args, 1));
         }
         let state = self.shared.lock();
-        let (seen, failed) = (state.seen, state.failed.clone());
-        if let Some((at, was_failed, value)) = &self.cache {
+        let (seen, in_flight, failed) = match &state.phase {
+            Phase::Settled { sent, answered } if answered < sent => (state.seen, true, None),
+            Phase::Failed(why) => (state.seen, false, Some(why.clone())),
+            Phase::Streaming { .. } | Phase::Settled { .. } | Phase::Closing => {
+                (state.seen, false, None)
+            }
+        };
+        if in_flight {
+            drop(state);
             // Another keystroke may arrive after the worker published a view
-            // and before the host reads it; hold the cached view until every
-            // sent action has its answer so an older revision cannot overwrite
-            // the field's draft.
-            if failed.is_none() && state.ended && state.answered < state.sent {
+            // and before the host reads it; never decode or cache a stale
+            // pre-action snapshot while actions are still unanswered.
+            if let Some((_, _, value)) = &self.cache {
                 return Ok(value.clone());
             }
+            let view = self.fallback_view(name);
+            return from_json(&view, &self.view)
+                .map_err(|e| DataError::BadArguments(format!("the worker's view: {e}")));
+        }
+        if let Some((at, was_failed, value)) = &self.cache {
             if *at == seen && *was_failed == failed.is_some() {
                 return Ok(value.clone());
             }
@@ -294,15 +445,11 @@ impl Worker {
         let value = match (shown, failed) {
             (Some(line), None) => from_json_text(&line, &self.view).map_err(bad)?,
             (shown, failed) => {
-                let fallback = || {
-                    let mut view = empty(&self.view);
-                    view["message"] = json!(name);
-                    view["streaming"] = json!(true);
-                    view
-                };
                 let mut view = match shown {
-                    Some(line) => serde_json::from_str(&line).unwrap_or_else(|_| fallback()),
-                    None => fallback(),
+                    Some(line) => {
+                        serde_json::from_str(&line).unwrap_or_else(|_| self.fallback_view(name))
+                    }
+                    None => self.fallback_view(name),
                 };
                 if let Some(why) = failed {
                     view = self.failed(view, &why);
@@ -315,16 +462,16 @@ impl Worker {
     }
 
     fn act(&mut self, args: &[Value]) -> Result<Value, DataError> {
-        let text = |i: usize| {
-            args.get(i)
-                .and_then(Value::as_str)
-                .unwrap_or("")
-                .to_string()
+        let kind = ActionKind::parse(arg_str(args, 1)).map_err(DataError::BadArguments)?;
+        let action = WorkerAction {
+            id: arg_str(args, 0),
+            kind,
+            value: arg_str(args, 2),
         };
-        let line = json!({ "id": text(0), "kind": text(1), "value": text(2) });
+        let line = action.to_json();
         let sent = match self.stdin.as_mut() {
             Some(stdin) => {
-                self.shared.lock().sent += 1;
+                self.shared.record_sent();
                 writeln!(stdin, "{line}").and_then(|_| stdin.flush())
             }
             None => Err(std::io::Error::other("it is not running")),
@@ -342,7 +489,7 @@ impl Worker {
 
 impl Drop for Worker {
     fn drop(&mut self) {
-        self.shared.lock().closing = true;
+        self.shared.close();
         // Closing stdin ends the worker; kill it in case it is mid-stream.
         self.stdin = None;
         end(&self.child);
@@ -379,5 +526,366 @@ impl DataSource for Worker {
             drop(state);
             changed.topic(TOPIC);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn test_view_shape() -> Shape {
+        let error_shape = Shape::Record(vec![
+            ("source".into(), Shape::String),
+            ("severity".into(), Shape::String),
+            ("code".into(), Shape::String),
+            ("message".into(), Shape::String),
+        ]);
+        Shape::Record(vec![
+            ("message".into(), Shape::String),
+            ("streaming".into(), Shape::Bool),
+            ("revision".into(), Shape::Number),
+            ("errors".into(), Shape::List(Box::new(error_shape))),
+        ])
+    }
+
+    fn test_ack_shape() -> Shape {
+        Shape::Record(vec![
+            ("ok".into(), Shape::Bool),
+            ("error".into(), Shape::String),
+        ])
+    }
+
+    fn test_worker() -> Worker {
+        Worker {
+            view: test_view_shape(),
+            ack: test_ack_shape(),
+            shared: Arc::default(),
+            child: Arc::default(),
+            stdin: None,
+            cache: None,
+            started: true,
+        }
+    }
+
+    fn view_line(message: &str, streaming: bool, revision: u64) -> String {
+        json!({
+            "message": message,
+            "streaming": streaming,
+            "revision": revision,
+            "errors": [],
+        })
+        .to_string()
+    }
+
+    fn record_fields(value: &Value) -> &[Value] {
+        match value {
+            Value::Record(fields) => fields,
+            other => panic!("expected Value::Record, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn phase_transitions_streaming_to_settled_and_action_gating() {
+        let shared = Shared::default();
+        assert_eq!(shared.lock().phase, Phase::Streaming { sent: 0 });
+
+        let s1 = view_line("order", true, 1);
+        shared.on_view(&s1, ViewHeader { streaming: true });
+        {
+            let state = shared.lock();
+            assert_eq!(state.phase, Phase::Streaming { sent: 0 });
+            assert_eq!(state.shown.as_deref(), Some(s1.as_str()));
+            assert_eq!(state.seen, 1);
+        }
+
+        let s2 = view_line("order", false, 2);
+        shared.on_view(&s2, ViewHeader { streaming: false });
+        {
+            let state = shared.lock();
+            assert_eq!(
+                state.phase,
+                Phase::Settled {
+                    sent: 0,
+                    answered: 0
+                }
+            );
+            assert_eq!(state.shown.as_deref(), Some(s2.as_str()));
+            assert_eq!(state.seen, 2);
+        }
+
+        shared.record_sent();
+        shared.record_sent();
+        assert_eq!(
+            shared.lock().phase,
+            Phase::Settled {
+                sent: 2,
+                answered: 0
+            }
+        );
+
+        // First action answer arrives while a second action is still in flight:
+        // must not overwrite `shown` or bump `seen`.
+        let a1 = view_line("order-a1", false, 3);
+        shared.on_view(&a1, ViewHeader { streaming: false });
+        {
+            let state = shared.lock();
+            assert_eq!(
+                state.phase,
+                Phase::Settled {
+                    sent: 2,
+                    answered: 1
+                }
+            );
+            assert_eq!(state.shown.as_deref(), Some(s2.as_str()));
+            assert_eq!(state.seen, 2);
+        }
+
+        // Second action answer catches up: publishes and bumps `seen`.
+        let a2 = view_line("order-a2", false, 4);
+        shared.on_view(&a2, ViewHeader { streaming: false });
+        {
+            let state = shared.lock();
+            assert_eq!(
+                state.phase,
+                Phase::Settled {
+                    sent: 2,
+                    answered: 2
+                }
+            );
+            assert_eq!(state.shown.as_deref(), Some(a2.as_str()));
+            assert_eq!(state.seen, 3);
+        }
+    }
+
+    #[test]
+    fn phase_preserves_actions_queued_during_streaming() {
+        let shared = Shared::default();
+        shared.record_sent();
+        assert_eq!(shared.lock().phase, Phase::Streaming { sent: 1 });
+
+        let settled = view_line("order", false, 1);
+        shared.on_view(&settled, ViewHeader { streaming: false });
+        assert_eq!(
+            shared.lock().phase,
+            Phase::Settled {
+                sent: 1,
+                answered: 0
+            }
+        );
+
+        let after_action = view_line("order-after", false, 2);
+        shared.on_view(&after_action, ViewHeader { streaming: false });
+        let state = shared.lock();
+        assert_eq!(
+            state.phase,
+            Phase::Settled {
+                sent: 1,
+                answered: 1
+            }
+        );
+        assert_eq!(state.shown.as_deref(), Some(after_action.as_str()));
+    }
+
+    #[test]
+    fn view_holds_cached_snapshot_while_actions_in_flight() {
+        let mut worker = test_worker();
+        let settled = view_line("initial", false, 1);
+        worker
+            .shared
+            .on_view(&settled, ViewHeader { streaming: false });
+
+        let args = [Value::str("order"), Value::str("")];
+        let first = worker.view(&args).expect("settled view decodes");
+        assert_eq!(record_fields(&first)[0], Value::str("initial"));
+        assert_eq!(record_fields(&first)[2], Value::Number(1.0));
+
+        // Action 1 completes in the worker before the host reads, then Action 2
+        // is sent before `view()` runs: must hold cached revision 1.
+        worker.shared.record_sent();
+        let a1 = view_line("after-a1", false, 2);
+        worker.shared.on_view(&a1, ViewHeader { streaming: false });
+        worker.shared.record_sent();
+
+        let held = worker.view(&args).expect("cached view held");
+        assert_eq!(record_fields(&held)[0], Value::str("initial"));
+        assert_eq!(record_fields(&held)[2], Value::Number(1.0));
+
+        let a2 = view_line("after-a2", false, 3);
+        worker.shared.on_view(&a2, ViewHeader { streaming: false });
+        let latest = worker.view(&args).expect("post-action view decodes");
+        assert_eq!(record_fields(&latest)[0], Value::str("after-a2"));
+        assert_eq!(record_fields(&latest)[2], Value::Number(3.0));
+    }
+
+    #[test]
+    fn view_with_empty_cache_never_decodes_or_caches_stale_snapshot() {
+        let mut worker = test_worker();
+        let stale = view_line("stale-pre-action", false, 1);
+        worker
+            .shared
+            .on_view(&stale, ViewHeader { streaming: false });
+        worker.shared.record_sent();
+        assert!(worker.cache.is_none());
+
+        let args = [Value::str("order"), Value::str("")];
+        let placeholder = worker
+            .view(&args)
+            .expect("empty-cache in-flight view returns placeholder");
+        let fields = record_fields(&placeholder);
+        assert_eq!(fields[0], Value::str("order"));
+        assert_eq!(fields[1], Value::Bool(true));
+        assert_eq!(fields[2], Value::Number(0.0));
+        assert!(
+            worker.cache.is_none(),
+            "in-flight placeholder must not populate cache"
+        );
+
+        let fresh = view_line("post-action", false, 2);
+        worker
+            .shared
+            .on_view(&fresh, ViewHeader { streaming: false });
+        let decoded = worker.view(&args).expect("settled answer decodes");
+        let fields = record_fields(&decoded);
+        assert_eq!(fields[0], Value::str("post-action"));
+        assert_eq!(fields[1], Value::Bool(false));
+        assert_eq!(fields[2], Value::Number(2.0));
+        assert!(worker.cache.is_some());
+    }
+
+    #[test]
+    fn read_stdout_reports_corrupt_json_with_error_and_truncated_snippet() {
+        let shared = Shared::default();
+        let slot = Mutex::new(None);
+        let valid = view_line("order", true, 1);
+        let bad_payload = format!("{{\"broken\": \"{}\"", "é".repeat(160));
+        let input = format!("{valid}\n{bad_payload}\n");
+
+        read_stdout(Cursor::new(input.as_bytes()), &shared, &slot, None);
+
+        let state = shared.lock();
+        assert_eq!(state.shown.as_deref(), Some(valid.as_str()));
+        match &state.phase {
+            Phase::Failed(why) => {
+                assert!(
+                    why.contains("invalid JSON from the Bun worker"),
+                    "unexpected error: {why}"
+                );
+                assert!(why.contains("{\"broken\":"), "missing snippet: {why}");
+                assert!(why.ends_with("..."), "long snippet not truncated: {why}");
+                assert!(
+                    !why.contains("the Bun worker stopped"),
+                    "fell back to generic message: {why}"
+                );
+            }
+            other => panic!("expected Phase::Failed, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn read_stdout_mid_line_eof_prefers_stderr_over_generic_error() {
+        let shared = Shared::default();
+        let slot = Mutex::new(None);
+        let valid = view_line("order", true, 1);
+        let input = format!("{valid}\n{{\"streaming\":false");
+        let stderr = std::thread::spawn(|| "first line\ndied mid-line\n".to_string());
+
+        read_stdout(Cursor::new(input.as_bytes()), &shared, &slot, Some(stderr));
+
+        let state = shared.lock();
+        assert_eq!(state.shown.as_deref(), Some(valid.as_str()));
+        assert_eq!(state.phase, Phase::Failed("died mid-line".into()));
+    }
+
+    #[test]
+    fn read_stdout_eof_without_stderr_distinguishes_streaming_and_settled() {
+        let slot = Mutex::new(None);
+
+        let streaming = Shared::default();
+        let input = format!("{}\n", view_line("order", true, 1));
+        read_stdout(Cursor::new(input.as_bytes()), &streaming, &slot, None);
+        assert_eq!(
+            streaming.lock().phase,
+            Phase::Failed("the Bun worker stopped before the reply ended".into())
+        );
+
+        let settled = Shared::default();
+        let input = format!("{}\n", view_line("order", false, 1));
+        read_stdout(Cursor::new(input.as_bytes()), &settled, &slot, None);
+        assert_eq!(
+            settled.lock().phase,
+            Phase::Failed("the Bun worker stopped".into())
+        );
+    }
+
+    #[test]
+    fn closing_suppresses_failure_and_ignores_late_views() {
+        let shared = Shared::default();
+        let slot = Mutex::new(None);
+        shared.close();
+
+        let input = format!("{}\nnot-json\n", view_line("order", true, 1));
+        read_stdout(Cursor::new(input.as_bytes()), &shared, &slot, None);
+        shared.fail("late failure".into());
+
+        let state = shared.lock();
+        assert_eq!(state.phase, Phase::Closing);
+        assert!(state.shown.is_none());
+        assert_eq!(state.seen, 0);
+    }
+
+    #[test]
+    fn fail_keeps_first_reason() {
+        let shared = Shared::default();
+        shared.fail("first reason".into());
+        shared.fail("second reason".into());
+        assert_eq!(shared.lock().phase, Phase::Failed("first reason".into()));
+    }
+
+    #[test]
+    fn action_kind_and_act_reject_unknown_kinds() {
+        assert_eq!(ActionKind::parse("press"), Ok(ActionKind::Press));
+        assert_eq!(ActionKind::parse("edit"), Ok(ActionKind::Edit));
+        assert!(ActionKind::parse("click").is_err());
+        assert!(ActionKind::parse("").is_err());
+
+        let action = WorkerAction {
+            id: "node:1",
+            kind: ActionKind::Edit,
+            value: "hello",
+        };
+        assert_eq!(
+            action.to_json(),
+            json!({ "id": "node:1", "kind": "edit", "value": "hello" })
+        );
+
+        let mut worker = test_worker();
+        let err = worker
+            .act(&[Value::str("node:1"), Value::str("bogus"), Value::str("")])
+            .expect_err("unknown action kind must be rejected");
+        match err {
+            DataError::BadArguments(msg) => assert!(msg.contains("bogus"), "{msg}"),
+            other => panic!("expected BadArguments, got {other:?}"),
+        }
+        assert_eq!(worker.shared.lock().phase, Phase::Streaming { sent: 0 });
+    }
+
+    #[test]
+    fn view_header_projects_streaming_and_rejects_malformed() {
+        let shape = ViewHeader::shape();
+        assert_eq!(
+            ViewHeader::parse(
+                r#"{"nodes":[1,2],"streaming":true,"extra":{"a":1}}"#,
+                &shape
+            ),
+            Ok(ViewHeader { streaming: true })
+        );
+        assert_eq!(
+            ViewHeader::parse(r#"{"streaming":false}"#, &shape),
+            Ok(ViewHeader { streaming: false })
+        );
+        assert!(ViewHeader::parse(r#"{}"#, &shape).is_err());
+        assert!(ViewHeader::parse(r#"{"streaming":"false"}"#, &shape).is_err());
+        assert!(ViewHeader::parse(r#"not json"#, &shape).is_err());
     }
 }

@@ -141,3 +141,99 @@ fn main() -> ExitCode {
     }
     code
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(words: &[&str]) -> Vec<String> {
+        words.iter().map(|s| (*s).to_string()).collect()
+    }
+
+    #[test]
+    fn valid_speed_accepts_positive_decimals() {
+        for value in ["1", "20", "0.5", ".5", "001.25", "0.0001", "1000"] {
+            assert!(valid_speed(value), "expected valid speed: {value:?}");
+        }
+    }
+
+    #[test]
+    fn valid_speed_rejects_zero_negative_malformed_and_overflow() {
+        let overflow = "9".repeat(400);
+        for value in [
+            "",
+            "0",
+            "0.0",
+            ".0",
+            "-1",
+            "+1",
+            "2.",
+            ".",
+            "1.2.3",
+            "1e5",
+            "Infinity",
+            "NaN",
+            "abc",
+            " 1",
+            "1 ",
+            overflow.as_str(),
+        ] {
+            assert!(!valid_speed(value), "expected invalid speed: {value:?}");
+        }
+    }
+
+    #[test]
+    fn check_accepts_valid_flags_and_equals_forms() {
+        assert_eq!(check(&args(&[])), Ok(()));
+        assert_eq!(
+            check(&args(&["/order", "--speed", "20", "--print"])),
+            Ok(())
+        );
+        assert_eq!(
+            check(&args(&["--scenario=dashboard", "--speed=0.5", "--json"])),
+            Ok(())
+        );
+        assert_eq!(
+            check(&args(&["--scenario", "form", "--speed", ".5"])),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn check_stops_before_drive_and_double_dash() {
+        assert_eq!(
+            check(&args(&[
+                "/order",
+                "--drive",
+                "key",
+                "--speed",
+                "notanumber"
+            ])),
+            Ok(())
+        );
+        assert_eq!(
+            check(&args(&["/order", "--", "--speed", "0", "--scenario"])),
+            Ok(())
+        );
+    }
+
+    #[test]
+    fn check_rejects_missing_dash_prefixed_and_invalid_values() {
+        for (input, flag) in [
+            (&["--speed"][..], "--speed"),
+            (&["--speed="][..], "--speed"),
+            (&["--speed", "--json"][..], "--speed"),
+            (&["--speed=-1"][..], "--speed"),
+            (&["--speed", "0"][..], "--speed"),
+            (&["--speed=Infinity"][..], "--speed"),
+            (&["--speed=2."][..], "--speed"),
+            (&["--scenario"][..], "--scenario"),
+            (&["--scenario="][..], "--scenario"),
+            (&["--scenario", "--print"][..], "--scenario"),
+            (&["--scenario=-foo"][..], "--scenario"),
+        ] {
+            let err = check(&args(input)).expect_err(&format!("expected error for {input:?}"));
+            assert!(err.contains(flag), "expected {flag} in error {err:?}");
+        }
+    }
+}
