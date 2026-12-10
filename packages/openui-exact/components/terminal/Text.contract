@@ -6,7 +6,7 @@
 // a change of the same width when its `font-weight` is an expression, so a
 // bold text and a plain one are two texts.
 use UINode, OpenUIView from "../../shapes.contract"
-use plain, mdKind, mdLine, termInk, termTone from "./Parts.contract"
+use plain, plainText, mdKind, mdLine, termInk, termTone from "./Parts.contract"
 
 component TermFixturesTextView
   props
@@ -63,7 +63,7 @@ component TermDefaultTextView
   props
     n: UINode
   view
-    text plain(n.label) testId=n.testId color=termInk(n.tone)
+    text plainText(n.label) testId=n.testId color=termInk(n.tone)
 
 component TermDefaultMarkdownView
   props

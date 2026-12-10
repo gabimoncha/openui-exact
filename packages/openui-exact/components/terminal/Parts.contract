@@ -14,6 +14,10 @@ fn termRows(rows: number): number = max(0, floor(min(rows, 10000)))
 // strong and emphasis with `*`, strong with `__`, strikethrough, code.
 fn plain(s: string): string = s.replaceAll("*", "").replaceAll("__", "").replaceAll("~~", "").replaceAll("`", "")
 
+// A Text's marks removed where they cannot be arithmetic: strong with `**`
+// or `__`, strikethrough, code. A lone `*`, as in `5 * 3`, stays.
+fn plainText(s: string): string = s.replaceAll("**", "").replaceAll("__", "").replaceAll("~~", "").replaceAll("`", "")
+
 // What a line of Markdown prose is: "blank", "heading" (`#`), "bullet" (`-`,
 // `*` or `+`), "quote" (`>`), or "text".
 fn mdKind(line: string): string = line.trim() == "" ? "blank" : (line.startsWith("#") ? "heading" : (line.startsWith("- ") or line.startsWith("* ") or line.startsWith("+ ") ? "bullet" : (line.startsWith(">") ? "quote" : "text")))
