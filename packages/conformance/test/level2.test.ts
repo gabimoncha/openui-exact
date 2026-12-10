@@ -75,13 +75,18 @@ async function runInteractions(
       diffs.push(`step ${i}: nothing rendered for ${id}`);
       break;
     }
+    const beforeMutationErrors = view.errors.filter((e) => e.source === 'mutation').length;
     const ack = await bridge.act(message, node.id, 'type' in s ? 'edit' : 'press', text);
     // A failed mutation stops the plan (§6.3) and acks the press as failed,
     // with the mutation's error the view reports; any other failed ack is a refusal.
-    const stopped = bridge
-      .view(message, program, true)
-      .errors.some((e) => e.source === 'mutation' && e.message === ack.error);
-    if (!ack.ok && !stopped) diffs.push(`step ${i}: ${id} refused: ${ack.error}`);
+    const mutationErrors = bridge.view(message, program, true).errors.filter((e) => e.source === 'mutation');
+    if (mutationErrors.length > beforeMutationErrors) {
+      if (ack.ok || !mutationErrors.some((e) => e.message === ack.error)) {
+        diffs.push(`step ${i}: ${id} failed mutation did not fail ack: ok=${ack.ok} error=${str(ack.error)}`);
+      }
+    } else if (!ack.ok) {
+      diffs.push(`step ${i}: ${id} refused: ${ack.error}`);
+    }
     await settle();
   }
 

@@ -319,6 +319,21 @@ describe('edit patches', () => {
     expect(textLabels(bridge.view('e', 't = Text("second")\n', true, 'b'))).toEqual(['second']);
   });
 
+  // Bug: reusing an edit message id over a different base merged the new
+  // program but kept the previous base's runtime state.
+  test('reusing an edit message id over another base adopts that base state', async () => {
+    const bridge = createOpenUIBridge({ library: fixturesLibrary });
+    const a = bridge.view(
+      'a',
+      '$sel = "A"\nroot = Stack([Text($sel), go])\ngo = Button("Go", @Set($sel, "A2"))\n',
+      true,
+    );
+    await press(bridge, a, 'go');
+    bridge.view('b', '$sel = "B"\nroot = Stack([Text($sel)])\n', true);
+    expect(textLabels(bridge.view('e', 'note = Text("p")\n', true, 'a'))).toEqual(['A2']);
+    expect(textLabels(bridge.view('e', 'note = Text("p")\n', true, 'b'))).toEqual(['B']);
+  });
+
   // Bug: the base page drawn while its patch streamed kept its controls
   // enabled, so a press ran on a page about to be replaced.
   test("the base page shows with its controls disabled while the patch streams, and the base's own view stays live", () => {

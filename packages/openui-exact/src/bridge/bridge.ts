@@ -131,7 +131,7 @@ type Session = {
   /** Errors from the last action, kept until the next one. */
   actionErrors: OpenUIError[];
   /** The merged program text for an edit once its stream ended, keyed by the base and the patch it came from. */
-  merged: { key: string; text: string } | null;
+  merged: { base: string; key: string; text: string } | null;
   /** While an edit patch streams: the base's snapshot it copied, and that copy with every node disabled. */
   frozen: { from: OpenUIView; view: OpenUIView } | null;
   /** The runtime's version the snapshot was made at; a later one renders again. */
@@ -730,12 +730,22 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       const key = `${base}\u0000${baseProgram}\u0000${content}`;
       if (s.merged?.key !== key) {
         // The merged page goes on from the state the person left on the base
-        // page (§5.1: parsing again never overwrites what the user produced);
-        // a revised patch keeps the state of the page it replaces.
-        const from = s.merged === null ? sessions.get(base)?.runtime : undefined;
+        // page (§5.1: parsing again never overwrites what the user produced).
+        // A revised patch over the same base keeps the edited page's state; a
+        // different base starts fresh from that base's state.
+        const switchedBase = s.merged !== null && s.merged.base !== base;
+        if (switchedBase) {
+          s.runtime = createRuntime(library, { tools: options.tools });
+          s.submitted.clear();
+          s.timers.clear();
+          s.eaches.clear();
+          s.memo = new Map();
+          s.actionErrors = [];
+        }
+        const from = s.merged === null || switchedBase ? sessions.get(base)?.runtime : undefined;
         // Garbage collection starts at the `root` statement; a program without one
         // keeps every statement (language.md §7).
-        s.merged = { key, text: mergeStatements(baseProgram, content, 'root') };
+        s.merged = { base, key, text: mergeStatements(baseProgram, content, 'root') };
         if (from) s.runtime.adopt(from.exportState());
       }
       return update(message, s.merged.text, true);
