@@ -22,4 +22,7 @@ const tsc = Bun.spawnSync([resolve(dir, '../../node_modules/.bin/tsc'), '-p', re
   stdio: ['inherit', 'inherit', 'inherit'],
 });
 if (tsc.exitCode !== 0) process.exit(tsc.exitCode ?? 1);
+// tsc declares every file the sources import, the vendored Intelligent UI
+// ones too; no public declaration refers to them, so they do not ship.
+rmSync(resolve(dir, 'dist/vendor'), { recursive: true, force: true });
 console.log('built dist/index.js and dist/src/index.d.ts');

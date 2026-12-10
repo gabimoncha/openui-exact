@@ -20,7 +20,8 @@
     }
   },
   "scripts": {
-    "build": "bun build.ts"
+    "build": "bun build.ts",
+    "prepack": "bun run build"
   },
   "dependencies": {
     "@openuidev/lang-core": "1.2.1",

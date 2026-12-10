@@ -9,6 +9,6 @@
     "outDir": "dist",
     "types": []
   },
-  "include": ["src/**/*.ts", "vendor/**/*.ts"],
+  "include": ["src/**/*.ts"],
   "exclude": ["src/cli/**"]
 }
