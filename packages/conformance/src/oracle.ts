@@ -1,10 +1,11 @@
 // The differential oracle: streaming must equal parsing (language.md §4) at
 // every chunk boundary, for the bridge and for the parse it evaluates.
+import { isDeepStrictEqual } from 'node:util';
 import { createParser, createStreamingParser, type ParseResult } from '@openuidev/lang-core';
 import { streamingSchema } from '../../openui-exact/src/bridge/bridge.ts';
 import type { OpenUILibrary } from '../../openui-exact/src/library/types.ts';
 import type { OpenUIView } from '../../openui-exact/src/schema.ts';
-import { inspectedBridge, same, str, whereDiffers } from './drive.ts';
+import { inspectedBridge, str, whereDiffers } from './drive.ts';
 
 /** A snapshot without what may differ between two bridges: the revision count and timings. */
 const comparable = (v: OpenUIView) => ({ ...v, revision: 0, perf: null });
@@ -39,12 +40,11 @@ function project(r: ParseResult) {
       unresolved: [...new Set(m.unresolved)],
       orphaned: m.orphaned,
       statementCount: m.statementCount,
-      errors: m.errors.map((e) => ({
-        code: e.code,
-        statementId: e.statementId,
-        component: e.component,
-        path: e.path || undefined,
-      })),
+      errors: m.errors.map((e) =>
+        e.path
+          ? { code: e.code, statementId: e.statementId, component: e.component, path: e.path }
+          : { code: e.code, statementId: e.statementId, component: e.component },
+      ),
     },
     state: r.stateDeclarations ?? {},
     queries: r.queryStatements.map((q) => q.statementId),
@@ -65,6 +65,7 @@ const MAX_DIFFS = 3;
  */
 export function oracle(library: OpenUILibrary, chunks: string[]): { diffs: string[]; view: OpenUIView | null } {
   const { bridge, last } = inspectedBridge(library);
+  const freshBridge = inspectedBridge(library);
   const reference = createParser(library.spec.schema, library.spec.root);
   // Mid-stream, lang-core parses with the schema the bridge streams with (adapters' `streaming` props).
   const streaming = streamingSchema(library);
@@ -73,22 +74,24 @@ export function oracle(library: OpenUILibrary, chunks: string[]): { diffs: strin
   let view: OpenUIView | null = null;
   const at = (i: number, done: boolean) => {
     view = bridge.view('m', text, done);
-    const freshBridge = inspectedBridge(library);
+    freshBridge.bridge.forget('m');
     const fresh = freshBridge.bridge.view('m', text, done);
     const where = `at ${i}${done ? ' (end)' : ''} …${str(text.slice(-30))}`;
-    if (!same(comparable(view), comparable(fresh))) {
-      diffs.push(`bridge ${where}: streamed vs fresh ${whereDiffers(comparable(view), comparable(fresh))}`);
+    const viewComparable = comparable(view);
+    const freshComparable = comparable(fresh);
+    if (!isDeepStrictEqual(viewComparable, freshComparable)) {
+      diffs.push(`bridge ${where}: streamed vs fresh ${whereDiffers(viewComparable, freshComparable)}`);
     }
     const evaluated = canon(last('m')!.root);
     const freshEvaluated = canon(freshBridge.last('m')!.root);
-    if (!same(evaluated, freshEvaluated)) {
+    if (!isDeepStrictEqual(evaluated, freshEvaluated)) {
       diffs.push(`evaluated ${where}: streamed vs fresh ${whereDiffers(evaluated, freshEvaluated)}`);
     }
     const got = project(last('m')!.result);
     const want = project(
       done ? reference.parse(text) : createStreamingParser(streaming, library.spec.root).set(text, false),
     );
-    if (!same(got, want)) diffs.push(`lang-core ${where}: bridge vs lang-core ${whereDiffers(got, want)}`);
+    if (!isDeepStrictEqual(got, want)) diffs.push(`lang-core ${where}: bridge vs lang-core ${whereDiffers(got, want)}`);
   };
   chunks.forEach((chunk, i) => {
     text += chunk;

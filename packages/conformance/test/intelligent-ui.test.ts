@@ -206,11 +206,12 @@ function replayFunction(lib: OpenUILibrary, replay: Replay, cases: ReplayCase[])
       ],
     },
   });
+  const { bridge, last } = inspectedBridge(probe);
   const diffs: string[] = [];
   for (const c of cases) {
     for (const zone of c.zone ? [c.zone] : replay.header.zones) {
       const { result, drawsLeft, extra } = withEnvironment(zone, replay.header.clock, c.draws ?? [], () => {
-        const { bridge, last } = inspectedBridge(probe);
+        bridge.forget('m');
         const view = bridge.view('m', c.source, true);
         const render = last('m');
         return {

@@ -374,8 +374,12 @@ const sendsForm = (step: ActionStep) =>
   step.type === 'custom_action' ||
   (step.type === 'run' && step.refType === 'mutation');
 
+type BindingContext = NonNullable<EvalCtx['library']>;
+
 /** The schema context lang-core's evaluator reads: which props are `$binding<T>`. */
-function bindingContext(library: OpenUILibrary) {
+const bindingCache = new WeakMap<OpenUILibrary, BindingContext>();
+
+function computeBindingContext(library: OpenUILibrary): BindingContext {
   const components: Record<string, { props: { shape: Record<string, unknown> } }> = {};
   for (const [name, component] of Object.entries(library.spec.components)) {
     const shape: Record<string, unknown> = {};
@@ -386,8 +390,19 @@ function bindingContext(library: OpenUILibrary) {
     }
     components[name] = { props: { shape } };
   }
-  return { components } as never;
+  return { components } as unknown as BindingContext;
 }
+
+function bindingContext(library: OpenUILibrary): BindingContext {
+  let cached = bindingCache.get(library);
+  if (!cached) {
+    cached = computeBindingContext(library);
+    bindingCache.set(library, cached);
+  }
+  return cached;
+}
+
+const streamingSchemaCache = new WeakMap<OpenUILibrary, OpenUILibrary['spec']['schema']>();
 
 /**
  * The schema a streaming message parses with: each required prop an adapter
@@ -396,6 +411,8 @@ function bindingContext(library: OpenUILibrary) {
  * schema when no adapter names one.
  */
 export function streamingSchema(library: OpenUILibrary): OpenUILibrary['spec']['schema'] {
+  const cached = streamingSchemaCache.get(library);
+  if (cached) return cached;
   const { schema } = library.spec;
   let copy: typeof schema | null = null;
   for (const [name, adapter] of Object.entries(library.adapters)) {
@@ -406,7 +423,9 @@ export function streamingSchema(library: OpenUILibrary): OpenUILibrary['spec']['
       if (property) property.default = value;
     }
   }
-  return copy ?? schema;
+  const result = copy ?? schema;
+  streamingSchemaCache.set(library, result);
+  return result;
 }
 
 export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
