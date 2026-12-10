@@ -1,11 +1,14 @@
-// Live mode: the replay server forwards a chat to Vercel AI Gateway's
-// OpenAI-compatible Chat Completions API with the default library's system
-// prompt, and turns the streamed `choices[0].delta.content` into the replay
-// server's own events (`data: {"t": …}`, `event: end`, `event: error`).
+// Live mode: the replay server forwards a chat to an OpenAI-compatible Chat
+// Completions API (Vercel AI Gateway, OpenAI, or another endpoint) with the
+// default library's system prompt, and turns the streamed
+// `choices[0].delta.content` into the replay server's own events
+// (`data: {"t": …}`, `event: end`, `event: error`).
 //
-// It runs only when the server has a gateway key (`AI_GATEWAY_API_KEY`, which
-// `varlock run` loads from .env.local; see .env.schema). Without one,
-// `GET /live` answers `{"available": false}` and `POST /live` refuses with 404.
+// It runs only when the server has a key, read in this order:
+// `AI_GATEWAY_API_KEY` (Vercel AI Gateway), then `OPENUI_API_KEY`, then
+// `OPENAI_API_KEY`, each with its own `_MODEL` and URL variable. `varlock run`
+// loads them from .env.local (see .env.schema). Without one, `GET /live`
+// answers `{"available": false}` and `POST /live` refuses with 404.
 import { z } from 'zod';
 import { defaultLibrary } from '../../packages/openui-exact/src/library/default.ts';
 import { generatePrompt } from '../../packages/openui-exact/src/library/library.ts';
@@ -14,14 +17,43 @@ import { sseText, type SseEvent } from '../../packages/openui-exact/src/wire/sse
 export const GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 /** A model on the gateway's free tier, as `provider/model`; `AI_GATEWAY_MODEL` picks another. */
 export const DEFAULT_MODEL = 'google/gemini-3-flash';
+/** The base URL of an OpenAI-compatible API when `OPENUI_BASE_URL` or `OPENAI_BASE_URL` names none. */
+export const OPENAI_BASE_URL = 'https://api.openai.com/v1';
+/** The model for `OPENUI_API_KEY` or `OPENAI_API_KEY` when `OPENUI_MODEL` or `OPENAI_MODEL` names none. */
+export const OPENAI_DEFAULT_MODEL = 'gpt-5-mini';
 
-export type LiveConfig = { key: string; model: string; url: string };
+/** `gateway` is true for Vercel AI Gateway, whose refusals have their own hints. */
+export type LiveConfig = { key: string; model: string; url: string; gateway?: boolean };
 
-/** The live settings from the environment, or null without a key. `AI_GATEWAY_URL` is for tests. */
+/** The Chat Completions URL under an API's base URL. */
+const completions = (base: string) => `${base.replace(/\/+$/, '')}/chat/completions`;
+
+/**
+ * The live settings from the environment, or null without a key.
+ * `AI_GATEWAY_URL` is for tests; `OPENUI_BASE_URL` and `OPENAI_BASE_URL` are
+ * base URLs, such as `https://api.openai.com/v1`.
+ */
 export function liveConfig(env: Record<string, string | undefined> = process.env): LiveConfig | null {
-  const key = env.AI_GATEWAY_API_KEY?.trim();
-  if (!key) return null;
-  return { key, model: env.AI_GATEWAY_MODEL?.trim() || DEFAULT_MODEL, url: env.AI_GATEWAY_URL || GATEWAY_URL };
+  const gatewayKey = env.AI_GATEWAY_API_KEY?.trim();
+  if (gatewayKey) {
+    return {
+      key: gatewayKey,
+      model: env.AI_GATEWAY_MODEL?.trim() || DEFAULT_MODEL,
+      url: env.AI_GATEWAY_URL || GATEWAY_URL,
+      gateway: true,
+    };
+  }
+  for (const prefix of ['OPENUI', 'OPENAI']) {
+    const key = env[`${prefix}_API_KEY`]?.trim();
+    if (!key) continue;
+    return {
+      key,
+      model: env[`${prefix}_MODEL`]?.trim() || OPENAI_DEFAULT_MODEL,
+      url: completions(env[`${prefix}_BASE_URL`]?.trim() || OPENAI_BASE_URL),
+      gateway: false,
+    };
+  }
+  return null;
 }
 
 /** `GET /live`: whether live mode works, and its model. */
@@ -46,26 +78,39 @@ export type LiveRequest = z.infer<typeof LiveRequest>;
 const encoder = new TextEncoder();
 const event = (e: SseEvent) => encoder.encode(sseText(e));
 
-/** Why the gateway refused, in words the demo shows. */
-function refusal(status: number, body: string): string {
+/** Why the API refused, in words the demo shows. */
+function refusal(status: number, body: string, gateway: boolean): string {
   const detail = /"message"\s*:\s*"([^"]{1,200})"/.exec(body)?.[1] ?? '';
+  const who = gateway ? 'the gateway' : 'the API';
   const why =
     status === 401
-      ? 'the gateway key is missing or wrong'
+      ? `${gateway ? 'the gateway key' : 'the API key'} is missing or wrong`
       : status === 403
-        ? 'the gateway refused the request (a free-tier team needs a card on file, and the model must be on the free tier)'
+        ? gateway
+          ? 'the gateway refused the request (a free-tier team needs a card on file, and the model must be on the free tier)'
+          : 'the API refused the request'
         : status === 429
-          ? 'the gateway is rate limiting; try again in a minute'
-          : `the gateway answered ${status}`;
+          ? `${who} is rate limiting; try again in a minute`
+          : `${who} answered ${status}`;
   return detail ? `${why}: ${detail}` : why;
 }
 
-/** Streams one live reply as the replay server's events. */
+/**
+ * Streams one live reply as the replay server's events. The request stops
+ * when `signal` aborts (the client left) or the reader cancels the body.
+ */
 export async function liveReply(config: LiveConfig, request: LiveRequest, signal?: AbortSignal): Promise<Response> {
   const system = generatePrompt(defaultLibrary, request.edit ? { editMode: true } : {});
+  const gateway = config.gateway ?? true;
+  const cancelled = new AbortController();
+  const stop = signal ? AbortSignal.any([signal, cancelled.signal]) : cancelled.signal;
+  let open = true;
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
-      controller.enqueue(encoder.encode(':\n\n'));
+      const send = (bytes: Uint8Array) => {
+        if (open) controller.enqueue(bytes);
+      };
+      send(encoder.encode(':\n\n'));
       try {
         const upstream = await fetch(config.url, {
           method: 'POST',
@@ -75,11 +120,11 @@ export async function liveReply(config: LiveConfig, request: LiveRequest, signal
             messages: [{ role: 'system', content: system }, ...request.messages],
             stream: true,
           }),
-          signal,
+          signal: stop,
         });
         if (!upstream.ok || !upstream.body) {
           const text = await upstream.text().catch(() => '');
-          controller.enqueue(event({ event: 'error', data: { message: refusal(upstream.status, text) } }));
+          send(event({ event: 'error', data: { message: refusal(upstream.status, text, gateway) } }));
           return;
         }
         const decoder = new TextDecoder();
@@ -87,6 +132,7 @@ export async function liveReply(config: LiveConfig, request: LiveRequest, signal
         let ended = false;
         // OpenAI's stream: `data: <chunk JSON>` lines, then `data: [DONE]`.
         for await (const bytes of upstream.body) {
+          if (!open) break;
           buffer += decoder.decode(bytes, { stream: true });
           const lines = buffer.split('\n');
           buffer = lines.pop() ?? '';
@@ -98,19 +144,30 @@ export async function liveReply(config: LiveConfig, request: LiveRequest, signal
               break;
             }
             const chunk = JSON.parse(data) as { choices?: { delta?: { content?: string | null } }[]; error?: unknown };
-            if (chunk.error) throw new Error(`the gateway stopped: ${JSON.stringify(chunk.error).slice(0, 200)}`);
+            if (chunk.error)
+              throw new Error(
+                `${gateway ? 'the gateway' : 'the API'} stopped: ${JSON.stringify(chunk.error).slice(0, 200)}`,
+              );
             const t = chunk.choices?.[0]?.delta?.content;
-            if (t) controller.enqueue(event({ event: 'message', data: { t } }));
+            if (t) send(event({ event: 'message', data: { t } }));
           }
           if (ended) break;
         }
-        if (ended) controller.enqueue(event({ event: 'end', data: '' }));
-        else controller.enqueue(event({ event: 'error', data: { message: 'the model stream ended early' } }));
+        if (ended) send(event({ event: 'end', data: '' }));
+        else send(event({ event: 'error', data: { message: 'the model stream ended early' } }));
       } catch (error) {
-        controller.enqueue(event({ event: 'error', data: { message: (error as Error).message } }));
+        send(event({ event: 'error', data: { message: (error as Error).message } }));
       } finally {
-        controller.close();
+        if (open) {
+          open = false;
+          controller.close();
+        }
       }
+    },
+    // The reader left: stop reading upstream and write nothing more.
+    cancel() {
+      open = false;
+      cancelled.abort();
     },
   });
   return new Response(body, { headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' } });

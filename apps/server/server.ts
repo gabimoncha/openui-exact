@@ -7,7 +7,7 @@
 // `speed`. Each chunk is one `data: {"t": "<text>"}` event, so newlines survive
 // SSE framing, then an `end` event. GET /streams lists the recordings.
 // GET /live says whether live mode is on, and POST /live streams a model's
-// reply through Vercel AI Gateway in the same events (live.ts).
+// reply through an OpenAI-compatible API in the same events (live.ts).
 //
 // A recording is JSON Lines: a header `{"name", "source", "library", …}`,
 // then one `{"t": <ms since start>, "text": "<chunk>"}` per chunk.
@@ -60,7 +60,12 @@ export function serve(port: number, live: LiveConfig | null = liveConfig()) {
           const info: LiveInfo = { available: live !== null, model: live?.model ?? '' };
           return Response.json(info, { headers: cors });
         }
-        if (!live) return new Response('live mode needs AI_GATEWAY_API_KEY', { status: 404, headers: cors });
+        if (!live) {
+          return new Response('live mode needs AI_GATEWAY_API_KEY, OPENUI_API_KEY or OPENAI_API_KEY', {
+            status: 404,
+            headers: cors,
+          });
+        }
         const parsed = LiveRequest.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return new Response(z.prettifyError(parsed.error), { status: 400, headers: cors });
         const response = await liveReply(live, parsed.data, request.signal);
@@ -76,6 +81,10 @@ export function serve(port: number, live: LiveConfig | null = liveConfig()) {
       const speed = Math.max(0.01, Number(url.searchParams.get('speed')) || 1);
       const { chunks } = await readRecording(resolve(STREAMS, `${name}.jsonl`));
       const encoder = new TextEncoder();
+      // False once the client leaves (it picked another scenario) or the
+      // reader cancels: the replay stops at its next chunk and writes nothing.
+      let open = true;
+      const reading = () => open && !request.signal.aborted;
       const body = new ReadableStream({
         async start(controller) {
           // A comment first, so Apple's URLSession hands over the headers at once.
@@ -84,11 +93,16 @@ export function serve(port: number, live: LiveConfig | null = liveConfig()) {
           for (const chunk of chunks) {
             const wait = (chunk.t - at) / speed;
             if (wait > 0) await Bun.sleep(wait);
+            if (!reading()) return;
             at = chunk.t;
             controller.enqueue(encoder.encode(sseText({ event: 'message', data: { t: chunk.text } })));
           }
+          if (!reading()) return;
           controller.enqueue(encoder.encode(sseText({ event: 'end', data: '' })));
           controller.close();
+        },
+        cancel() {
+          open = false;
         },
       });
       return new Response(body, {
