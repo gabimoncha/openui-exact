@@ -9,7 +9,7 @@
 // pinned commit (shallow and blobless) into this checkout's `vendor/exact`.
 import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { PIN, ROOT, exactCheckout, git, headOf, run } from './exact.ts';
+import { PIN, ROOT, exactCheckout, git, headOf, isSymlink, run } from './exact.ts';
 
 const STAMP = 'node_modules/.openui-exact-install';
 
@@ -63,6 +63,9 @@ export function ensureExact(): string {
     return found.dir;
   }
   const own = resolve(ROOT, 'vendor/exact');
+  // Never fetch or checkout through a symlink to the main worktree's vendor/exact:
+  // unlink the symlink first so this worktree gets its own checkout at PIN.commit.
+  if (isSymlink(own)) rmSync(own, { force: true });
   const head = headOf(own);
   if (head && head !== PIN.commit) {
     if (git(own, 'status', '--porcelain').out !== '')

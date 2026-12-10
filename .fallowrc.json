@@ -16,20 +16,6 @@
   "ignoreBinaries": ["spock"],
   "ignoreDependencies": ["typescript-beta"],
   "ignoreExportsUsedInFile": true,
-  "ignoreExports": [
-    {
-      "file": "packages/openui-exact/src/bridge/bridge.ts",
-      "exports": [
-        "foldStreamEvent",
-        "interrupted",
-        "reuseEaches",
-        "streamProgram",
-        "EachMemo",
-        "StreamEvent",
-        "StreamInit"
-      ]
-    }
-  ],
   "rules": {
     "unused-dependencies": "warn",
     "unlisted-dependencies": "warn"

@@ -597,4 +597,54 @@ describe('act serialization, epochs, error drain, and adopt reset', () => {
     expect(patched.events).toEqual([]);
     expect(patched.form[0]?.value).toBe('clean');
   });
+
+  // Bug: replacing a message left new presses queued behind the old slow tool, and its late rejection leaked under a reused mutation id.
+  test('replacing a message does not block new controls or leak old mutation rejections', async () => {
+    const first = Promise.withResolvers<unknown>();
+    const bridge = createOpenUIBridge({
+      library,
+      tools: (name) => (name === 'slow' ? first.promise : Promise.resolve({ ok: true })),
+    });
+    const oldProg = 'root = Stack([go])\nm = Mutation("slow", {})\ngo = Button("Go", @Run(m))\n';
+    const v1 = bridge.view('m', oldProg, true);
+    const oldAct = bridge.act('m', byComponent(v1, 'go').id, 'press', '');
+    await turns();
+
+    const nextProg =
+      '$n = 0\nroot = Stack([Text("" + $n), inc])\nm = Mutation("fast", {})\ninc = Button("Inc", @Set($n, 1))\n';
+    const v2 = bridge.view('m', nextProg, true);
+    // New press must settle immediately without waiting on `first.promise`.
+    const newAck = await bridge.act('m', byComponent(v2, 'inc').id, 'press', '');
+    expect(newAck.ok).toBe(true);
+    expect(state(bridge.view('m', nextProg, true))).toEqual({ $n: 1 });
+
+    // Reject the abandoned old mutation and verify the replacement view stays error-free.
+    first.reject(new Error('old-boom'));
+    const oldAck = await oldAct;
+    expect(oldAck.ok).toBe(false);
+    expect(bridge.view('m', nextProg, true).errors).toEqual([]);
+  });
+
+  // Bug: streaming an edit patch over an already-settled session kept s.done=true so act() was not refused.
+  test('streaming an edit patch over a settled session refuses act() until settled', async () => {
+    const bridge = createOpenUIBridge({ library });
+    const base = '$x = "a"\nroot = Stack([Text($x), pick])\npick = Button("Pick", @Set($x, "b"))\n';
+    bridge.view('b', base, true);
+    const settled = bridge.view('e', 'extra = Text("1")\n', true, 'b');
+    const streaming = bridge.view('e', 'extra = Text("2', false, 'b');
+    expect(streaming.nodes.every((n) => n.disabled)).toBe(true);
+    const ack = await bridge.act('e', byComponent(settled, 'pick').id, 'press', '');
+    expect(ack.ok).toBe(false);
+    expect(ack.error).toContain('stream to end');
+  });
+
+  // Bug: edit(baseA) -> standalone -> edit(baseA) kept stale s.merged and leaked standalone $variables.
+  test('returning to edit(baseA) after a standalone render resets standalone variables', async () => {
+    const bridge = createOpenUIBridge({ library });
+    bridge.view('b', '$x = "base"\nroot = Stack([Text($x)])\n', true);
+    bridge.view('e', 'extra = Text("v1")\n', true, 'b');
+    bridge.view('e', '$leak = "standalone"\nroot = Stack([Text($leak)])\n', true);
+    const secondEdit = bridge.view('e', 'extra = Text("v2")\n', true, 'b');
+    expect(state(secondEdit)).toEqual({ $x: 'base' });
+  });
 });

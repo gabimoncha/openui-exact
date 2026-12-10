@@ -11,22 +11,23 @@
 //
 // Its adapters live in adapters/<group>.ts, one file per view group, and its
 // leaves draw through `Default<Type>View` (`views: "Default"`).
-import { createLibrary, defineComponent } from '@openuidev/lang-core';
-import { z } from 'zod/v4';
+import { createLibrary } from '@openuidev/lang-core';
 import { componentGroups, functions, intelligentComponents } from '../../vendor/intelligent-ui/lib/library.ts';
-import { children as nodes } from '../../vendor/intelligent-ui/lib/schemas.ts';
 import { dataAdapters } from './adapters/data.ts';
 import { drawingAdapters } from './adapters/drawing.ts';
 import { formsAdapters } from './adapters/forms.ts';
 import { layoutAdapters } from './adapters/layout.ts';
 import { textAdapters } from './adapters/text.ts';
+import {
+  DEFAULT_LIBRARY_ID,
+  DEFAULT_LIBRARY_VERSION,
+  DEFAULT_LIBRARY_VIEWS,
+  defaultAddedComponents,
+  type DefaultAddedName,
+} from './default-spec.ts';
 import type { DefaultProps } from './generated/default.ts';
 import { extendLibrary, fromLangCore } from './library.ts';
 import type { Adapter, AdapterMap, OpenUILibrary } from './types.ts';
-
-const DEFAULT_LIBRARY_ID = 'openui-exact';
-const DEFAULT_LIBRARY_VERSION = '0.1.0';
-const DEFAULT_LIBRARY_VIEWS = 'Default';
 
 const defaultAdapters: AdapterMap<DefaultProps> = {
   ...layoutAdapters,
@@ -36,37 +37,6 @@ const defaultAdapters: AdapterMap<DefaultProps> = {
   ...drawingAdapters,
 };
 
-const TabItem = defineComponent({
-  name: 'TabItem',
-  props: z.object({ label: z.string(), children: nodes }),
-  description: 'One tab of Tabs: its label, and what shows while it is open.',
-  component: null,
-});
-
-const Tabs = defineComponent({
-  name: 'Tabs',
-  props: z.object({ tabs: z.array(TabItem.ref) }),
-  description: 'Native tabs; one TabItem shows at a time, the first at the start.',
-  component: null,
-});
-
-const AccordionItem = defineComponent({
-  name: 'AccordionItem',
-  props: z.object({ title: z.string(), children: nodes, open: z.boolean().optional() }),
-  description: 'One section of Accordion: a title that opens and closes it.',
-  component: null,
-});
-
-const Accordion = defineComponent({
-  name: 'Accordion',
-  props: z.object({ items: z.array(AccordionItem.ref) }),
-  description: 'Native disclosure sections, each opened on its own.',
-  component: null,
-});
-
-const added = [TabItem, Tabs, AccordionItem, Accordion];
-type Added = 'TabItem' | 'Tabs' | 'AccordionItem' | 'Accordion';
-
 /**
  * Makes the default library from its zod schemas, through lang-core and
  * `extendLibrary`. Call it inside a function, never while a module loads:
@@ -75,7 +45,7 @@ type Added = 'TabItem' | 'Tabs' | 'AccordionItem' | 'Accordion';
 export function buildDefaultLibrary(): OpenUILibrary {
   const base = createLibrary({ root: 'Col', components: intelligentComponents, functions, componentGroups });
   const { TabItem: _t, Tabs: _ts, AccordionItem: _a, Accordion: _as, ...baseAdapters } = defaultAdapters;
-  const intelligentUI = fromLangCore<Omit<DefaultProps, Added>>(
+  const intelligentUI = fromLangCore<Omit<DefaultProps, DefaultAddedName>>(
     base,
     { id: DEFAULT_LIBRARY_ID, version: DEFAULT_LIBRARY_VERSION, views: DEFAULT_LIBRARY_VIEWS },
     baseAdapters,
@@ -83,7 +53,10 @@ export function buildDefaultLibrary(): OpenUILibrary {
   return extendLibrary(intelligentUI, {
     id: DEFAULT_LIBRARY_ID,
     components: {
-      add: added.map((component) => ({ component, adapter: defaultAdapters[component.name as Added] as Adapter })),
+      add: defaultAddedComponents.map((component) => ({
+        component,
+        adapter: defaultAdapters[component.name as DefaultAddedName] as Adapter,
+      })),
     },
   });
 }

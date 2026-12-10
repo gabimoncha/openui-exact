@@ -25,8 +25,7 @@
 // writes, so it runs with every generated file deleted.
 import { resolve } from 'node:path';
 import fixturesSpec from '../fixtures/spec/1.0/library.json';
-import { buildDefaultLibrary } from '../packages/openui-exact/src/library/default-source.ts';
-import { fixturesAdapters } from '../packages/openui-exact/src/library/fixtures.ts';
+import { buildDefaultSpec } from '../packages/openui-exact/src/library/default-spec.ts';
 import { defineLibrary, generatePrompt } from '../packages/openui-exact/src/library/library.ts';
 import type { OpenUILibrary, OpenUISpec } from '../packages/openui-exact/src/library/types.ts';
 import { PACKAGE, ROOT } from './exact.ts';
@@ -34,15 +33,22 @@ import { emit, finish, formatAll, header } from './gen-util.ts';
 
 type Json = Record<string, unknown>;
 
+const FIXTURES_CONTAINERS = new Set(['Stack', 'Card', 'Form']);
+const rawFixturesSpec = fixturesSpec as unknown as OpenUISpec;
 const fixturesSource = defineLibrary(
-  fixturesSpec as unknown as OpenUISpec,
-  fixturesAdapters,
+  rawFixturesSpec,
+  Object.fromEntries(
+    Object.keys(rawFixturesSpec.components).map((name) => [
+      name,
+      FIXTURES_CONTAINERS.has(name) ? { container: true, adapt: () => ({}) } : { adapt: () => ({}) },
+    ]),
+  ),
   { Upper: ({ text: value }) => (typeof value === 'string' ? value.toUpperCase() : null) },
   { views: 'Fixtures' },
 );
 
 /** The libraries of src/library/libraries.ts, each made from its source. */
-const libraries: Record<string, OpenUILibrary> = { fixtures: fixturesSource, default: buildDefaultLibrary() };
+const libraries: Record<string, OpenUILibrary> = { fixtures: fixturesSource, default: buildDefaultSpec() };
 
 const CONTRACTS = resolve(PACKAGE, 'components/generated');
 const TS = resolve(PACKAGE, 'src/library/generated');

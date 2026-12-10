@@ -122,12 +122,18 @@ function niceStep(raw: number): number {
   return step > 0 && Number.isFinite(step) ? step : 0;
 }
 
+function firstTickIndex(min: number, step: number): number {
+  const ratio = min / step;
+  return Math.floor(ratio) - (min < 0 && ratio === 0 ? 1 : 0);
+}
+
 /** Round tick values covering [min, max], about `count` of them. */
 export function niceTicks(min: number, max: number, count = 4): number[] {
   if (!(max > min) || !Number.isFinite(min) || !Number.isFinite(max)) return fallbackTick(min, max);
   const raw = (max - min) / (Number.isFinite(count) && count > 0 ? count : 4);
   const step = raw > 0 && Number.isFinite(raw) ? niceStep(raw) : 0;
-  const first = step > 0 ? Math.floor(min / step) : Number.NaN;
+  if (!(step > 0)) return [min, max];
+  const first = firstTickIndex(min, step);
   const start = first * step;
   if (!Number.isFinite(start) || !(start + step > start)) return [min, max];
   const ticks: number[] = [];
@@ -137,7 +143,7 @@ export function niceTicks(min: number, max: number, count = 4): number[] {
     ticks.push(v);
     if (v >= max) break;
   }
-  return ticks.length >= 2 && ticks.at(-1)! >= max ? ticks : [min, max];
+  return ticks.length >= 2 && ticks[0]! <= min && ticks.at(-1)! >= max ? ticks : [min, max];
 }
 
 type Row = Record<string, unknown>;

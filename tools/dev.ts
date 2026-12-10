@@ -13,7 +13,7 @@
 //   build Exact's Rust compiler and leaf modules. Later rebuilds on save run
 //   without it. A native loop builds and runs an app, so it holds the lock
 //   until it stops.
-import { watch } from 'node:fs';
+import { utimesSync, watch } from 'node:fs';
 import { resolve } from 'node:path';
 import { liveConfig } from '../apps/server/live.ts';
 import { serve } from '../apps/server/server.ts';
@@ -60,15 +60,24 @@ const demo = spawnGroup([process.execPath, resolve(DEMO, 'exact.mjs'), ...(nativ
 // in ~6 ms and Exact's dev watcher reloads the app in place without a restart.
 let rebuildTimer: ReturnType<typeof setTimeout> | null = null;
 const rebuildDist = async () => {
-  const built = await Bun.build({
-    entrypoints: [resolve(PACKAGE, 'src/index.ts')],
-    outdir: resolve(PACKAGE, 'dist'),
-    target: 'browser',
-    format: 'esm',
-    external: ['@openuidev/lang-core', 'zod'],
-  });
-  if (!built.success) {
-    for (const log of built.logs) console.error(log);
+  try {
+    const built = await Bun.build({
+      entrypoints: [resolve(PACKAGE, 'src/index.ts')],
+      outdir: resolve(PACKAGE, 'dist'),
+      target: 'browser',
+      format: 'esm',
+      external: ['@openuidev/lang-core', 'zod'],
+    });
+    if (!built.success) {
+      for (const log of built.logs) console.error(log);
+      return;
+    }
+    // Exact's web dev watcher tracks .ts/.contract/.json/.forma (not dist/*.js),
+    // so bump app.ts mtime to trigger an in-place reload against the fresh bundle.
+    const now = new Date();
+    utimesSync(resolve(DEMO, 'app.ts'), now, now);
+  } catch (error) {
+    console.error('[dev] openui-exact rebuild failed:', error);
   }
 };
 const srcWatcher = watch(resolve(PACKAGE, 'src'), { recursive: true }, () => {

@@ -146,7 +146,7 @@ export async function liveReply(config: LiveConfig, request: LiveRequest, signal
         if (!upstream.ok || !upstream.body) {
           const text = await upstream.text().catch(() => '');
           const message = refusal(upstream.status, text, gateway);
-          console.error(`[live] upstream ${upstream.status} (${config.model}): ${message}`);
+          console.error(`[live] upstream HTTP ${upstream.status} (${config.model})`);
           send(event({ event: 'error', data: { message } }));
           return;
         }
@@ -179,9 +179,9 @@ export async function liveReply(config: LiveConfig, request: LiveRequest, signal
         if (ended) send(event({ event: 'end', data: '' }));
         else send(event({ event: 'error', data: { message: 'the model stream ended early' } }));
       } catch (error) {
-        const message = (error as Error).message;
-        if (open && !stop.aborted) console.error(`[live] stream error (${config.model}): ${message}`);
-        send(event({ event: 'error', data: { message } }));
+        const err = error instanceof Error ? error : new Error(String(error));
+        if (open && !stop.aborted) console.error(`[live] stream error (${config.model}): ${err.name}`);
+        send(event({ event: 'error', data: { message: err.message } }));
       } finally {
         if (open) {
           open = false;

@@ -3,7 +3,7 @@
 // The root package.json names the commit (`exact.commit`). Each checkout of
 // this repo reads Exact from `vendor/exact`; a linked git worktree without its
 // own copy reads the main checkout's, as Exact's launcher does.
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 export const ROOT = resolve(import.meta.dir, '..');
@@ -33,10 +33,19 @@ export function mainWorktree(): string | null {
 export const headOf = (dir: string): string | null =>
   existsSync(resolve(dir, 'scripts/exact.mjs')) ? git(dir, 'rev-parse', 'HEAD').out || null : null;
 
+/** True when `path` is a symbolic link (even if its target is missing). */
+export function isSymlink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
 /** The checkout this worktree uses: its own `vendor/exact`, else the main worktree's. */
 export function exactCheckout(): { dir: string; shared: boolean } | null {
   const own = resolve(ROOT, 'vendor/exact');
-  if (headOf(own)) return { dir: own, shared: false };
+  if (headOf(own)) return { dir: own, shared: isSymlink(own) };
   const main = mainWorktree();
   const shared = main ? resolve(main, 'vendor/exact') : null;
   if (shared && headOf(shared)) return { dir: shared, shared: true };

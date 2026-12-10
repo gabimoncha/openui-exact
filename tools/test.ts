@@ -30,16 +30,18 @@ async function runBunTests(skipHeavy: boolean): Promise<void> {
   const all = [
     ...new Bun.Glob('packages/**/*.test.ts').scanSync({ cwd: ROOT }),
     ...new Bun.Glob('apps/server/**/*.test.ts').scanSync({ cwd: ROOT }),
-  ].sort();
+  ]
+    .sort()
+    .map((f) => `./${f}`);
   if (skipHeavy) {
-    const fastFiles = all.filter((f) => !HEAVY_TEST_FILES.has(f));
+    const fastFiles = all.filter((f) => !HEAVY_TEST_FILES.has(f.slice(2)));
     run([process.execPath, 'test', ...fastFiles]);
     return;
   }
-  const rest = all.filter((f) => !HEAVY_TEST_FILES.has(f));
+  const rest = all.filter((f) => !HEAVY_TEST_FILES.has(f.slice(2)));
   const groups = [
-    ['packages/conformance/test/intelligent-ui.test.ts'],
-    ['packages/conformance/test/oracle.test.ts', ...rest],
+    ['./packages/conformance/test/intelligent-ui.test.ts'],
+    ['./packages/conformance/test/oracle.test.ts', ...rest],
   ];
   console.log(`$ bun test (2 parallel workers across ${all.length} files)`);
   const procs = groups.map((group) =>

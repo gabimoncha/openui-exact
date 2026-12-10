@@ -66,6 +66,9 @@ function assertNodes(view: OpenUIView): void {
 
     assertCompanionRef(view, node.id, node.family, node.props);
   }
+  for (let i = 1; i < nodes.length; i++) {
+    if (!claimed[i]) fail(`orphan node "${nodes[i]!.id}" at index ${i} is not reachable from root`);
+  }
 }
 
 function assertCompanionRef(view: OpenUIView, nodeId: string, family: Family, props: number): void {

@@ -27,11 +27,8 @@ import { reuseEaches, sourceOf, substitute, type EachMemo, type EvalCtx } from '
 import { flatten, isPlan, type AdapterMemo, type FieldRef, type Flat, type Pressable } from './flatten.ts';
 import { Framer } from './framing.ts';
 import { evaluationBudget, guardError, MAX_EVALUATIONS, NestingGuard, TooLarge } from './guard.ts';
-import { foldStreamEvent, interrupted, streamProgram, type StreamEvent, type StreamInit } from './stream.ts';
+import { streamProgram } from './stream.ts';
 import { assertValidView } from './verify.ts';
-
-export { foldStreamEvent, interrupted, reuseEaches, streamProgram };
-export type { EachMemo, StreamEvent, StreamInit };
 
 /** Turn duration (ms) at or above which `onTrace` emits `turn-slow`. */
 export const SLOW_TURN_MS = 50;
@@ -288,20 +285,29 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
   const sessions = new Map<string, Session>();
   const clock = options.now ?? (() => 0);
 
+  const emitTrace = options.onTrace
+    ? (event: BridgeTraceEvent): void => {
+        try {
+          options.onTrace!(event);
+        } catch {
+          // Diagnostic callbacks must never alter bridge control flow or action results.
+        }
+      }
+    : null;
+
   const makeTools = (message: string): ToolProvider | undefined => {
     if (!options.tools) return undefined;
-    if (!options.onTrace) return options.tools;
+    if (!emitTrace) return options.tools;
     const raw = options.tools;
-    const trace = options.onTrace;
     return async (tool, args) => {
       const t0 = clock();
       try {
         const value = await raw(tool, args);
-        trace({ kind: 'tool', message, tool, ok: true, error: '', durationMs: clock() - t0 });
+        emitTrace({ kind: 'tool', message, tool, ok: true, error: '', durationMs: clock() - t0 });
         return value;
       } catch (err) {
         const error = err instanceof Error ? err.message : String(err);
-        trace({ kind: 'tool', message, tool, ok: false, error, durationMs: clock() - t0 });
+        emitTrace({ kind: 'tool', message, tool, ok: false, error, durationMs: clock() - t0 });
         throw err;
       }
     };
@@ -310,6 +316,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
   /** Resets interactive session state before adopting another base's state. */
   function freshInteractiveState(message: string, s: Session): void {
     s.epoch += 1;
+    s.queue = null;
     s.runtime = createRuntime(library, { tools: makeTools(message) });
     s.submitted.clear();
     s.timers.clear();
@@ -553,21 +560,21 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       if (error.code !== 'unknown-component' || s.unknown.has(key)) continue;
       s.unknown.add(key);
       options.onUnknownComponent?.(message, error);
-      if (options.onTrace && error.source === 'parser') {
-        options.onTrace({ kind: 'unknown-view', message, component: error.component, node: error.statementId });
+      if (emitTrace && error.source === 'parser') {
+        emitTrace({ kind: 'unknown-view', message, component: error.component, node: error.statementId });
       }
     }
     const evalMs = t1 - t0;
     const flattenMs = t2 - t1;
-    if (options.onTrace) {
+    if (emitTrace) {
       for (const e of guardErrors) {
         if (e.code === 'too-deep' || e.code === 'too-large') {
-          options.onTrace({ kind: 'guard', message, code: e.code, statementId: e.statementId, detail: e.message });
+          emitTrace({ kind: 'guard', message, code: e.code, statementId: e.statementId, detail: e.message });
         }
       }
       for (const e of flat.errors) {
         if (e.code === 'too-deep' || e.code === 'too-large') {
-          options.onTrace({ kind: 'guard', message, code: e.code, statementId: e.statementId, detail: e.message });
+          emitTrace({ kind: 'guard', message, code: e.code, statementId: e.statementId, detail: e.message });
         }
       }
       for (const n of flat.nodes) {
@@ -575,11 +582,11 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         const key = `${n.type}\u0000${n.id}`;
         if (s.unknownViews.has(key)) continue;
         s.unknownViews.add(key);
-        options.onTrace({ kind: 'unknown-view', message, component: n.type, node: n.id });
+        emitTrace({ kind: 'unknown-view', message, component: n.type, node: n.id });
       }
       const totalMs = parseMs + evalMs + flattenMs;
       if (totalMs >= SLOW_TURN_MS) {
-        options.onTrace({
+        emitTrace({
           kind: 'turn-slow',
           message,
           totalMs,
@@ -631,8 +638,15 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     // (prompt.md §7.1): the same stream, which the parser reads again.
     const trimmed = s.content.startsWith(content) && s.content.slice(content.length).trim() === '';
     if ((!content.startsWith(s.content) && !trimmed) || (s.done && content !== s.content)) {
-      // A new stream for this message: a fresh parser; typed values and state stay.
+      // A new stream for this message: a fresh parser and isolated runtime so
+      // abandoned async mutations cannot block or write errors into the new
+      // epoch, while typed values and state stay.
       s.epoch += 1;
+      s.queue = null;
+      s.actionErrors = [];
+      const saved = s.runtime.exportState();
+      s.runtime = createRuntime(library, { tools: makeTools(message) });
+      s.runtime.adopt(saved);
       s.parser = parser(done);
       s.strict = done;
       s.chunks = 0;
@@ -677,10 +691,10 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     kind: ActKind,
     value: string,
   ): Promise<OpenUIAck> {
-    const t0 = options.onTrace ? clock() : 0;
+    const t0 = emitTrace ? clock() : 0;
     const finish = (ack: OpenUIAck): OpenUIAck => {
-      if (options.onTrace) {
-        options.onTrace({
+      if (emitTrace) {
+        emitTrace({
           kind: 'action',
           message,
           node,
@@ -692,7 +706,8 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       }
       return ack;
     };
-    const seq = s.runtime.events.length + 1;
+    const runtime = s.runtime;
+    const seq = runtime.events.length + 1;
     if (s.epoch !== epoch) return finish({ seq, ok: false, error: `message ${message} was reset` });
     const result = s.result;
     if (!s.flat || !result) return finish({ seq, ok: false, error: `no message ${message}` });
@@ -711,7 +726,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         if (!field) return finish({ seq, ok: false, error: `${node} is not a field` });
         const row = s.flat.tables.form.find((r) => r.node === node);
         if (row?.kind === 'timer' && isTimerCommand(value)) timer(s, row, field, value);
-        else s.runtime.setField(field.form, field.name, value, field);
+        else runtime.setField(field.form, field.name, value, field);
       } else {
         const pressable = s.flat.pressables.get(node);
         if (!pressable) return finish({ seq, ok: false, error: `${node} has no action` });
@@ -729,8 +744,8 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
             error = `the form ${pressable.form} has fields that fail their rules`;
             break;
           }
-          const before = s.runtime.version;
-          const go = await s.runtime.step(step, { node, label: pressable.label, form: pressable.form });
+          const before = runtime.version;
+          const go = await runtime.step(step, { node, label: pressable.label, form: pressable.form });
           if (s.epoch !== epoch) {
             return finish({ seq: s.runtime.events.length, ok: false, error: `message ${message} was reset` });
           }
@@ -738,17 +753,17 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
             failed = step.type === 'run' ? step.statementId : '';
             break;
           }
-          if (s.runtime.version !== before) plan = planNow();
+          if (runtime.version !== before) plan = planNow();
         }
-        s.actionErrors = s.runtime.takeErrors();
+        s.actionErrors = runtime.takeErrors();
         if (failed) {
-          const why = [...s.actionErrors, ...s.runtime.toolErrors()].find((e) => e.statementId === failed);
+          const why = [...s.actionErrors, ...runtime.toolErrors()].find((e) => e.statementId === failed);
           error = why?.message || `the mutation ${failed} failed`;
         }
       }
       if (s.actingEpoch === epoch) s.actingEpoch = null;
       rerender();
-      return finish({ seq: s.runtime.events.length, ok: !error, error });
+      return finish({ seq: runtime.events.length, ok: !error, error });
     } finally {
       if (s.actingEpoch === epoch) s.actingEpoch = null;
     }
@@ -758,11 +773,15 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     view(message, text, done, base = '') {
       const s = session(message);
       const content = s.framer.push(text, !done);
-      if (!base) return update(message, content, done);
+      if (!base) {
+        s.merged = null;
+        return update(message, content, done);
+      }
       if (!done) {
         // The previous page stays while the patch streams (language.md §7),
         // its controls disabled as a streaming message's are (§4.6). The copy
         // is kept, so an unchanged base returns the same object.
+        s.done = false;
         const previous = sessions.get(base)?.snapshot;
         if (!previous) return update(message, '', false);
         if (s.frozen?.from !== previous) {
@@ -795,8 +814,8 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       const s = sessions.get(message);
       if (!s) {
         const ack: OpenUIAck = { seq: 1, ok: false, error: `no message ${message}` };
-        if (options.onTrace) {
-          options.onTrace({ kind: 'action', message, node, actKind: kind, ok: false, error: ack.error, durationMs: 0 });
+        if (emitTrace) {
+          emitTrace({ kind: 'action', message, node, actKind: kind, ok: false, error: ack.error, durationMs: 0 });
         }
         return Promise.resolve(ack);
       }

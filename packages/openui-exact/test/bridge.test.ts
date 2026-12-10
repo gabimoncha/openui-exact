@@ -634,6 +634,11 @@ describe('assertValidView', () => {
     const infChart = structuredClone(chartView);
     infChart.chart[0]!.height = Number.POSITIVE_INFINITY;
     expect(() => assertValidView(infChart)).toThrow(/not finite/);
+
+    // Bug: reducing a parent's childCount left an unreachable orphan node passing verification.
+    const orphan = structuredClone(base);
+    orphan.nodes[0]!.childCount = 0;
+    expect(() => assertValidView(orphan)).toThrow(/orphan node/);
   });
 });
 
@@ -674,5 +679,30 @@ describe('onTrace', () => {
     const deep = `bad = ${'('.repeat(260)}1${')'.repeat(260)}\nroot = Stack([Text("ok")])\n`;
     bridge.view('g', deep, true);
     expect(events.some((e) => e.kind === 'guard' && e.message === 'g' && e.code === 'too-deep')).toBe(true);
+  });
+
+  // Bug: a throwing onTrace callback turned a completed mutation into an action failure and skipped later steps.
+  test('a throwing onTrace callback never alters action outcome or skips steps', async () => {
+    let calls = 0;
+    const bridge = createOpenUIBridge({
+      library: fixturesLibrary,
+      tools: async () => {
+        calls += 1;
+        return { ok: true };
+      },
+      onTrace: () => {
+        throw new Error('trace-boom');
+      },
+    });
+    const prog = [
+      'root = Stack([go])',
+      'm = Mutation("save", {})',
+      'go = Button("Go", Action([@Run(m), @ToAssistant("done")]))',
+    ].join('\n');
+    const v = bridge.view('t', prog, true);
+    const ack = await press(bridge, v, 'go');
+    expect(calls).toBe(1);
+    expect(ack.ok).toBe(true);
+    expect(bridge.view('t', prog, true).events.map((e) => e.message)).toEqual(['done']);
   });
 });

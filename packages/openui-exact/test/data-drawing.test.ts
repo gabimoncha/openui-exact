@@ -497,3 +497,10 @@ test('every Chart, Svg and Table example is covered above', () => {
   // Chart-8 and Chart-9 are deliberate-error examples (tools/oui-lint.ts allow-list).
   expect(ours.filter((f) => !covered.test(f)).sort()).toEqual(['Chart-8.oui', 'Chart-9.oui']);
 });
+
+// Bug: tiny negative subnormal min underflowed min/step to -0, yielding ticks[0] === 0 > min.
+test('niceTicks covers a tiny negative subnormal lower bound', () => {
+  const ticks = niceTicks(-1e-320, 1);
+  expect(ticks[0]!).toBeLessThanOrEqual(-1e-320);
+  expect(ticks.at(-1)!).toBeGreaterThanOrEqual(1);
+});

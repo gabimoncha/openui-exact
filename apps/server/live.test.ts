@@ -268,6 +268,8 @@ test('liveReply logs upstream refusals without leaking the API key', async () =>
     expect(text).toContain('rate limiting');
     expect(text).toContain('quota exceeded');
     expect(errors.length).toBeGreaterThan(0);
+    expect(JSON.stringify(errors)).toContain('HTTP 429');
+    expect(JSON.stringify(errors)).not.toContain('quota exceeded');
     expect(JSON.stringify(errors)).not.toContain(secret);
   } finally {
     spy.mockRestore();
