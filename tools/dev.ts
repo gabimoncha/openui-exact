@@ -13,10 +13,11 @@
 //   build Exact's Rust compiler and leaf modules. Later rebuilds on save run
 //   without it. A native loop builds and runs an app, so it holds the lock
 //   until it stops.
+import { watch } from 'node:fs';
 import { resolve } from 'node:path';
 import { liveConfig } from '../apps/server/live.ts';
 import { serve } from '../apps/server/server.ts';
-import { DEMO, run } from './exact.ts';
+import { DEMO, PACKAGE, run } from './exact.ts';
 import { acquire, release, spawnGroup } from './heavy-lock.ts';
 import { ensureExact } from './pin-exact.ts';
 
@@ -55,10 +56,32 @@ const demo = spawnGroup([process.execPath, resolve(DEMO, 'exact.mjs'), ...(nativ
   stdout: 'pipe',
 });
 
+// Watch packages/openui-exact/src so bridge or adapter edits rebuild dist/index.js
+// in ~6 ms and Exact's dev watcher reloads the app in place without a restart.
+let rebuildTimer: ReturnType<typeof setTimeout> | null = null;
+const rebuildDist = async () => {
+  const built = await Bun.build({
+    entrypoints: [resolve(PACKAGE, 'src/index.ts')],
+    outdir: resolve(PACKAGE, 'dist'),
+    target: 'browser',
+    format: 'esm',
+    external: ['@openuidev/lang-core', 'zod'],
+  });
+  if (!built.success) {
+    for (const log of built.logs) console.error(log);
+  }
+};
+const srcWatcher = watch(resolve(PACKAGE, 'src'), { recursive: true }, () => {
+  if (rebuildTimer) clearTimeout(rebuildTimer);
+  rebuildTimer = setTimeout(() => void rebuildDist(), 50);
+});
+
 let stopping = false;
 const stop = async (signal: NodeJS.Signals) => {
   if (stopping) return;
   stopping = true;
+  if (rebuildTimer) clearTimeout(rebuildTimer);
+  srcWatcher.close();
   const code = await demo.stop(signal);
   server.stop(true);
   release();
@@ -81,6 +104,8 @@ for await (const bytes of demo.stdout!) {
   }
 }
 const code = await demo.exited;
+if (rebuildTimer) clearTimeout(rebuildTimer);
+srcWatcher.close();
 server.stop(true);
 release();
 if (!stopping) console.error(`the dev loop exited with code ${code}`);

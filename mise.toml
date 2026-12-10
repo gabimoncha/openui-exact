@@ -42,6 +42,10 @@ run = "bun tools/dev.ts"
 description = "Run bun test, then the demo's Exact tests on the web (`mise run test -- macos` for macOS)"
 run = "bun tools/test.ts"
 
+[tasks."test:fast"]
+description = "Run fast unit and non-char-fuzz conformance tests"
+run = "bun tools/test.ts --fast"
+
 [tasks."test:e2e"]
 description = "Run the demo's user journeys in a browser with e2e, which starts `bun run dev` itself"
 run = "e2e run"
@@ -53,6 +57,22 @@ run = "bun tools/agent-smoke.ts"
 [tasks.check]
 description = "Generated files, poly lint and format, Contract build and format, tsc, no-tells, OpenUI Lang, wire formats, doc links, pack"
 run = "bun tools/check.ts"
+
+[tasks."check:fast"]
+description = "Fast inner-loop check (no Rust, web-build, or pack)"
+run = "bun tools/check.ts --fast"
+
+[tasks.build]
+description = "Build packages/openui-exact dist/ bundle and declarations"
+run = "bun packages/openui-exact/build.ts"
+
+[tasks."build:terminal"]
+description = "Build apps/terminal Rust binary with Exact's pinned toolchain under the heavy lock"
+run = "bun tools/build-terminal.ts"
+
+[tasks.bench]
+description = "Run flatten and data adapter microbenchmarks"
+run = "bun packages/openui-exact/bench/flatten.ts && bun packages/openui-exact/bench/data.ts"
 
 [tasks.fix]
 description = "Fix what poly lint can fix, format every file with poly, and run contract fmt on each .contract file"

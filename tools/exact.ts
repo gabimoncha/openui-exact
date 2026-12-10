@@ -61,6 +61,14 @@ export function contractSources(): string[] {
     .sort();
 }
 
+/** The Rust toolchain channel Exact pins in `rust-toolchain.toml`. */
+export function exactRustChannel(exactDir: string): string {
+  const file = resolve(exactDir, 'rust-toolchain.toml');
+  const channel = /^channel = "([^"]+)"/m.exec(readFileSync(file, 'utf8'))?.[1];
+  if (!channel) throw new Error(`no channel in ${file}`);
+  return channel;
+}
+
 /** Runs a command, streaming its output, and exits with its code when it fails. */
 export function run(cmd: string[], options: { cwd?: string; env?: Record<string, string | undefined> } = {}): void {
   console.log(`$ ${cmd.join(' ')}`);

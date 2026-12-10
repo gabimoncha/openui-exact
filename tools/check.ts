@@ -41,7 +41,8 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, relative, resolve } from 'node:path';
 import { LibrarySpecSchema } from '../packages/openui-exact/src/wire/library-spec.ts';
 import { parseRecording } from '../packages/openui-exact/src/wire/recording.ts';
-import { DEMO, PACKAGE, PIN, ROOT, TERMINAL, contractSources, git } from './exact.ts';
+import { formatContracts } from './contract-fmt.ts';
+import { DEMO, PACKAGE, PIN, ROOT, TERMINAL, contractSources, exactRustChannel, git } from './exact.ts';
 import { type ContractShape, parseContract } from './gen-seam.ts';
 import { withLock } from './heavy-lock.ts';
 import { lintFile, type Problem } from './oui-lint.ts';
@@ -67,7 +68,16 @@ const DELIBERATE_ERRORS = new Set([
 ]);
 
 type Result = { ok: boolean; out: string };
-type Step = [name: string, run: () => Result | Promise<Result>];
+
+async function spawnAsync(cmd: string[], cwd = ROOT, extra: Record<string, string | undefined> = {}): Promise<Result> {
+  const proc = Bun.spawn(cmd, { cwd, env: { ...env, ...extra }, stdin: 'ignore', stdout: 'pipe', stderr: 'pipe' });
+  const [code, stdout, stderr] = await Promise.all([
+    proc.exited,
+    new Response(proc.stdout).text(),
+    new Response(proc.stderr).text(),
+  ]);
+  return { ok: code === 0, out: (stdout + stderr).trim() };
+}
 
 function spawn(cmd: string[], cwd = ROOT, extra: Record<string, string | undefined> = {}): Result {
   const proc = Bun.spawnSync(cmd, { cwd, env: { ...env, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -113,11 +123,11 @@ function terminalBuild(cwd = TERMINAL, launcher = resolve(DEMO, 'exact.mjs')): P
 
 /** Clippy denies every warning in the terminal binary, on the Rust toolchain Exact pins. */
 async function cargoTerminal(): Promise<Result> {
-  const toolchain = await Bun.file(resolve(exact, 'rust-toolchain.toml')).text();
-  const channel = /^channel = "([^"]+)"/m.exec(toolchain)?.[1];
-  if (!channel) return { ok: false, out: `no channel in ${resolve(exact, 'rust-toolchain.toml')}` };
+  const channel = exactRustChannel(exact);
   return withLock('cargo clippy (terminal, check)', () =>
-    spawn(['cargo', 'clippy', '--all-targets', '--', '-D', 'warnings'], TERMINAL, { RUSTUP_TOOLCHAIN: channel }),
+    spawnAsync(['cargo', 'clippy', '--profile', 'host-dev', '--all-targets', '--', '-D', 'warnings'], TERMINAL, {
+      RUSTUP_TOOLCHAIN: channel,
+    }),
   );
 }
 
@@ -150,12 +160,15 @@ async function files(pattern: string, cwd = ROOT): Promise<string[]> {
 
 async function contractFmt(): Promise<Result> {
   const all = contractSources();
-  const bad = all.filter((f) => !spawn([bun, resolve(DEMO, 'exact.mjs'), 'contract', 'fmt', '--check', f], DEMO).ok);
+  const result = await formatContracts(all, true, exact);
   return {
-    ok: bad.length === 0,
-    out: bad.length
-      ? `not as contract fmt writes them (run bun apps/demo/exact.mjs contract fmt <file>): ${bad.map((f) => relative(ROOT, f)).join(', ')}`
-      : `${all.length} files`,
+    ok: result.ok,
+    out: result.ok
+      ? `${all.length} files`
+      : [
+          `not as contract fmt writes them (run \`bun run fix\`): ${result.bad.map((f) => relative(ROOT, f)).join(', ')}`,
+          ...result.stderr,
+        ].join('\n'),
   };
 }
 
@@ -218,22 +231,30 @@ async function wire(): Promise<Result> {
  */
 async function shapeOrder(): Promise<Result> {
   const source = 'packages/openui-exact/shapes.contract';
-  const base = git(ROOT, 'merge-base', 'HEAD', 'origin/main');
-  if (!base.ok) return { ok: false, out: 'no merge base with origin/main; run git fetch origin' };
+  const refs = [process.env.OPENUI_BASE_REF?.trim(), 'origin/main', 'main'].filter((r): r is string => Boolean(r));
+  let base: { ok: boolean; out: string } = { ok: false, out: '' };
+  for (const ref of refs) {
+    base = git(ROOT, 'merge-base', 'HEAD', ref);
+    if (base.ok) break;
+  }
+  if (!base.ok) return { ok: true, out: 'skipped (no base ref; fetch origin/main or set OPENUI_BASE_REF)' };
   const before = git(ROOT, 'show', `${base.out}:${source}`);
   if (!before.ok) return { ok: true, out: `no ${source} on ${base.out.slice(0, 8)}` };
   const shapes = (text: string) =>
     new Map(
       parseContract(text, source)
         .decls.filter((d): d is ContractShape => d.kind === 'shape')
-        .map((s) => [s.name, s.fields.map((f) => f.name)]),
+        .map((s) => [s.name, s.fields.map((f) => `${f.name}: ${f.type}`)]),
     );
   const now = shapes(await Bun.file(resolve(ROOT, source)).text());
   const bad: string[] = [];
   let count = 0;
   for (const [name, old] of shapes(before.out)) {
     const fields = now.get(name);
-    if (!fields) continue;
+    if (!fields) {
+      bad.push(`${name}: shape removed (was ${old.join(', ')})`);
+      continue;
+    }
     count++;
     if (old.some((field, i) => fields[i] !== field))
       bad.push(`${name}: fields were ${old.join(', ')}; now ${fields.join(', ')} (add a field only at the end)`);
@@ -310,51 +331,121 @@ async function pack(): Promise<Result> {
   }
 }
 
-const steps: Step[] = [
-  ['gen-library', () => spawn([bun, 'tools/gen-library.ts', '--check'])],
-  ['gen-seam', () => spawn([bun, 'tools/gen-seam.ts', '--check'])],
-  ['gen-levels', () => spawn([bun, 'tools/gen-levels.ts', '--check'])],
+const args = process.argv.slice(2);
+const fast = args.includes('--fast');
+const onlyAt = args.indexOf('--only');
+const only = onlyAt >= 0 ? new Set((args[onlyAt + 1] ?? '').split(',').filter(Boolean)) : null;
+
+const stepMap = new Map<string, () => Result | Promise<Result>>([
+  ['gen-library', () => spawnAsync([bun, 'tools/gen-library.ts', '--check'])],
+  ['gen-seam', () => spawnAsync([bun, 'tools/gen-seam.ts', '--check'])],
+  ['gen-levels', () => spawnAsync([bun, 'tools/gen-levels.ts', '--check'])],
   ['shape-order', shapeOrder],
-  ['poly-lint', () => spawn([bin('poly'), 'lint', '--quiet', '.'])],
-  ['poly-fmt', () => spawn([bin('poly'), 'fmt', '--quiet', '.'])],
+  ['poly-lint', () => spawnAsync([bin('poly'), 'lint', '--quiet', '.'])],
+  ['poly-fmt', () => spawnAsync([bin('poly'), 'fmt', '--quiet', '.'])],
   ['contract-fmt', contractFmt],
-  ['build', () => spawn([bun, 'run', 'build'])],
-  ['telemetry', () => spawn([bun, 'tools/check-telemetry.ts'])],
+  ['build', () => spawnAsync([bun, 'run', 'build'])],
+  ['telemetry', () => spawnAsync([bun, 'tools/check-telemetry.ts'])],
   ['contract', () => contractBuild(DEMO)],
   ['contract-terminal', () => terminalBuild()],
   ['cargo-terminal', cargoTerminal],
   ['size', size],
-  ['tsc', () => spawn([bin('tsc'), '-p', 'tsconfig.json'])],
+  ['tsc', () => spawnAsync([bin('tsc'), '-p', 'tsconfig.json'])],
   [
     'no-tells',
-    () => spawn([bun, resolve(exact, 'scripts/no-tells.mjs'), PACKAGE, DEMO, resolve(TERMINAL, 'terminal.contract')]),
+    () =>
+      spawnAsync([bun, resolve(exact, 'scripts/no-tells.mjs'), PACKAGE, DEMO, resolve(TERMINAL, 'terminal.contract')]),
   ],
   ['oui-lint', ouiLint],
   ['wire', wire],
-  ['links', () => spawn([bun, 'tools/check-links.ts'])],
+  ['links', () => spawnAsync([bun, 'tools/check-links.ts'])],
   ['pack', pack],
-];
+]);
 
+if (only) {
+  const unknown = [...only].filter((name) => !stepMap.has(name));
+  if (unknown.length) {
+    console.error(`unknown check step(s): ${unknown.join(', ')} (valid: ${[...stepMap.keys()].join(', ')})`);
+    process.exit(2);
+  }
+}
+
+const want = (name: string) => (only ? only.has(name) : true);
 const failed: string[] = [];
-const demoLauncher = await Bun.file(resolve(DEMO, 'exact.mjs')).text();
-if (!demoLauncher.includes(`const commit = "${PIN.commit}";`)) {
-  console.error(
-    `pin: apps/demo/exact.mjs records another Exact commit than ${PIN.commit}; run bun apps/demo/exact.mjs update`,
-  );
-  failed.push('pin');
-} else console.log('pin: ok');
 
-for (const [name, run] of steps) {
-  const { ok, out } = await run();
+if (!only) {
+  const demoLauncher = await Bun.file(resolve(DEMO, 'exact.mjs')).text();
+  if (!demoLauncher.includes(`const commit = "${PIN.commit}";`)) {
+    console.error(
+      `pin: apps/demo/exact.mjs records another Exact commit than ${PIN.commit}; run bun apps/demo/exact.mjs update`,
+    );
+    failed.push('pin');
+  } else console.log('pin: ok');
+}
+
+const report = (name: string, { ok, out }: Result) => {
   const summary = ok && out && !out.includes('\n') && out.length < 120 ? ` (${out})` : '';
   console.log(`${name}: ${ok ? 'ok' : 'FAILED'}${summary}`);
   if (!ok) {
     console.log(out.split('\n').slice(-40).join('\n'));
     failed.push(name);
   }
+};
+
+const runStep = async (name: string) => {
+  const fn = stepMap.get(name)!;
+  return [name, await fn()] as const;
+};
+
+// Independent read-only checks run in parallel; Exact/Cargo steps serialize
+// through heavy-lock while overlapping with the read-only wave.
+const readOnly = [
+  'gen-library',
+  'gen-seam',
+  'gen-levels',
+  'shape-order',
+  'poly-lint',
+  'poly-fmt',
+  'contract-fmt',
+  'no-tells',
+  'oui-lint',
+  'wire',
+  'links',
+  ...(fast ? [] : ['telemetry']),
+].filter(want);
+
+// `pack` builds `dist/` from clean sources via `prepack`, so when `pack` runs
+// it replaces `build` and runs BEFORE `size` and `tsc` so `size`'s web-build
+// cache keeps `dist/`'s exact mtime across consecutive `check` runs.
+// `size` (`web-build`) already compiles `app.contract`, writes `app.contract.d.ts`,
+// and type-checks `app.ts`, so the standalone `contract` step only runs when asked.
+const runPack = !fast && want('pack');
+const heavy = fast
+  ? ['build'].filter(want)
+  : [
+      ...(runPack ? ['pack'] : ['build']),
+      ...(only?.has('contract') ? ['contract'] : []),
+      'size',
+      'contract-terminal',
+      'cargo-terminal',
+    ].filter(want);
+
+const readOnlyPromise = Promise.all(readOnly.map(runStep));
+
+const heavyResults: (readonly [string, Result])[] = [];
+for (const name of heavy) heavyResults.push(await runStep(name));
+
+for (const [name, res] of await readOnlyPromise) report(name, res);
+for (const [name, res] of heavyResults) report(name, res);
+
+// `tsc` reads `dist/` and `app.contract.d.ts`, so it runs after `build`/`pack` and `size`.
+if (want('tsc')) {
+  const [name, res] = await runStep('tsc');
+  report(name, res);
 }
+
 if (failed.length) {
   console.error(`\ncheck failed: ${failed.join(', ')}`);
   process.exit(1);
 }
-console.log('\ncheck passed');
+console.log(`\ncheck${fast ? ' (fast)' : ''} passed`);

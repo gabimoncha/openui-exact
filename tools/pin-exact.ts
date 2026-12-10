@@ -7,8 +7,8 @@
 // A linked git worktree reuses the main checkout's `vendor/exact` when it is at
 // the pin, so a new worktree clones nothing. Otherwise this clones only the
 // pinned commit (shallow and blobless) into this checkout's `vendor/exact`.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { PIN, ROOT, exactCheckout, git, headOf, run } from './exact.ts';
 
 const STAMP = 'node_modules/.openui-exact-install';
@@ -46,7 +46,19 @@ function clone(dir: string): void {
 export function ensureExact(): string {
   const found = exactCheckout();
   if (found && headOf(found.dir) === PIN.commit) {
-    if (found.shared) console.log(`exact: reusing the main checkout's ${found.dir}`);
+    if (found.shared) {
+      const own = resolve(ROOT, 'vendor/exact');
+      let hasOwn = false;
+      try {
+        lstatSync(own);
+        hasOwn = true;
+      } catch {}
+      if (!hasOwn) {
+        mkdirSync(dirname(own), { recursive: true });
+        symlinkSync(found.dir, own, 'dir');
+      }
+      console.log(`exact: reusing the main checkout's ${found.dir}`);
+    }
     install(found.dir);
     return found.dir;
   }

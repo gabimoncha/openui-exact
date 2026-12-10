@@ -16,7 +16,7 @@ import { constants } from 'node:os';
 const osSignals = constants.signals as Record<string, number>;
 
 export const LOCK = process.env.OPENUI_EXACT_HEAVY_LOCK ?? '/tmp/openui-exact-heavy.lock';
-const RETRY_MS = 2000;
+const RETRY_MS = 250;
 
 type Holder = { pid: number; command: string; cwd: string; since: string };
 

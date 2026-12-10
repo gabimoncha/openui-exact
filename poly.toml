@@ -41,7 +41,6 @@ level = "error"
 
 # A file that opens with `@AGENTS.md` or a PR template has no title heading.
 [per_file_ignores]
-"apps/terminal/build.rs" = ["placeholder-implementation", "undocumented-unsafe-block"]
 "CLAUDE.md" = ["MD041"]
 "apps/demo/CLAUDE.md" = ["MD041"]
 ".github/pull_request_template.md" = ["MD041"]
@@ -65,9 +64,9 @@ commit = { stages = ["commit-msg"] }
 [commit]
 preset = "conventional"
 
-# `contract fmt` takes one file per call.
+# Formats every staged .contract file directly through Exact's compiled binary in parallel.
 [hooks.pre-commit.commands.contract-fmt]
-run = 'for f in "$@"; do bun apps/demo/exact.mjs contract fmt --check "$f" || exit 1; done'
+run = 'bun tools/contract-fmt.ts --check "$@"'
 files = ["packages/openui-exact/**/*.contract", "apps/demo/**/*.contract", "apps/terminal/*.contract"]
 
 # No trailing whitespace and one final newline, also in the files poly does

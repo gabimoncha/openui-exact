@@ -2,42 +2,82 @@
 // and apps/demo/tests/*.test.contract on an Exact host through `answer stream`
 // and `clock`, no server needed.
 //
-//   bun run test            web
-//   bun run test -- macos   macOS
-//   bun run test -- ios     the iOS simulator
-//   bun run test -- android the device ANDROID_SERIAL names, or the one attached
-//   bun run test -- terminal the demo's terminal binary, driven headless
-//
-// Exact's test run builds (Rust tools on a cold checkout, an app for a native
-// host), so it runs under the heavy lock from start to end. `test android`
-// drives an installed APK and builds none, so this script builds and installs
-// it first. On the web, a
-// missing test browser is provisioned first through Exact's own setup, which
-// downloads Playwright's Chromium unless CHROME names one.
+//   bun run test                                  unit + conformance + web
+//   bun run test -- --fast                        fast unit + non-char-fuzz conformance only
+//   bun run test -- web --only-host [file...]     web Exact tests only (optional file filter)
+//   bun run test -- macos|ios|android [--only-host]
+//   bun run test -- terminal [--only-host]        builds and drives apps/terminal headless
 import { resolve } from 'node:path';
-import { DEMO, TERMINAL, run } from './exact.ts';
+import { DEMO, ROOT, TERMINAL, exactRustChannel, run } from './exact.ts';
 import { runHeld } from './heavy-lock.ts';
 import { ensureExact, reinstallExact } from './pin-exact.ts';
 
-const host = process.argv[2] ?? 'web';
-if (!['web', 'macos', 'ios', 'android', 'terminal'].includes(host)) {
-  console.error('usage: bun tools/test.ts [web|macos|ios|android|terminal]');
-  process.exit(2);
+const rawArgs = process.argv.slice(2);
+const fast = rawArgs.includes('--fast');
+const onlyHost = rawArgs.includes('--only-host');
+const positional = rawArgs.filter((a) => a !== '--fast' && a !== '--only-host');
+const HOSTS = ['web', 'macos', 'ios', 'android', 'terminal'] as const;
+const firstIsHost = positional[0] !== undefined && (HOSTS as readonly string[]).includes(positional[0]);
+const host = firstIsHost ? positional[0]! : 'web';
+const filterFiles = firstIsHost ? positional.slice(1) : positional;
+
+const HEAVY_TEST_FILES = new Set([
+  'packages/conformance/test/intelligent-ui.test.ts',
+  'packages/conformance/test/oracle.test.ts',
+]);
+
+async function runBunTests(skipHeavy: boolean): Promise<void> {
+  const all = [
+    ...new Bun.Glob('packages/**/*.test.ts').scanSync({ cwd: ROOT }),
+    ...new Bun.Glob('apps/server/**/*.test.ts').scanSync({ cwd: ROOT }),
+  ].sort();
+  if (skipHeavy) {
+    const fastFiles = all.filter((f) => !HEAVY_TEST_FILES.has(f));
+    run([process.execPath, 'test', ...fastFiles]);
+    return;
+  }
+  const rest = all.filter((f) => !HEAVY_TEST_FILES.has(f));
+  const groups = [
+    ['packages/conformance/test/intelligent-ui.test.ts'],
+    ['packages/conformance/test/oracle.test.ts', ...rest],
+  ];
+  console.log(`$ bun test (2 parallel workers across ${all.length} files)`);
+  const procs = groups.map((group) =>
+    Bun.spawn([process.execPath, 'test', ...group], {
+      cwd: ROOT,
+      env: { ...process.env, OPENUI_TELEMETRY_DISABLED: '1' },
+      stdout: 'pipe',
+      stderr: 'pipe',
+    }),
+  );
+  const results = await Promise.all(
+    procs.map(async (p) => ({
+      code: await p.exited,
+      out: await new Response(p.stdout).text(),
+      err: await new Response(p.stderr).text(),
+    })),
+  );
+  for (const r of results) {
+    if (r.out) process.stdout.write(r.out);
+    if (r.err) process.stderr.write(r.err);
+  }
+  const failed = results.find((r) => r.code !== 0);
+  if (failed) process.exit(failed.code);
 }
 
-// bunfig.toml roots `bun test` at packages/; the replay server's tests sit
-// outside it, so both folders are named. apps/terminal/checks.ts stays out:
-// it drives a built binary.
-run([process.execPath, 'test', './packages', './apps/server']);
+if (fast) {
+  await runBunTests(true);
+  process.exit(0);
+}
+
+if (!onlyHost) await runBunTests(false);
 const exact = ensureExact();
 
 // The terminal host has no `exact test`: build the demo's terminal binary
 // under the heavy lock, then drive it headless (apps/terminal/checks.ts).
 if (host === 'terminal') {
   const crate = TERMINAL;
-  // The crate builds Exact's crates by path, with the Rust Exact pins.
-  const toolchain = await Bun.file(resolve(exact, 'rust-toolchain.toml')).text();
-  const channel = /^channel = "([^"]+)"/m.exec(toolchain)?.[1];
+  const channel = exactRustChannel(exact);
   const built = await runHeld(
     'cargo build --profile host-dev (terminal)',
     ['cargo', 'build', '--profile', 'host-dev'],
@@ -87,9 +127,11 @@ if (host === 'web') {
 }
 
 // app.test.contract, then each component group's suite in tests/.
-const files = ['app.test.contract', ...new Bun.Glob('tests/*.test.contract').scanSync({ cwd: DEMO })].sort((a, b) =>
-  a === 'app.test.contract' ? -1 : b === 'app.test.contract' ? 1 : a.localeCompare(b),
-);
+const files = filterFiles.length
+  ? filterFiles.map((f) => (f.startsWith('apps/demo/') ? f.slice('apps/demo/'.length) : f))
+  : ['app.test.contract', ...new Bun.Glob('tests/*.test.contract').scanSync({ cwd: DEMO })].sort((a, b) =>
+      a === 'app.test.contract' ? -1 : b === 'app.test.contract' ? 1 : a.localeCompare(b),
+    );
 const demo = resolve(DEMO, 'exact.mjs');
 if (host === 'android') {
   const built = await runHeld('exact android (build and install the APK)', [process.execPath, demo, 'android'], {

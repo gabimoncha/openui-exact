@@ -20,8 +20,10 @@ type Case = 'no-process' | 'disabled' | 'enabled';
 
 async function probe(bundle: string, which: Case): Promise<number> {
   const calls: unknown[] = [];
+  const saw = Promise.withResolvers<void>();
   globalThis.fetch = (async (...args: unknown[]) => {
     calls.push(args);
+    saw.resolve();
     return new Response('{}');
   }) as typeof fetch;
   Math.random = () => 0;
@@ -38,8 +40,10 @@ async function probe(bundle: string, which: Case): Promise<number> {
   for (const library of Object.values(mod.libraries)) mod.generatePrompt(library);
   const bridge = mod.createOpenUIBridge({ library: mod.fixturesLibrary });
   for (let i = 0; i < 20; i++) bridge.view(`m${i}`, 'root = Stack([Text("hi")])', true);
-  // Telemetry posts after a microtask and a hash; give it time to start.
-  await new Promise((done) => setTimeout(done, 200));
+  // Telemetry posts after a microtask and a hash; negative cases wait 200 ms,
+  // while the positive case finishes as soon as fetch fires (after microtasks).
+  if (which === 'enabled') await Promise.race([saw.promise.then(() => Bun.sleep(20)), Bun.sleep(200)]);
+  else await Bun.sleep(200);
   Object.defineProperty(globalThis, 'process', { value: real, configurable: true, writable: true });
   return calls.length;
 }
@@ -71,17 +75,23 @@ try {
   for (const m of imports) problems.push(`the bundle imports ${m[1] ?? m[2]}`);
   if (/\bfrom\s*["']react/.test(text)) problems.push('the bundle imports React');
 
-  const run = (which: Case) => {
-    const proc = Bun.spawnSync([process.execPath, import.meta.path, '--probe', bundle, which], {
+  const run = async (which: Case): Promise<number> => {
+    const proc = Bun.spawn([process.execPath, import.meta.path, '--probe', bundle, which], {
       env: { PATH: process.env.PATH ?? '' },
       stdout: 'pipe',
       stderr: 'pipe',
     });
-    const out = proc.stdout.toString().trim();
-    if (proc.exitCode !== 0 || !/^\d+$/.test(out)) throw new Error(`probe ${which}: ${proc.stderr.toString()}${out}`);
+    const [code, stdout, stderr] = await Promise.all([
+      proc.exited,
+      new Response(proc.stdout).text(),
+      new Response(proc.stderr).text(),
+    ]);
+    const out = stdout.trim();
+    if (code !== 0 || !/^\d+$/.test(out)) throw new Error(`probe ${which}: ${stderr}${out}`);
     return Number(out);
   };
-  const counts = { 'no-process': run('no-process'), disabled: run('disabled'), enabled: run('enabled') };
+  const [noProcess, disabled, enabled] = await Promise.all([run('no-process'), run('disabled'), run('enabled')]);
+  const counts = { 'no-process': noProcess, disabled, enabled };
   if (counts['no-process'] > 0)
     problems.push(`with no process global, telemetry sent ${counts['no-process']} requests`);
   if (counts.disabled > 0)

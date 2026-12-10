@@ -43,6 +43,39 @@ export function formatted(text: string, path: string): string {
   }
 }
 
+/**
+ * Formats every `.ts`, `.json`, and `.md` output in one `poly fmt` call instead
+ * of spawning poly once per generated file.
+ */
+export function formatAll(outputs: Map<string, string>): void {
+  const entries = [...outputs.entries()].filter(([path]) => /\.(ts|json|md)$/.test(path));
+  if (entries.length === 0) return;
+  const dir = mkdtempSync(resolve(tmpdir(), 'openui-exact-gen-'));
+  try {
+    const tempFiles = entries.map(([path, text], i) => {
+      const file = resolve(dir, `${i}-${basename(path)}`);
+      writeFileSync(file, text);
+      return [path, file] as const;
+    });
+    const proc = Bun.spawnSync(
+      [
+        resolve(ROOT, 'node_modules/.bin/poly'),
+        'fmt',
+        '--fix',
+        '--quiet',
+        '--config',
+        resolve(ROOT, 'poly.toml'),
+        ...tempFiles.map(([, file]) => file),
+      ],
+      { cwd: ROOT, stdout: 'pipe', stderr: 'pipe' },
+    );
+    if (proc.exitCode !== 0) throw new Error(`poly fmt (gen): ${proc.stdout.toString()}${proc.stderr.toString()}`);
+    for (const [path, file] of tempFiles) outputs.set(path, readFileSync(file, 'utf8'));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 /** Writes each output, or with `--check` lists the stale ones. Returns the stale paths. */
 export async function emit(outputs: Map<string, string>): Promise<string[]> {
   const stale: string[] = [];

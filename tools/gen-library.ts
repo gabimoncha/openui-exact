@@ -29,7 +29,7 @@ import { fixturesLibrary } from '../packages/openui-exact/src/library/fixtures.t
 import { generatePrompt } from '../packages/openui-exact/src/library/library.ts';
 import type { OpenUILibrary } from '../packages/openui-exact/src/library/types.ts';
 import { PACKAGE, ROOT } from './exact.ts';
-import { emit, finish, formatted, header } from './gen-util.ts';
+import { emit, finish, formatAll, header } from './gen-util.ts';
 
 type Json = Record<string, unknown>;
 
@@ -225,10 +225,10 @@ function libraryOutputs(name: string, library: OpenUILibrary, outputs: Map<strin
     `export const ${prefix}Components = ${JSON.stringify(components)} as const satisfies readonly ${prefix}Component[];`,
   ].join('\n\n');
   const tsPath = resolve(TS, `${name}.ts`);
-  outputs.set(tsPath, formatted(ts, tsPath));
+  outputs.set(tsPath, ts);
 
   const specPath = resolve(TS, `${name}.spec.json`);
-  outputs.set(specPath, formatted(JSON.stringify(spec), specPath));
+  outputs.set(specPath, JSON.stringify(spec));
   outputs.set(resolve(TS, `${name}.prompt.txt`), generatePrompt(library));
 }
 
@@ -279,7 +279,7 @@ function docsOutput(outputs: Map<string, string>): void {
     return `## \`${name}\` (root \`${spec.root}\`, ${Object.keys(spec.components).length} components)\n\nSource: \`${SOURCES[name]}\`. Prompt: \`bun run prompt ${name}\`.\n\n${tables.join('\n\n')}`;
   });
   const text = `<!-- ${header('gen-library.ts', "each library's spec", '').trim()} -->\n\n# Components\n\nEach library's components, as its LibrarySpec declares them. A container is drawn by the generic container of each level; a leaf by its own view in \`packages/openui-exact/components/<group>/\`, or by the placeholder until one exists.\n\n${sections.join('\n\n')}\n`;
-  outputs.set(DOCS, formatted(text, DOCS));
+  outputs.set(DOCS, text);
 }
 
 export function generate(): Map<string, string> {
@@ -288,6 +288,7 @@ export function generate(): Map<string, string> {
     libraryOutputs(name, library, outputs);
   viewsOutput(outputs);
   docsOutput(outputs);
+  formatAll(outputs);
   return outputs;
 }
 
