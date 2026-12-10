@@ -5,10 +5,12 @@
 // - pin: apps/demo/exact.mjs records the commit the root package.json pins
 // - gen-library, gen-seam, gen-levels: every generated file matches its
 //   generator (`bun run gen` rewrites them)
+// - shape-order: each shape of shapes.contract adds fields only at its end,
+//   against the merge base with origin/main
 // - poly-lint, poly-fmt: polylint lints and checks the format of every file
 //   but Contract and the vendored ones (poly.toml); `bun run fix` fixes both
-// - contract-fmt: every .contract file of the package and the demo is as
-//   `contract fmt` writes it
+// - contract-fmt: every hand-written .contract file of the package, the demo
+//   and the terminal entry is as `contract fmt` writes it
 // - build: openui-exact's dist/ (JS and declarations)
 // - telemetry: the web bundle imports no React, DOM or Node module, and
 //   lang-core's runtime telemetry sends nothing (tools/check-telemetry.ts)
@@ -16,6 +18,7 @@
 //   type-checks app.ts against the built package; this writes app.contract.d.ts
 // - contract-terminal: apps/terminal/terminal.contract compiles and the
 //   terminal profile admits every view it reaches
+// - cargo-terminal: Clippy finds no warning in apps/terminal's binary
 // - size: the demo's web build stays within its byte budgets (`BUDGET`), and
 //   the heaviest components are named
 // - tsc: TypeScript 7 type-checks the repo's TypeScript, including
@@ -28,14 +31,18 @@
 // - wire: each LibrarySpec file and recording matches its zod schema
 // - links: every relative link and anchor in the docs resolves
 //   (tools/check-links.ts)
-// - pack: an app with openui-exact installed from `bun pm pack` compiles
+// - pack: `bun pm pack` from no dist/ ships dist/index.js and its
+//   declarations, none of the vendored ones; an app with the tarball
+//   installed compiles on the web and as a terminal surface, and a strict
+//   tsc consumer of `openui-exact` type-checks
 import { Glob } from 'bun';
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, relative, resolve } from 'node:path';
 import { LibrarySpecSchema } from '../packages/openui-exact/src/wire/library-spec.ts';
 import { parseRecording } from '../packages/openui-exact/src/wire/recording.ts';
-import { DEMO, PACKAGE, PIN, ROOT, TERMINAL } from './exact.ts';
+import { DEMO, PACKAGE, PIN, ROOT, TERMINAL, contractSources, git } from './exact.ts';
+import { type ContractShape, parseContract } from './gen-seam.ts';
 import { withLock } from './heavy-lock.ts';
 import { lintFile, type Problem } from './oui-lint.ts';
 import { ensureExact } from './pin-exact.ts';
@@ -62,8 +69,8 @@ const DELIBERATE_ERRORS = new Set([
 type Result = { ok: boolean; out: string };
 type Step = [name: string, run: () => Result | Promise<Result>];
 
-function spawn(cmd: string[], cwd = ROOT): Result {
-  const proc = Bun.spawnSync(cmd, { cwd, env, stdio: ['ignore', 'pipe', 'pipe'] });
+function spawn(cmd: string[], cwd = ROOT, extra: Record<string, string | undefined> = {}): Result {
+  const proc = Bun.spawnSync(cmd, { cwd, env: { ...env, ...extra }, stdio: ['ignore', 'pipe', 'pipe'] });
   return { ok: proc.exitCode === 0, out: (proc.stdout.toString() + proc.stderr.toString()).trim() };
 }
 
@@ -83,11 +90,11 @@ function contractBuild(cwd: string): Promise<Result> {
  * reaches: as a terminal surface, what the profile refuses is a `terminal-*`
  * warning, which the binary's build.rs refuses as an error.
  */
-function terminalBuild(): Promise<Result> {
+function terminalBuild(cwd = TERMINAL, launcher = resolve(DEMO, 'exact.mjs')): Promise<Result> {
   return withLock('contract build terminal (check)', () => {
     const result = spawn(
-      [bun, resolve(DEMO, 'exact.mjs'), 'contract', 'build', 'terminal.contract', '--surface', 'terminal', '--json'],
-      TERMINAL,
+      [bun, launcher, 'contract', 'build', 'terminal.contract', '--surface', 'terminal', '--json'],
+      cwd,
     );
     const json = result.out.slice(result.out.lastIndexOf('\n[') + 1);
     let found: { id: string; severity: string; message: string; file?: string; line?: number }[];
@@ -104,12 +111,22 @@ function terminalBuild(): Promise<Result> {
   });
 }
 
+/** Clippy denies every warning in the terminal binary, on the Rust toolchain Exact pins. */
+async function cargoTerminal(): Promise<Result> {
+  const toolchain = await Bun.file(resolve(exact, 'rust-toolchain.toml')).text();
+  const channel = /^channel = "([^"]+)"/m.exec(toolchain)?.[1];
+  if (!channel) return { ok: false, out: `no channel in ${resolve(exact, 'rust-toolchain.toml')}` };
+  return withLock('cargo clippy (terminal, check)', () =>
+    spawn(['cargo', 'clippy', '--all-targets', '--', '-D', 'warnings'], TERMINAL, { RUSTUP_TOOLCHAIN: channel }),
+  );
+}
+
 /**
  * Budgets for the demo's web build, in bytes. Exact expands a component at
  * every use, so a leaf view is compiled once per level (12 times): its plan
  * bytes grow with the depth. Raise a budget only with the numbers in the commit.
  */
-const BUDGET = { plan: 206_000, bundle: 618_000 };
+const BUDGET = { plan: 200_000, bundle: 160_000 };
 
 /** `web-build` prints the plan's bytes (`app.js N B`), the heaviest components and the bundle's bytes. */
 function size(): Promise<Result> {
@@ -132,11 +149,7 @@ async function files(pattern: string, cwd = ROOT): Promise<string[]> {
 }
 
 async function contractFmt(): Promise<Result> {
-  const all = [
-    ...(await files('**/*.contract', PACKAGE)),
-    ...(await files('**/*.contract', DEMO)),
-    ...(await files('*.contract', TERMINAL)),
-  ].filter((f) => !/\/(node_modules|dist|\.exact|target)\//.test(f));
+  const all = contractSources();
   const bad = all.filter((f) => !spawn([bun, resolve(DEMO, 'exact.mjs'), 'contract', 'fmt', '--check', f], DEMO).ok);
   return {
     ok: bad.length === 0,
@@ -149,9 +162,10 @@ async function contractFmt(): Promise<Result> {
 async function ouiLint(): Promise<Result> {
   const problems: Problem[] = [];
   let count = 0;
+  // A shipped recording also refers to no name it never defines.
   for (const file of await files('fixtures/streams/*.jsonl')) {
     count++;
-    problems.push(...(await lintFile(file)));
+    for (const p of await lintFile(file)) problems.push(p.id === 'openui-unresolved' ? { ...p, severity: 'error' } : p);
   }
   // The spec's programs whose expected result lists no error.
   for (const file of await files('fixtures/spec/1.0/*/*/input.oui')) {
@@ -197,14 +211,60 @@ async function wire(): Promise<Result> {
   };
 }
 
-/** Installs the packed package into a copy of the demo, outside the workspace, and compiles it. */
+/**
+ * Each shape of shapes.contract keeps the fields it had on the merge base with
+ * origin/main, in their order, and adds new ones only at its end: Exact
+ * matches a shape's fields by position.
+ */
+async function shapeOrder(): Promise<Result> {
+  const source = 'packages/openui-exact/shapes.contract';
+  const base = git(ROOT, 'merge-base', 'HEAD', 'origin/main');
+  if (!base.ok) return { ok: false, out: 'no merge base with origin/main; run git fetch origin' };
+  const before = git(ROOT, 'show', `${base.out}:${source}`);
+  if (!before.ok) return { ok: true, out: `no ${source} on ${base.out.slice(0, 8)}` };
+  const shapes = (text: string) =>
+    new Map(
+      parseContract(text, source)
+        .decls.filter((d): d is ContractShape => d.kind === 'shape')
+        .map((s) => [s.name, s.fields.map((f) => f.name)]),
+    );
+  const now = shapes(await Bun.file(resolve(ROOT, source)).text());
+  const bad: string[] = [];
+  let count = 0;
+  for (const [name, old] of shapes(before.out)) {
+    const fields = now.get(name);
+    if (!fields) continue;
+    count++;
+    if (old.some((field, i) => fields[i] !== field))
+      bad.push(`${name}: fields were ${old.join(', ')}; now ${fields.join(', ')} (add a field only at the end)`);
+  }
+  return { ok: bad.length === 0, out: bad.length ? bad.join('\n') : `${count} shapes against ${base.out.slice(0, 8)}` };
+}
+
+/**
+ * Packs the package from no dist/ (its `prepack` builds one), checks the
+ * tarball's files, installs it into a copy of the demo outside the workspace,
+ * and compiles both entries: `openui-exact` and `openui-exact/terminal`. A
+ * plain strict tsc consumer then checks that the shipped declarations resolve.
+ */
 async function pack(): Promise<Result> {
   const dir = mkdtempSync(resolve(tmpdir(), 'openui-exact-pack-'));
   try {
+    rmSync(resolve(PACKAGE, 'dist'), { recursive: true, force: true });
     const packed = spawn([bun, 'pm', 'pack', '--destination', dir, '--quiet'], PACKAGE);
     if (!packed.ok) return packed;
     const tarball = readdirSync(dir).find((f) => f.endsWith('.tgz'));
     if (!tarball) return { ok: false, out: 'bun pm pack wrote no tarball' };
+    const listed = spawn(['tar', '-tzf', resolve(dir, tarball)]);
+    if (!listed.ok) return listed;
+    const entries = new Set(listed.out.split('\n'));
+    const missing = ['package/dist/index.js', 'package/dist/src/index.d.ts'].filter((f) => !entries.has(f));
+    const vendored = [...entries].filter((f) => f.startsWith('package/dist/vendor/'));
+    if (missing.length || vendored.length)
+      return {
+        ok: false,
+        out: [...missing.map((f) => `tarball lacks ${f}`), ...vendored.map((f) => `tarball ships ${f}`)].join('\n'),
+      };
     const app = resolve(dir, 'app');
     const modules = resolve(app, 'node_modules');
     mkdirSync(modules, { recursive: true });
@@ -215,7 +275,36 @@ async function pack(): Promise<Result> {
     for (const dep of ['@openuidev', 'zod']) symlinkSync(resolve(ROOT, 'node_modules', dep), resolve(modules, dep));
     for (const file of ['app.contract', 'app.ts', 'app.json', 'exact.mjs'])
       cpSync(resolve(DEMO, file), resolve(app, file));
-    return await contractBuild(app);
+    cpSync(resolve(TERMINAL, 'terminal.contract'), resolve(app, 'terminal.contract'));
+    const web = await contractBuild(app);
+    if (!web.ok) return web;
+    const terminal = await terminalBuild(app, resolve(app, 'exact.mjs'));
+    if (!terminal.ok) return terminal;
+    const consumer = resolve(dir, 'consumer');
+    mkdirSync(consumer);
+    symlinkSync(modules, resolve(consumer, 'node_modules'));
+    await Bun.write(
+      resolve(consumer, 'consumer.ts'),
+      "import * as openui from 'openui-exact';\nexport const names: string[] = Object.keys(openui);\n",
+    );
+    await Bun.write(
+      resolve(consumer, 'tsconfig.json'),
+      JSON.stringify({
+        compilerOptions: {
+          strict: true,
+          noEmit: true,
+          module: 'preserve',
+          moduleResolution: 'bundler',
+          target: 'es2023',
+          lib: ['es2023', 'dom'],
+          types: [],
+          skipLibCheck: false,
+        },
+        files: ['consumer.ts'],
+      }),
+    );
+    const typed = spawn([bin('tsc'), '-p', 'tsconfig.json'], consumer);
+    return typed.ok ? { ok: true, out: `${entries.size} files; web, terminal and tsc consumers compile` } : typed;
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -225,13 +314,15 @@ const steps: Step[] = [
   ['gen-library', () => spawn([bun, 'tools/gen-library.ts', '--check'])],
   ['gen-seam', () => spawn([bun, 'tools/gen-seam.ts', '--check'])],
   ['gen-levels', () => spawn([bun, 'tools/gen-levels.ts', '--check'])],
+  ['shape-order', shapeOrder],
   ['poly-lint', () => spawn([bin('poly'), 'lint', '--quiet', '.'])],
   ['poly-fmt', () => spawn([bin('poly'), 'fmt', '--quiet', '.'])],
   ['contract-fmt', contractFmt],
   ['build', () => spawn([bun, 'run', 'build'])],
   ['telemetry', () => spawn([bun, 'tools/check-telemetry.ts'])],
   ['contract', () => contractBuild(DEMO)],
-  ['contract-terminal', terminalBuild],
+  ['contract-terminal', () => terminalBuild()],
+  ['cargo-terminal', cargoTerminal],
   ['size', size],
   ['tsc', () => spawn([bin('tsc'), '-p', 'tsconfig.json'])],
   [
