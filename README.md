@@ -1,8 +1,8 @@
 # openui-exact
 
-An [OpenUI Lang](https://www.openui.com/docs/openui-lang/syntax) renderer for [Expo Exact](https://github.com/expo/exact). It parses OpenUI Lang while a model streams it and draws the reply as native UI on every Exact host: the DOM on the web, UIKit on iOS, AppKit on macOS, and Material 3 on Android.
+An [OpenUI Lang](https://www.openui.com/docs/openui-lang/syntax) renderer for [Expo Exact](https://github.com/expo/exact). It parses OpenUI Lang while a model streams it and draws the reply as native UI on all five Exact hosts: the DOM on the web, UIKit on iOS and iPadOS, AppKit on macOS, Material 3 on Android, and cells in a terminal (Exact's Rust terminal host).
 
-Expo Exact is not React Native. It is a separate framework from Expo: apps describe their UI in Contract, a typed language compiled ahead of time, and native Rust hosts draw it. There is no React, no JSX, and no virtual DOM. Logic runs in a TypeScript data module (Hermes on native hosts, the browser on the web). See [Exact's README](https://github.com/expo/exact#readme) and its [Contract guide](https://github.com/expo/exact/blob/main/docs/contract-for-humans.md).
+Expo Exact is not React Native, and openui-exact is not a React Native library. Exact is a separate framework from Expo: apps describe their UI in Contract, a typed language compiled ahead of time, and native Rust hosts draw it. There is no React, no JSX, and no virtual DOM. Logic runs in a TypeScript data module (Hermes on native hosts, the browser on the web). See [Exact's README](https://github.com/expo/exact#readme) and its [Contract guide](https://github.com/expo/exact/blob/main/docs/contract-for-humans.md).
 
 openui-exact follows that split. Its views are Contract components in `packages/openui-exact/components/`, and its parser, evaluator and runtime are a TypeScript bridge over [`@openuidev/lang-core`](https://www.npmjs.com/package/@openuidev/lang-core). The package imports no React and no DOM: `bun run check` fails when the web bundle imports React, the DOM or Node (`tools/check-telemetry.ts`), or when a view writes a literal colour, font size or weight (Exact's `no-tells`).
 
@@ -34,9 +34,19 @@ That is about 7.5 minutes from clone to the first stream. Most of it is a one-ti
 
 Without a warm `~/.cargo`, `setup:web` also installs Exact's pinned Rust toolchain and downloads its crates; Exact publishes no prebuilt tools to skip that.
 
+### Check conformance in 30 seconds, with no Rust
+
+The bridge's conformance suite needs only Bun: no Exact clone and no Rust build.
+
+```sh
+bun install && bun test packages/conformance/
+```
+
+It ends with the pass table under [Conformance](#conformance).
+
 ## What to try in the demo
 
-The scenario buttons each start a chat turn that plays a recorded reply. **Dashboard**, **Form**, **Charts**, **Table** and **Edit** are Codex CLI replies in the default library. **Order** is a hand-written program in the spec's fixtures library, and **Gallery** shows every layout and text component.
+The scenario buttons each start a chat turn that plays a recorded reply. **Dashboard**, **Form**, **Charts**, **Table** and **Edit** are Codex CLI replies in the default library. **Travel** is Intelligent UI's Lisbon example, streamed in small chunks. **Order** is a hand-written program in the spec's fixtures library, and **Gallery** shows every layout and text component.
 
 - **Progressive rendering**: any scenario. Dashboard's recording sends its first KPI card at 0.6 s, the revenue chart at 1.3 s, the product table at 1.8 s, and its last button at 2.6 s, and each draws as it lands.
 - **`$state`**: Order. **Pick B** runs `@Set($sel, "b")`, and the card's text reads `$sel`.
@@ -49,7 +59,15 @@ The scenario buttons each start a chat turn that plays a recorded reply. **Dashb
 
 ### Live mode (optional)
 
-To ask a model yourself, put `AI_GATEWAY_API_KEY` (and optionally `AI_GATEWAY_MODEL`) in `.env.local`, as `.env.schema` describes, and start the demo with [varlock](https://varlock.dev): `varlock run -- bun run dev`. The demo then shows a prompt box, and the replay server forwards each turn to Vercel AI Gateway. [`docs/agents/dev-runtime.md`](docs/agents/dev-runtime.md#live-mode-and-recordings) has the details.
+To ask a model yourself, give the replay server a key for an OpenAI-compatible API. It reads the first one set:
+
+| Key                  | Model (default)                              | URL (default)                                   |
+| -------------------- | -------------------------------------------- | ----------------------------------------------- |
+| `AI_GATEWAY_API_KEY` | `AI_GATEWAY_MODEL` (`google/gemini-3-flash`) | Vercel AI Gateway                               |
+| `OPENUI_API_KEY`     | `OPENUI_MODEL` (`gpt-5-mini`)                | `OPENUI_BASE_URL` (`https://api.openai.com/v1`) |
+| `OPENAI_API_KEY`     | `OPENAI_MODEL` (`gpt-5-mini`)                | `OPENAI_BASE_URL` (`https://api.openai.com/v1`) |
+
+Export the key in your shell and run `bun run dev`, or put it in `.env.local`, as `.env.schema` describes, and start the demo with [varlock](https://varlock.dev): `varlock run -- bun run dev`. The demo then shows a prompt box and a **Live** switch, and the replay server forwards each turn with the default library's system prompt. In live mode the picker offers only the scenarios with a prompt. [`docs/agents/dev-runtime.md`](docs/agents/dev-runtime.md#live-mode-and-recordings) has the details.
 
 ## Native hosts: iOS, Android and macOS
 
@@ -114,13 +132,11 @@ cd <your app> && bun add <path to>/openui-exact-0.1.0.tgz
 An app holds three things for one reply: a resource that streams the text, a resource the bridge answers with the page, and a queued mutation for presses and edits. `app.contract`:
 
 ```text
-use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, ActionKind from "openui-exact"
+// `kind` types the action's kind, so app.ts sees "press" | "edit" rather than a string.
+use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact"
 
 routes nav
   home "/"
-
-// Types the action's kind, so app.ts sees "press" | "edit" rather than a string.
-fn kind(k: ActionKind): ActionKind = k
 
 component Reply
   // The reply as it streams: server-sent events whose data is {"t": "<chunk>"}.
@@ -143,19 +159,23 @@ import { createOpenUIBridge, defaultLibrary } from 'openui-exact';
 import type { Answer, Sources } from './app.contract.d.ts';
 
 export const grants = 'net.fetch http://127.0.0.1:4350';
+// Exact refuses a native data-module turn over 100 ms; a long reply on a slow phone may need more.
+export const turnBudgets = { openuiView: 400, openuiAct: 400 } as const;
 
 const bridge = createOpenUIBridge({ library: defaultLibrary });
 const sources: Sources = { ...bridge.sources };
 export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native);
 ```
 
-This pair compiles with `bun exact.mjs contract build app.contract` against the packed package. The URL plays the demo's Dashboard recording from the replay server that `bun run dev` starts; point it at your own server of OpenUI Lang chunks.
+This pair compiles with `bun exact.mjs contract build app.contract` against the packed package.
+
+A resource keeps its last answer while a new request is in flight, so an app that starts a new stream (a new `run`) reads the old one's text until the new one answers. Guard it with `current(program)`, as `apps/demo/app.contract` does: `derive stream = current(program) ? program : OpenUIStream(text="", done=false, chunks=0, error="")`. The URL plays the demo's Dashboard recording from the replay server that `bun run dev` starts; point it at your own server of OpenUI Lang chunks.
 
 `OpenUIRenderer` draws one reply and runs its clock (Timers, refreshing queries). A chat that draws several replies in a `for` uses `OpenUIReply` instead, since Exact refuses a task under a `for`, and runs the clock in its root: every 1000 ms while `ui.ticking`, `edit("", "tick")`; every 100 ms while `ui.loading`, `edit("", "refresh")`. `apps/demo/app.contract` does this.
 
 To add components, `extendLibrary(defaultLibrary, { id, components: { add: [...] } })` takes lang-core `defineComponent`s or JSON specs, each with an adapter. `apps/demo/app.ts` extends the fixtures library with a `Note` component.
 
-- [docs/components.md](docs/components.md): the 51 components of the default library and the 12 of the spec's fixtures library, with their signatures.
+- [docs/components.md](docs/components.md): the 51 components of the default library and the 12 of the spec's fixtures library, with their signatures. The default library is OpenUI's Intelligent UI catalog with every one of its functions and every component but five that need a web view or a web animation (YouTube, HtmlView, Math, Flashcard, Celebration), plus Tabs and Accordion.
 - [docs/prompting.md](docs/prompting.md): the system prompt, and how to check what a model writes.
 - `bun run prompt default` prints the default library's system prompt. Bare `bun run prompt` prints the fixtures library's.
 
@@ -186,16 +206,16 @@ Each chunk runs the bridge once. It returns a flat table of nodes, keyed by a st
 | `level1`                 | 59   | 0      | 0      |
 | `level2`                 | 12   | 0      | 0      |
 | `message` (protocol)     | 20   | 0      | 0      |
-| `oracle-fixtures`        | 73   | 1      | 0      |
+| `oracle-fixtures`        | 75   | 1      | 0      |
 | `oracle-kotlin`          | 29   | 0      | 0      |
 | `iui-examples`           | 66   | 0      | 0      |
 | `iui-replay`             | 59   | 0      | 0      |
 | `iui-prompt`, `iui-spec` | 10   | 0      | 0      |
 | `prompt`                 | 9    | 0      | 0      |
-| `sse`                    | 16   | 0      | 0      |
+| `sse`                    | 18   | 0      | 0      |
 | `wenod-spec_1_1`         | 12   | 0      | 0      |
 | `wenod-hostile`          | 8    | 0      | 0      |
-| Total                    | 373  | 1      | 0      |
+| Total                    | 377  | 1      | 0      |
 
 - **Level 1 and Level 2**: every program, validation and interaction fixture of `spec/fixtures/1.0`.
 - **Differential oracle**: at every chunk boundary of every fixture and recording, the streamed snapshot equals a fresh parse of the same prefix, and the bridge's parse equals lang-core's. One case is a known upstream failure: `oracle-fixtures:evaluation/004-duplicate-later-wins`, where lang-core 1.2.1's streaming parser counts a redefined statement twice (`packages/conformance/expected-failures.json`).
@@ -241,9 +261,7 @@ The web host has no live frame reading.
 
 ## Known gaps
 
-- The Travel recording (`fixtures/streams/travel.jsonl`) plays from the replay server, but the demo's picker has no button for it.
 - At the largest text size, a segmented control's labels do not fit.
-- Exact's `verify` reports a `lower-key-position` finding on the Select view that is a false positive.
 - One Timer statement used twice (`root = Col([t, t])`) shares one running state through flatten's repeat memo. Two Timer statements run apart.
 - An `@Each` row keeps its old text when its item changes from `null` to `1e309`, or to a value that looks like a `StateRef`: the repeat memo reads both as the same JSON.
 - On iOS, a Popover's text is clipped at the largest text size.
