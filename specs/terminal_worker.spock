@@ -1,0 +1,510 @@
+// Formal model of the terminal worker data source (apps/terminal/src/worker.rs)
+// paired with the Bun NDJSON worker (apps/terminal/worker.ts).
+//
+// Source mapping:
+//   - apps/terminal/src/worker.rs:
+//       Phase { Streaming { sent }, Settled { sent, answered }, Failed(String), Closing }
+//       State { shown, seen, phase }
+//       Shared::{ fail, close, record_sent, is_settled, on_view }
+//       read_stdout(), Worker::{ cache, view, act, drop }
+//   - apps/terminal/worker.ts:
+//       play() emits streaming views, one final `streaming: false` view, then
+//       run() awaits play() and emits exactly one `streaming: false` view per stdin action.
+//
+// Safety and progress properties verified:
+//   1. no_stale_view_in_flight / cache_frozen_while_in_flight:
+//      view() never populates cache with or returns a stale pre-action snapshot while
+//      Phase::Settled { sent, answered } has answered < sent (covers both cache == None
+//      and cache == Some(...)).
+//   2. failed_is_sticky (step property):
+//      once Phase::Failed(reason) is entered, later stdout lines, EOF, or stdin errors
+//      never overwrite the first failure reason or leave Failed.
+//   3. closing_is_sticky (step property):
+//      once Drop enters Phase::Closing, worker stdout closing or corrupting during
+//      shutdown never transitions to Phase::Failed.
+//   4. settled_cache_can_advance (branching-time property):
+//      whenever Phase::Settled { sent, answered } has answered == sent and a snapshot
+//      was shown, cache either already matches shown or can advance to match shown in
+//      one step (no permanent stall).
+//   5. answered_within_sent / seen_monotonic: protocol counter bounds.
+
+const MAX_STREAM_LINES: Int;
+const MAX_ACTIONS: Int;
+const MAX_SEEN: Int;
+
+type StreamBudget = 0..=MAX_STREAM_LINES;
+type Count = 0..=MAX_ACTIONS;
+type Seen = 0..=MAX_SEEN;
+
+// Bug injection toggles (all false in the clean model; each enabled in one negative-test model
+// to prove that the corresponding property catches the bug it prevents).
+const BUG_EMPTY_CACHE_FALLS_THROUGH: Bool;
+const BUG_POPULATED_CACHE_ADVANCES: Bool;
+const BUG_FAIL_OVERWRITES: Bool;
+const BUG_CLOSING_ALLOWS_FAIL: Bool;
+const BUG_STALL_CACHE_ADVANCE: Bool;
+
+// Distinct failure reasons reported by worker.rs (lines 246, 263, 265, 267, 482).
+type FailReason =
+    | CorruptJson
+    | EarlyEof
+    | SettledEof
+    | StderrLine
+    | StdinError
+
+// Mirrors `enum Phase` in apps/terminal/src/worker.rs:36-45.
+type Phase =
+    | Streaming { sent: Count }
+    | Settled { sent: Count, answered: Count }
+    | Failed(FailReason)
+    | Closing
+
+// Mirrors `Worker.cache: Option<(u64, bool, Value)>` in apps/terminal/src/worker.rs:280.
+struct CacheEntry {
+    seen: Seen,
+    is_failed: Bool,
+}
+
+struct State {
+    // Shared::phase (worker.rs:139)
+    phase: Phase,
+    // Shared::shown.is_some() (worker.rs:136)
+    has_shown: Bool,
+    // Shared::seen (worker.rs:138): bumped each time a snapshot is published to `shown`
+    seen: Seen,
+    // Worker::cache (worker.rs:280)
+    cache: Option<CacheEntry>,
+    // Bounded worker.ts emission state
+    stream_lines_left: StreamBudget,
+    worker_settled: Bool,
+    worker_pending: Count,
+    // Worker pipe state
+    stdin_open: Bool,
+    stdout_open: Bool,
+    // Ghost flag: set true if view() decodes/returns a stale pre-action snapshot while answered < sent
+    stale_view_served: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: Streaming { sent: 0 },
+            has_shown: false,
+            seen: 0,
+            cache: None,
+            stream_lines_left: MAX_STREAM_LINES,
+            worker_settled: false,
+            worker_pending: 0,
+            stdin_open: true,
+            stdout_open: true,
+            stale_view_served: false,
+        }
+    }
+
+    // True specification predicate for worker.rs:418: Phase::Settled { sent, answered } if answered < sent.
+    fn true_in_flight(self) -> Bool {
+        match self.phase {
+            Settled { sent, answered } => answered < sent,
+            _ => false,
+        }
+    }
+
+    // Implementation predicate (with optional off-by-one bug `answered <= sent`).
+    fn gated_in_flight(self) -> Bool {
+        match self.phase {
+            Settled { sent, answered } =>
+                if BUG_STALL_CACHE_ADVANCE { answered <= sent } else { answered < sent },
+            _ => false,
+        }
+    }
+
+    fn is_failed(self) -> Bool {
+        match self.phase {
+            Failed(_) => true,
+            _ => false,
+        }
+    }
+
+    fn is_settled(self) -> Bool {
+        match self.phase {
+            Settled { .. } => true,
+            _ => false,
+        }
+    }
+
+    // Mirrors Shared::fail() (worker.rs:166-175).
+    fn fail_phase(self, reason: FailReason) -> Phase {
+        match self.phase {
+            Failed(prev) => if BUG_FAIL_OVERWRITES { Failed(reason) } else { Failed(prev) },
+            Closing => if BUG_CLOSING_ALLOWS_FAIL { Failed(reason) } else { Closing },
+            _ => Failed(reason),
+        }
+    }
+
+    fn cache_matches_shown(self) -> Bool {
+        match self.cache {
+            Some(c) => c.seen == self.seen && c.is_failed == self.is_failed(),
+            None => false,
+        }
+    }
+
+    fn settled_needs_cache_update(self) -> Bool {
+        match self.phase {
+            Settled { sent, answered } =>
+                answered == sent && self.has_shown && !self.cache_matches_shown(),
+            _ => false,
+        }
+    }
+
+    // worker.ts:51,56 -> read_stdout() -> Shared::on_view(streaming = true) (worker.rs:196-205)
+    action stdout_streaming_view(self) -> State {
+        require self.stdout_open && !self.worker_settled && self.stream_lines_left > 0;
+        let next_left = self.stream_lines_left - 1;
+        match self.phase {
+            Streaming { .. } => Self {
+                ..self,
+                has_shown: true,
+                seen: self.seen + 1,
+                stream_lines_left: next_left,
+            },
+            Failed(_) => Self { ..self, stream_lines_left: next_left },
+            Closing => Self { ..self, stream_lines_left: next_left },
+            Settled { .. } => Self { ..self, stream_lines_left: next_left },
+        }
+    }
+
+    // worker.ts:58 -> read_stdout() -> Shared::on_view(streaming = false) (worker.rs:199-205)
+    // Transitions Streaming { sent } -> Settled { sent, answered: 0 } and publishes shown.
+    action stdout_settled_view(self) -> State {
+        require self.stdout_open && !self.worker_settled;
+        match self.phase {
+            Streaming { sent } => Self {
+                ..self,
+                phase: Settled { sent, answered: 0 },
+                has_shown: true,
+                seen: self.seen + 1,
+                worker_settled: true,
+            },
+            Failed(_) => Self { ..self, worker_settled: true },
+            Closing => Self { ..self, worker_settled: true },
+            Settled { .. } => Self { ..self, worker_settled: true },
+        }
+    }
+
+    // worker.ts:89 -> read_stdout() -> Shared::on_view(streaming = false) (worker.rs:206-217)
+    // Increments answered; publishes shown only once answered >= sent.
+    action stdout_action_reply(self) -> State {
+        require self.stdout_open && self.worker_settled && self.worker_pending > 0;
+        let next_pending = self.worker_pending - 1;
+        match self.phase {
+            Settled { sent, answered } => {
+                let next_answered = answered + 1;
+                if next_answered >= sent {
+                    Self {
+                        ..self,
+                        phase: Settled { sent, answered: next_answered },
+                        has_shown: true,
+                        seen: self.seen + 1,
+                        worker_pending: next_pending,
+                    }
+                } else {
+                    Self {
+                        ..self,
+                        phase: Settled { sent, answered: next_answered },
+                        worker_pending: next_pending,
+                    }
+                }
+            },
+            Failed(_) => Self { ..self, worker_pending: next_pending },
+            Closing => Self { ..self, worker_pending: next_pending },
+            Streaming { .. } => Self { ..self, worker_pending: next_pending },
+        }
+    }
+
+    // worker.rs:245-251, 260, 270 -- ViewHeader::parse fails on corrupt JSON line.
+    // Keeps last complete shown snapshot and calls Shared::fail(CorruptJson).
+    action stdout_corrupt_json(self) -> State {
+        require self.stdout_open;
+        Self {
+            ..self,
+            phase: self.fail_phase(CorruptJson),
+            stdout_open: false,
+        }
+    }
+
+    // worker.rs:235, 260-270 -- stdout hits clean EOF (Ok(0)).
+    // Picks stderr line if present, else SettledEof (if is_settled()) or EarlyEof.
+    action stdout_eof(self) -> State {
+        require self.stdout_open;
+        let has_stderr = one_of({false, true});
+        let reason = if has_stderr {
+            StderrLine
+        } else if self.is_settled() {
+            SettledEof
+        } else {
+            EarlyEof
+        };
+        Self {
+            ..self,
+            phase: self.fail_phase(reason),
+            stdout_open: false,
+        }
+    }
+
+    // worker.rs:239-241, 260-270 -- worker died mid-write (line without trailing '\n').
+    // Keeps the last complete shown view and reports stderr or EarlyEof/SettledEof.
+    action stdout_midline_eof(self) -> State {
+        require self.stdout_open;
+        let has_stderr = one_of({false, true});
+        let reason = if has_stderr {
+            StderrLine
+        } else if self.is_settled() {
+            SettledEof
+        } else {
+            EarlyEof
+        };
+        Self {
+            ..self,
+            phase: self.fail_phase(reason),
+            stdout_open: false,
+        }
+    }
+
+    // worker.rs:464-476 -- Worker::act() writes action to stdin and calls Shared::record_sent().
+    action act_send(self) -> State {
+        require self.stdin_open;
+        match self.phase {
+            Streaming { sent } => {
+                require sent < MAX_ACTIONS;
+                Self {
+                    ..self,
+                    phase: Streaming { sent: sent + 1 },
+                    worker_pending: self.worker_pending + 1,
+                }
+            },
+            Settled { sent, answered } => {
+                require sent < MAX_ACTIONS;
+                Self {
+                    ..self,
+                    phase: Settled { sent: sent + 1, answered },
+                    worker_pending: self.worker_pending + 1,
+                }
+            },
+            _ => {
+                require false;
+                Self { ..self }
+            },
+        }
+    }
+
+    // worker.rs:475-485 -- Worker::act() fails to write to stdin (or stdin is None)
+    // and calls Shared::fail(StdinError).
+    action act_write_error(self) -> State {
+        require self.phase != Closing;
+        Self {
+            ..self,
+            phase: self.fail_phase(StdinError),
+            stdin_open: false,
+        }
+    }
+
+    // worker.rs:411-462 -- Worker::view() decodes or holds cached snapshot.
+    action view(self) -> State {
+        require self.phase != Closing;
+        let truly_in_flight = self.true_in_flight();
+        let gated_in_flight = self.gated_in_flight();
+        let failed = self.is_failed();
+        if gated_in_flight {
+            match self.cache {
+                Some(c) => if BUG_POPULATED_CACHE_ADVANCES && !(c.seen == self.seen && !c.is_failed) {
+                    // Bug: advances a populated cache to a newer pre-action shown snapshot.
+                    Self {
+                        ..self,
+                        cache: Some(CacheEntry { seen: self.seen, is_failed: false }),
+                        stale_view_served: self.stale_view_served || (truly_in_flight && self.has_shown),
+                    }
+                } else {
+                    // worker.rs:429-431: holds existing cached value without touching cache.
+                    Self { ..self }
+                },
+                None => if BUG_EMPTY_CACHE_FALLS_THROUGH {
+                    // Bug: falls through when cache is None, decoding and caching stale shown.
+                    Self {
+                        ..self,
+                        cache: Some(CacheEntry { seen: self.seen, is_failed: false }),
+                        stale_view_served: self.stale_view_served || (truly_in_flight && self.has_shown),
+                    }
+                } else {
+                    // worker.rs:432-434: returns streaming fallback without touching cache.
+                    Self { ..self }
+                },
+            }
+        } else if self.cache_matches_shown() {
+            // worker.rs:436-440: cache hit for (seen, is_failed).
+            Self { ..self }
+        } else {
+            // worker.rs:445-461: decodes shown (or fallback) and updates cache.
+            Self {
+                ..self,
+                cache: Some(CacheEntry { seen: self.seen, is_failed: failed }),
+                stale_view_served: self.stale_view_served || (truly_in_flight && self.has_shown),
+            }
+        }
+    }
+
+    // worker.rs:490-497 -- Worker::drop() calls Shared::close() and closes stdin.
+    // stdout_open may remain true until the reader thread observes EOF.
+    action drop_close(self) -> State {
+        require self.phase != Closing;
+        let next_phase = match self.phase {
+            Failed(r) => Failed(r),
+            _ => Closing,
+        };
+        Self {
+            ..self,
+            phase: next_phase,
+            stdin_open: false,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.stdout_streaming_view(),
+            self.stdout_settled_view(),
+            self.stdout_action_reply(),
+            self.stdout_corrupt_json(),
+            self.stdout_eof(),
+            self.stdout_midline_eof(),
+            self.act_send(),
+            self.act_write_error(),
+            self.view(),
+            self.drop_close(),
+        }
+    }
+
+    // --- Safety Invariants ---
+
+    // 1. view() never populates cache with or returns a stale pre-action snapshot while
+    //    answered < sent (covers both cache == None and cache == Some(...)).
+    fn no_stale_view_in_flight(self) -> Bool {
+        !self.stale_view_served
+    }
+
+    // 2. Protocol counter bound: answered never exceeds sent while Settled.
+    fn answered_within_sent(self) -> Bool {
+        match self.phase {
+            Settled { sent, answered } => answered <= sent,
+            _ => true,
+        }
+    }
+
+    // --- Step Properties ---
+
+    // 3. While answered < sent, cache is never modified (neither populated from None nor
+    //    advanced from an older Some(...) entry).
+    fn cache_frozen_while_in_flight(self, next: State) -> Bool {
+        self.true_in_flight() ==> next.cache == self.cache
+    }
+
+    // 4. Phase::Failed is sticky: later stdout/EOF/stdin events never overwrite the first
+    //    failure reason or transition back to Streaming/Settled/Closing.
+    fn failed_is_sticky(self, next: State) -> Bool {
+        match self.phase {
+            Failed(r) => next.phase == Failed(r),
+            _ => true,
+        }
+    }
+
+    // 5. Phase::Closing never transitions to Failed when worker stdout closes on shutdown.
+    fn closing_is_sticky(self, next: State) -> Bool {
+        match self.phase {
+            Closing => next.phase == Closing,
+            _ => true,
+        }
+    }
+
+    // 6. State.seen is monotonic.
+    fn seen_monotonic(self, next: State) -> Bool {
+        next.seen >= self.seen
+    }
+
+    // --- Branching-Time Progress Property ---
+
+    // 7. No permanent stall: whenever Phase::Settled { sent, answered } has answered == sent
+    //    and a snapshot was shown, cache either already matches shown or can advance to match
+    //    shown in one state-changing step (view()).
+    fn settled_cache_can_advance() -> Temporal {
+        always(State::settled_needs_cache_update ==> possibly_next(State::cache_matches_shown))
+    }
+}
+
+// Clean model verifying all safety invariants, step properties, and no-stall progress.
+model worker_safe {
+    const MAX_STREAM_LINES = 1;
+    const MAX_ACTIONS = 3;
+    const MAX_SEEN = 5;
+    const BUG_EMPTY_CACHE_FALLS_THROUGH = false;
+    const BUG_POPULATED_CACHE_ADVANCES = false;
+    const BUG_FAIL_OVERWRITES = false;
+    const BUG_CLOSING_ALLOWS_FAIL = false;
+    const BUG_STALL_CACHE_ADVANCE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_stale_view_in_flight,
+        State::answered_within_sent,
+    ];
+    step_properties = [
+        State::cache_frozen_while_in_flight,
+        State::failed_is_sticky,
+        State::closing_is_sticky,
+        State::seen_monotonic,
+    ];
+    properties = [State::settled_cache_can_advance];
+    deadlock = false;
+}
+
+// Negative test 1: falling through on cache == None while answered < sent caches a stale view.
+model bug_empty_cache_decodes_stale {
+    ..worker_safe;
+    const MAX_ACTIONS = 2;
+    const MAX_SEEN = 4;
+    const BUG_EMPTY_CACHE_FALLS_THROUGH = true;
+    expect = invariant(State::no_stale_view_in_flight);
+}
+
+// Negative test 2: advancing a populated cache while answered < sent overwrites cache with stale view.
+model bug_populated_cache_overwrites_stale {
+    ..worker_safe;
+    const MAX_ACTIONS = 2;
+    const MAX_SEEN = 4;
+    const BUG_POPULATED_CACHE_ADVANCES = true;
+    expect = invariant(State::no_stale_view_in_flight);
+}
+
+// Negative test 3: letting fail() overwrite an existing Failed(reason) violates failed_is_sticky.
+model bug_fail_overwrites_reason {
+    ..worker_safe;
+    const MAX_ACTIONS = 2;
+    const MAX_SEEN = 4;
+    const BUG_FAIL_OVERWRITES = true;
+    expect = step_property(State::failed_is_sticky);
+}
+
+// Negative test 4: letting stdout EOF transition Closing -> Failed violates closing_is_sticky.
+model bug_closing_becomes_failed {
+    ..worker_safe;
+    const MAX_ACTIONS = 2;
+    const MAX_SEEN = 4;
+    const BUG_CLOSING_ALLOWS_FAIL = true;
+    expect = step_property(State::closing_is_sticky);
+}
+
+// Negative test 5: off-by-one `answered <= sent` stalls cache advancement once settled.
+model bug_settled_cache_stall {
+    ..worker_safe;
+    const MAX_ACTIONS = 2;
+    const MAX_SEEN = 4;
+    const BUG_STALL_CACHE_ADVANCE = true;
+    expect = property(State::settled_cache_can_advance);
+}

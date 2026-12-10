@@ -1,0 +1,470 @@
+// Formal model of OpenUIBridge + OpenUIRuntime per-session lifecycle.
+//
+// Source mapping:
+//   - packages/openui-exact/src/bridge/bridge.ts:
+//       Session { epoch, queue, actingEpoch, actionErrors, merged, done, snapshot }
+//       freshInteractiveState(), render(), update(), formPasses(), runAct(),
+//       bridge.view(), bridge.act(), bridge.forget()
+//   - packages/openui-exact/src/runtime/runtime.ts:
+//       OpenUIRuntime { peekErrors(), takeErrors(), step(), exportState(), adopt() }
+//
+// Execution model:
+//   JavaScript runs each synchronous turn to completion without preemption.
+//   In runAct() (bridge.ts:672-755), lines 696-733 execute atomically up to
+//   `await s.runtime.step(...)` (yielding at Suspended), where external view(),
+//   stream reset, base switch, forget(), or queued act() calls may interleave
+//   before act_resume() continues at line 734.
+//
+// Safety properties verified:
+//   1. single_active_act: at most one runAct() body executes at a time on a session (s.queue).
+//   2. no_stale_commit: no stale act() (launchEpoch < session.epoch) ever commits a state
+//      mutation or writes actionErrors into the new epoch (guards at bridge.ts:696 and 734).
+//   3. no_lost_action_errors: an interleaved view() or formPasses() rerender during an active
+//      act() never drains or loses pending runtime/action errors (s.actingEpoch === s.epoch
+//      selects peekErrors() over takeErrors() at bridge.ts:528).
+//   4. no_stale_base_state: switching base (or moving from standalone to a base) never retains
+//      uncommitted state from the previous base (freshInteractiveState() + runtime.adopt()).
+//   5. acting_epoch_matches_active: Session.actingEpoch tracks the exact executing act's epoch.
+//   6. epoch_monotonic (step property): Session.epoch never decreases.
+
+type ActId;
+
+const MAX_EPOCH: Int;
+type Epoch = 0..=MAX_EPOCH;
+
+// Bug injection toggles (all false in the clean model; each enabled in one negative-test model
+// to prove that the corresponding invariant fails when the guard is removed).
+const BUG_SKIP_QUEUE: Bool;
+const BUG_SKIP_ENTRY_EPOCH_CHECK: Bool;
+const BUG_SKIP_RESUME_EPOCH_CHECK: Bool;
+const BUG_VIEW_DRAINS_ERRORS: Bool;
+const BUG_SKIP_FRESH_ON_BASE_SWITCH: Bool;
+
+// Which base message the session is currently editing (NoBase = standalone message).
+type BaseId = | NoBase | BaseA | BaseB
+
+// Per-caller lifecycle of a bridge.act() invocation.
+type ActPhase =
+    | Idle
+    | Queued { launch_epoch: Epoch }
+    | Suspended { launch_epoch: Epoch, emitted_err: Bool }
+    | Done
+
+struct State {
+    // Session.epoch (bridge.ts:202): monotonic counter bumped on stream reset,
+    // base switch (freshInteractiveState), and forget().
+    epoch: Epoch,
+    // Session.done (bridge.ts:180): true once the current stream ended.
+    done: Bool,
+    // True once the session has rendered or received content (snapshot !== null || content !== '').
+    has_rendered: Bool,
+    // True after bridge.forget(message) deletes the session from `sessions`.
+    forgotten: Bool,
+    // Session.merged?.base (bridge.ts:188): NoBase for standalone, BaseA/BaseB for edits.
+    merged: BaseId,
+    // Which base(s) have state or uncommitted mutations present in Session.runtime.
+    runtime_origins: Set<BaseId>,
+    // Session.actingEpoch (bridge.ts:206): epoch of the currently executing runAct(), or None.
+    acting_epoch: Option<Epoch>,
+    // Whether Session.runtime's internal `errors` buffer (runtime.ts:162) holds pending errors.
+    pending_runtime_errors: Bool,
+    // Whether Session.actionErrors (bridge.ts:186) holds errors from the last completed action.
+    action_errors: Bool,
+    // Pending callers waiting in Session.queue (bridge.ts:204, 805-813).
+    queue: Seq<ActId>,
+    // Lifecycle phase of each act() caller.
+    acts: Map<ActId, ActPhase>,
+    // Ghost flags: set if an invariant-breaking write occurs in a bug model.
+    stale_state_commit: Bool,
+    stale_error_write: Bool,
+    lost_action_error: Bool,
+}
+
+fn is_active_phase(p: ActPhase) -> Bool {
+    match p {
+        Suspended { .. } => true,
+        _ => false,
+    }
+}
+
+impl State {
+    action init() -> State {
+        State {
+            epoch: 0,
+            done: false,
+            has_rendered: false,
+            forgotten: false,
+            merged: NoBase,
+            runtime_origins: {},
+            acting_epoch: None,
+            pending_runtime_errors: false,
+            action_errors: false,
+            queue: [],
+            acts: { a -> Idle for a: ActId },
+            stale_state_commit: false,
+            stale_error_write: false,
+            lost_action_error: false,
+        }
+    }
+
+    fn any_act_active(self) -> Bool {
+        any a: ActId { is_active_phase(self.acts[a]) }
+    }
+
+    // bridge.ts:528 -- render() error draining rule:
+    //   const runtimeErrors = s.actingEpoch === s.epoch
+    //     ? s.runtime.peekErrors()
+    //     : s.runtime.takeErrors();
+    // render() also produces local renderErrors (bridge.ts:457), which never touch s.actionErrors.
+    fn pending_after_render(self, target_epoch: Epoch) -> Bool {
+        if !BUG_VIEW_DRAINS_ERRORS && self.acting_epoch == Some(target_epoch) {
+            self.pending_runtime_errors
+        } else {
+            false
+        }
+    }
+
+    // bridge.ts:628-656 -- update() streaming or completing a standalone message.
+    // Re-creates a session if previously forgotten (preserving the monotonic epoch).
+    action view_stream(self) -> State {
+        require self.forgotten || !self.done;
+        let finish_stream = one_of({false, true});
+        Self {
+            ..self,
+            forgotten: false,
+            has_rendered: true,
+            done: finish_stream,
+            pending_runtime_errors: self.pending_after_render(self.epoch),
+        }
+    }
+
+    // bridge.ts:526-538, 393-399 -- interleaved bridge.view() (unchanged text/done)
+    // or formPasses() calling rerender() while an act() is active.
+    action view_render(self) -> State {
+        require self.has_rendered && !self.forgotten;
+        Self {
+            ..self,
+            pending_runtime_errors: self.pending_after_render(self.epoch),
+        }
+    }
+
+    // bridge.ts:633-639 -- update() starts a new stream for the same message:
+    // bumps s.epoch += 1; typed values and state stay; renders at the new epoch.
+    action view_stream_reset(self) -> State {
+        require self.has_rendered && !self.forgotten;
+        require self.epoch < MAX_EPOCH;
+        let next_epoch = self.epoch + 1;
+        let finish_stream = one_of({false, true});
+        Self {
+            ..self,
+            epoch: next_epoch,
+            done: finish_stream,
+            pending_runtime_errors: self.pending_after_render(next_epoch),
+        }
+    }
+
+    // bridge.ts:775-792 -- view(message, text, true, base) for an edit patch over `next_base`.
+    // Handles:
+    //   - first edit directly over next_base (adopts base state)
+    //   - switchedBase or hadStandalone (freshInteractiveState() + adopt())
+    //   - revised patch over the same base (keeps edited state, update() bumps epoch)
+    action view_edit_base(self) -> State {
+        require !self.forgotten;
+        let next_base = one_of({BaseA, BaseB});
+        let switched_base = self.merged != NoBase && self.merged != next_base;
+        let had_standalone = self.merged == NoBase && self.has_rendered;
+        let same_base = self.merged == next_base;
+        if switched_base || had_standalone {
+            require self.epoch < MAX_EPOCH;
+            let next_epoch = self.epoch + 1;
+            if BUG_SKIP_FRESH_ON_BASE_SWITCH {
+                // Bug: skips freshInteractiveState(), retaining prior base/standalone state.
+                Self {
+                    ..self,
+                    epoch: next_epoch,
+                    done: true,
+                    has_rendered: true,
+                    merged: next_base,
+                    runtime_origins: self.runtime_origins | {next_base},
+                    pending_runtime_errors: self.pending_after_render(next_epoch),
+                }
+            } else {
+                // freshInteractiveState() resets runtime and actionErrors, bumps epoch;
+                // runtime.adopt(from.exportState()) installs only next_base's state.
+                Self {
+                    ..self,
+                    epoch: next_epoch,
+                    done: true,
+                    has_rendered: true,
+                    merged: next_base,
+                    runtime_origins: {next_base},
+                    pending_runtime_errors: false,
+                    action_errors: false,
+                }
+            }
+        } else if same_base {
+            // Revised patch over the same base: keeps edited state, update() bumps epoch.
+            require self.epoch < MAX_EPOCH;
+            let next_epoch = self.epoch + 1;
+            Self {
+                ..self,
+                epoch: next_epoch,
+                done: true,
+                has_rendered: true,
+                pending_runtime_errors: self.pending_after_render(next_epoch),
+            }
+        } else {
+            // First render of an edit session directly over next_base: adopt() without reset.
+            Self {
+                ..self,
+                done: true,
+                has_rendered: true,
+                merged: next_base,
+                runtime_origins: {next_base},
+                pending_runtime_errors: self.pending_after_render(self.epoch),
+            }
+        }
+    }
+
+    // bridge.ts:817-821 -- forget(message): bumps s.epoch += 1 and removes the session.
+    action forget(self) -> State {
+        require self.has_rendered && !self.forgotten;
+        require self.epoch < MAX_EPOCH;
+        Self {
+            ..self,
+            epoch: self.epoch + 1,
+            done: false,
+            has_rendered: false,
+            forgotten: true,
+            merged: NoBase,
+            runtime_origins: {},
+            pending_runtime_errors: false,
+            action_errors: false,
+        }
+    }
+
+    // bridge.ts:794-815 -- act() captures launch epoch synchronously and appends to s.queue.
+    action enqueue_act(self, a: ActId) -> State {
+        require self.acts[a] == Idle;
+        require self.has_rendered && !self.forgotten;
+        Self {
+            ..self,
+            acts: self.acts.update(a, Queued { launch_epoch: self.epoch }),
+            queue: self.queue.push(a),
+        }
+    }
+
+    // bridge.ts:672-733, runtime.ts:239-261 -- runAct() dequeues once prior queue tail settles,
+    // runs the synchronous turn up to `await s.runtime.step(...)` (setting s.actingEpoch,
+    // clearing s.actionErrors, optionally pushing a runtime error), and suspends.
+    action start_act(self, a: ActId) -> State {
+        require let Queued { launch_epoch } = self.acts[a];
+        require self.queue.len() > 0 && self.queue.head() == a;
+        require BUG_SKIP_QUEUE || !self.any_act_active();
+        let next_queue = self.queue.tail();
+        if !BUG_SKIP_ENTRY_EPOCH_CHECK && launch_epoch != self.epoch {
+            // bridge.ts:696 -- stale queued act aborts without touching state or actionErrors.
+            Self {
+                ..self,
+                queue: next_queue,
+                acts: self.acts.update(a, Done),
+            }
+        } else if !self.done || self.forgotten {
+            // bridge.ts:700 -- controls wait for the stream to end.
+            Self {
+                ..self,
+                queue: next_queue,
+                acts: self.acts.update(a, Done),
+            }
+        } else {
+            // bridge.ts:703, 718, 733 -- sets s.actingEpoch = epoch, clears s.actionErrors,
+            // optionally records a pending runtime error, and yields at await.
+            let emit = one_of({false, true});
+            let is_stale = launch_epoch < self.epoch;
+            Self {
+                ..self,
+                queue: next_queue,
+                acting_epoch: Some(launch_epoch),
+                action_errors: false,
+                pending_runtime_errors: self.pending_runtime_errors || emit,
+                acts: self.acts.update(a, Suspended { launch_epoch, emitted_err: emit }),
+                stale_error_write: self.stale_error_write || is_stale,
+            }
+        }
+    }
+
+    // bridge.ts:734-754 -- runAct() resumes after `await s.runtime.step(...)`.
+    // Re-checks `s.epoch !== epoch` before committing further steps or writing s.actionErrors.
+    action act_resume(self, a: ActId) -> State {
+        require let Suspended { launch_epoch, emitted_err } = self.acts[a];
+        let next_acting = if self.acting_epoch == Some(launch_epoch) {
+            None
+        } else {
+            self.acting_epoch
+        };
+        if !BUG_SKIP_RESUME_EPOCH_CHECK && launch_epoch != self.epoch {
+            // bridge.ts:734-736, 753 -- stale act aborts without mutating state or actionErrors.
+            Self {
+                ..self,
+                acting_epoch: next_acting,
+                acts: self.acts.update(a, Done),
+            }
+        } else {
+            // bridge.ts:741-750 -- commits state mutation, moves runtime.takeErrors() into
+            // s.actionErrors, clears s.actingEpoch, and rerenders.
+            let is_stale = launch_epoch < self.epoch;
+            let lost_err = launch_epoch == self.epoch && emitted_err && !self.pending_runtime_errors;
+            Self {
+                ..self,
+                acting_epoch: next_acting,
+                runtime_origins: self.runtime_origins | {self.merged},
+                action_errors: self.pending_runtime_errors,
+                pending_runtime_errors: false,
+                acts: self.acts.update(a, Done),
+                stale_state_commit: self.stale_state_commit || is_stale,
+                stale_error_write: self.stale_error_write || is_stale,
+                lost_action_error: self.lost_action_error || lost_err,
+            }
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.view_stream(),
+            self.view_render(),
+            self.view_stream_reset(),
+            self.view_edit_base(),
+            self.forget(),
+            any a: ActId {
+                any {
+                    self.enqueue_act(a),
+                    self.start_act(a),
+                    self.act_resume(a),
+                }
+            },
+        }
+    }
+
+    // --- Safety Invariants ---
+
+    // 1. Queue serialization: at most one runAct() body executes at a time on a session.
+    fn single_active_act(self) -> Bool {
+        { a for a: ActId if is_active_phase(self.acts[a]) }.len() <= 1
+    }
+
+    // 2. Epoch isolation: no stale act() (launchEpoch < session.epoch) ever commits a
+    //    state mutation or writes actionErrors into the new epoch.
+    fn no_stale_commit(self) -> Bool {
+        !self.stale_state_commit && !self.stale_error_write
+    }
+
+    // 3. Interleaved view error isolation: an interleaved view() or formPasses() rerender
+    //    during an active act() on the current epoch never drains or loses pending errors.
+    fn no_lost_action_errors(self) -> Bool {
+        !self.lost_action_error
+            && all a: ActId {
+                match self.acts[a] {
+                    Suspended { launch_epoch, emitted_err } =>
+                        (launch_epoch == self.epoch && emitted_err) ==> self.pending_runtime_errors,
+                    _ => true,
+                }
+            }
+    }
+
+    // 4. Clean base-switch adoption: interactive runtime state only belongs to the current base
+    //    (switching bases or moving from standalone never retains prior base state).
+    fn no_stale_base_state(self) -> Bool {
+        all origin in self.runtime_origins {
+            origin == self.merged
+        }
+    }
+
+    // 5. actingEpoch consistency: Session.actingEpoch equals the active act's launchEpoch
+    //    precisely when an act is executing.
+    fn acting_epoch_matches_active(self) -> Bool {
+        match self.acting_epoch {
+            None => !self.any_act_active(),
+            Some(e) => any a: ActId {
+                match self.acts[a] {
+                    Suspended { launch_epoch, .. } => launch_epoch == e,
+                    _ => false,
+                }
+            },
+        }
+    }
+
+    // --- Step Properties ---
+
+    // 6. Session.epoch is monotonic.
+    fn epoch_monotonic(self, next: State) -> Bool {
+        next.epoch >= self.epoch
+    }
+}
+
+// Clean model verifying all safety invariants and step properties across 3 callers and 4 epochs.
+model bridge_safe {
+    type ActId = {a1, a2, a3};
+    const MAX_EPOCH = 3;
+    const BUG_SKIP_QUEUE = false;
+    const BUG_SKIP_ENTRY_EPOCH_CHECK = false;
+    const BUG_SKIP_RESUME_EPOCH_CHECK = false;
+    const BUG_VIEW_DRAINS_ERRORS = false;
+    const BUG_SKIP_FRESH_ON_BASE_SWITCH = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::single_active_act,
+        State::no_stale_commit,
+        State::no_lost_action_errors,
+        State::no_stale_base_state,
+        State::acting_epoch_matches_active,
+    ];
+    step_properties = [State::epoch_monotonic];
+    symmetry = [ActId];
+    deadlock = false;
+}
+
+// Negative test 1: omitting s.queue serialization violates single_active_act.
+model bug_concurrent_act {
+    ..bridge_safe;
+    type ActId = {a1, a2};
+    const MAX_EPOCH = 2;
+    const BUG_SKIP_QUEUE = true;
+    expect = invariant(State::single_active_act);
+}
+
+// Negative test 2: omitting the entry epoch check (bridge.ts:696) lets a stale queued act run.
+model bug_stale_queued_act_starts {
+    ..bridge_safe;
+    type ActId = {a1, a2};
+    const MAX_EPOCH = 2;
+    const BUG_SKIP_ENTRY_EPOCH_CHECK = true;
+    expect = invariant(State::no_stale_commit);
+}
+
+// Negative test 3: omitting the post-await epoch check (bridge.ts:734) lets a resumed act commit.
+model bug_stale_resumed_act_commits {
+    ..bridge_safe;
+    type ActId = {a1, a2};
+    const MAX_EPOCH = 2;
+    const BUG_SKIP_RESUME_EPOCH_CHECK = true;
+    expect = invariant(State::no_stale_commit);
+}
+
+// Negative test 4: calling takeErrors() instead of peekErrors() during an active act loses errors.
+model bug_view_drains_action_errors {
+    ..bridge_safe;
+    type ActId = {a1, a2};
+    const MAX_EPOCH = 2;
+    const BUG_VIEW_DRAINS_ERRORS = true;
+    expect = invariant(State::no_lost_action_errors);
+}
+
+// Negative test 5: skipping freshInteractiveState() on base switch leaks previous base state.
+model bug_base_switch_retains_state {
+    ..bridge_safe;
+    type ActId = {a1, a2};
+    const MAX_EPOCH = 2;
+    const BUG_SKIP_FRESH_ON_BASE_SWITCH = true;
+    expect = invariant(State::no_stale_base_state);
+}
