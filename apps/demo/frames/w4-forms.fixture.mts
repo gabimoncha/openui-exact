@@ -31,5 +31,5 @@ tile = Pressable([Text("Pick Pro")], @Set($plan, "pro"))
 `;
 
 export default {
-  openuiStream: () => ({ text: PROGRAM, done: true, chunks: 1 }),
+  openuiStream: () => ({ text: PROGRAM, done: true, chunks: 1, error: '' }),
 } satisfies Partial<TypeScriptSources>;

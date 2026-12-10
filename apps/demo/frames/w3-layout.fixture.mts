@@ -13,5 +13,5 @@ faq = Accordion([AccordionItem("Is Lisbon walkable?", [Text("Yes, but hilly.", "
 `;
 
 export default {
-  openuiStream: () => ({ text: program, done: true, chunks: 1 }),
+  openuiStream: () => ({ text: program, done: true, chunks: 1, error: '' }),
 } satisfies Partial<TypeScriptSources>;

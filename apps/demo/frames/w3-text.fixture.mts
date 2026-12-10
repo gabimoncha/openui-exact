@@ -16,5 +16,5 @@ media = Image("assets/hills.png", "Green hills by a lake under an evening sky", 
 `;
 
 export default {
-  openuiStream: () => ({ text: program, done: true, chunks: 1 }),
+  openuiStream: () => ({ text: program, done: true, chunks: 1, error: '' }),
 } satisfies Partial<TypeScriptSources>;
