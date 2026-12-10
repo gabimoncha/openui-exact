@@ -8,10 +8,8 @@ import {
   defineComponent,
   extendLibrary,
   fixturesLibrary,
-  foldStreamEvent,
   streamProgram,
   type OpenUIStream,
-  type StreamEvent,
   type OpenUIView,
 } from 'openui-exact';
 import { z } from 'zod';
@@ -164,17 +162,15 @@ const conversation = (path: string) =>
  * status line shows.
  */
 function liveStream(path: string, run: number): Promise<OpenUIStream> | OpenUIStream {
-  const state: OpenUIStream = { text: '', done: false, chunks: 0, error: '' };
-  if (run === 0) return state;
+  if (run === 0) return { text: '', done: false, chunks: 0, error: '' };
   const body = conversation(path);
   const headers: Record<string, string> = { 'content-type': 'application/json' };
   if (LIVE_TOKEN) headers['x-openui-token'] = LIVE_TOKEN;
-  return fetch(`${ORIGIN}/live?run=${run}`, {
+  return streamProgram(`${ORIGIN}/live`, run, {
     method: 'POST',
     headers,
     body: JSON.stringify({ messages: body.messages, edit: body.edit }),
-    exactStream: (event: StreamEvent) => foldStreamEvent(state, event),
-  } as RequestInit) as unknown as Promise<OpenUIStream>;
+  });
 }
 
 /** The live model when the replay server has a gateway key, else ""; no server or an error reads as "". */
