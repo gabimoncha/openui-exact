@@ -132,6 +132,8 @@ type Session = {
   actionErrors: OpenUIError[];
   /** The merged program text for an edit once its stream ended, keyed by the base and the patch it came from. */
   merged: { key: string; text: string } | null;
+  /** While an edit patch streams: the base's snapshot it copied, and that copy with every node disabled. */
+  frozen: { from: OpenUIView; view: OpenUIView } | null;
   /** The runtime's version the snapshot was made at; a later one renders again. */
   rendered: number;
   /** Forms whose submit was refused for a field that failed its rules. */
@@ -442,6 +444,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         snapshot: null,
         actionErrors: [],
         merged: null,
+        frozen: null,
         rendered: -1,
         submitted: new Set(),
         timers: new Map(),
@@ -710,9 +713,18 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       const content = s.framer.push(text, !done);
       if (!base) return update(message, content, done);
       if (!done) {
-        // The previous page stays while the patch streams (language.md §7).
+        // The previous page stays while the patch streams (language.md §7),
+        // its controls disabled as a streaming message's are (§4.6). The copy
+        // is kept, so an unchanged base returns the same object.
         const previous = sessions.get(base)?.snapshot;
-        return previous ?? update(message, '', false);
+        if (!previous) return update(message, '', false);
+        if (s.frozen?.from !== previous) {
+          s.frozen = {
+            from: previous,
+            view: { ...previous, nodes: previous.nodes.map((n) => ({ ...n, disabled: true })) },
+          };
+        }
+        return s.frozen.view;
       }
       const baseProgram = bridge.program(base);
       const key = `${base}\u0000${baseProgram}\u0000${content}`;

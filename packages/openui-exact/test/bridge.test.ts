@@ -318,6 +318,17 @@ describe('edit patches', () => {
     expect(textLabels(bridge.view('e', 't = Text("first")\n', true, 'b'))).toEqual(['first']);
     expect(textLabels(bridge.view('e', 't = Text("second")\n', true, 'b'))).toEqual(['second']);
   });
+
+  // Bug: the base page drawn while its patch streamed kept its controls
+  // enabled, so a press ran on a page about to be replaced.
+  test("the base page shows with its controls disabled while the patch streams, and the base's own view stays live", () => {
+    const bridge = createOpenUIBridge({ library: fixturesLibrary });
+    const base = bridge.view('b', 'root = Stack([go])\ngo = Button("Go", @ToAssistant("go"))\n', true);
+    const streaming = bridge.view('e', 'root = Stack([go', false, 'b');
+    expect(streaming.nodes.every((n) => n.disabled)).toBe(true);
+    expect(bridge.view('e', 'root = Stack([go', false, 'b')).toBe(streaming);
+    expect(base.nodes.some((n) => n.disabled)).toBe(false);
+  });
 });
 
 /** A Stack of ten uses of statement `x`. */
