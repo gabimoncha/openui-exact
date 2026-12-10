@@ -135,7 +135,8 @@ export type OpenUIBridge = {
    * wait for its stream to end. A Timer's node takes the edits "start",
    * "pause", "reset" and "tick"; node "" with "tick" is one second of the
    * host's clock for the whole message (running Timers, refreshing queries),
-   * and with "refresh" renders what queries settled. A press in a form whose
+   * with "refresh" renders what queries settled, and with "retry" fetches the
+   * failed queries again. A press in a form whose
    * fields fail their rules acks `ok: false` once it reaches a step that
    * sends the form on.
    */
@@ -721,9 +722,11 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     s.actingEpoch = epoch;
     try {
       if (kind === 'edit' && node === '') {
-        // The renderer's clock: "tick" is one second; anything else (its
-        // "refresh" while queries load) only renders what settled since.
+        // The renderer's clock: "tick" is one second; "retry" fetches the
+        // failed queries again; anything else (its "refresh" while queries
+        // load) only renders what settled since.
         if (value === 'tick') tick(s);
+        else if (value === 'retry') runtime.retry();
       } else if (kind === 'edit') {
         const field = s.flat.fields.get(node);
         if (!field) return finish({ seq, ok: false, error: `${node} is not a field` });

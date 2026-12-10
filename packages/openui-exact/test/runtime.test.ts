@@ -286,6 +286,56 @@ describe('queries never hold the page', () => {
     expect(ack.error).toContain('card declined');
     expect(bridge.view('m', text, true).events).toEqual([]);
   });
+
+  test('a failed query stays failed until edit("", "retry") fetches it, and only it, again', async () => {
+    // Bug: a failed query had no way back short of a new program, and a retry that refetched every query.
+    const calls: string[] = [];
+    let down = true;
+    const bridge = createOpenUIBridge({
+      library: fixturesLibrary,
+      tools: async (tool) => {
+        calls.push(tool);
+        if (tool === 'flaky' && down) throw new Error('offline');
+        return { n: tool === 'flaky' ? 7 : 3 };
+      },
+    });
+    const text =
+      'root = Stack([Text("a" + a.n), Text("b" + b.n)])\na = Query("flaky", {}, {n: 0})\nb = Query("steady", {}, {n: 0})\n';
+    bridge.view('m', text, true);
+    await turns();
+    const failed = bridge.view('m', text, true);
+    expect(failed.loading).toBe(false);
+    expect(failed.errors.filter((e) => e.source === 'query').map((e) => [e.statementId, e.code])).toEqual([
+      ['a', 'tool-error'],
+    ]);
+    expect(failed.nodes.map((n) => n.label)).toEqual(expect.arrayContaining(['a0', 'b3']));
+    await bridge.act('m', '', 'edit', 'refresh');
+    await turns();
+    expect(calls.toSorted()).toEqual(['flaky', 'steady']);
+
+    down = false;
+    const ack = await bridge.act('m', '', 'edit', 'retry');
+    expect(ack).toEqual({ seq: 0, ok: true, error: '' });
+    await turns();
+    const recovered = bridge.view('m', text, true);
+    expect(calls.toSorted()).toEqual(['flaky', 'flaky', 'steady']);
+    expect(recovered.errors.filter((e) => e.source === 'query')).toEqual([]);
+    expect(recovered.nodes.map((n) => n.label)).toEqual(expect.arrayContaining(['a7', 'b3']));
+
+    // With nothing failed, a retry fetches nothing.
+    await bridge.act('m', '', 'edit', 'retry');
+    await turns();
+    expect(calls).toHaveLength(3);
+  });
+
+  test('a retry waits for the stream to end', async () => {
+    // Bug: a retry while streaming ran queries the program had not finished declaring.
+    const bridge = createOpenUIBridge({ library: fixturesLibrary, tools: async () => ({ n: 1 }) });
+    bridge.view('m', 'root = Stack([Text("" + q.n)])\n', false);
+    const ack = await bridge.act('m', '', 'edit', 'retry');
+    expect(ack.ok).toBe(false);
+    expect(ack.error).toBe('controls wait for the stream to end');
+  });
 });
 
 describe('actions read live state', () => {

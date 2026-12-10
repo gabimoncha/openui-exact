@@ -1,0 +1,32 @@
+// W2 queries on the web host, fixtures library: OpenUIQueryLoading,
+// OpenUIQueryError and OpenUIRetry around a reply whose Query fails, then
+// succeeds once retried.
+answer fetch "http://127.0.0.1:4350/tools/count" with 500 after 200
+answer stream "http://127.0.0.1:4350/stream" with 200
+  event { "t": "root = Stack([Text(\"n\" + q.n)])\nq = Query(\"count\", {}, {n: 0})\n" }
+  event "" name "end" after 100
+
+// Catches: no loading view while a query fetches, a failed query with no
+// error view or no way to fetch it again, a failed query fetched again on its
+// own, and a retry that leaves the error or the defaults shown.
+test "a failed query shows its error, and Try again fetches it once more"
+  tap "demo-stream"
+  clock +100
+  clock data
+  expect tree has "demo-1:loading"
+  expect tree missing "demo-1:query-error"
+  clock +200
+  clock +100
+  expect tree missing "demo-1:loading"
+  expect tree has "demo-1:query-error"
+  expect text "demo-1:root.0" == "n0"
+  expect enabled "demo-1:retry"
+  clock +1000
+  expect fetch "http://127.0.0.1:4350/tools/count" times == 1
+  answer fetch "http://127.0.0.1:4350/tools/count" with 200 { "n": 5 }
+  tap "demo-1:retry"
+  clock data
+  clock +100
+  expect fetch "http://127.0.0.1:4350/tools/count" times == 2
+  expect tree missing "demo-1:query-error"
+  expect text "demo-1:root.0" == "n5"

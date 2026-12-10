@@ -3,7 +3,7 @@
 // replay server (apps/server) plays, or, in live mode, from a model through
 // the server's gateway proxy. `ui` is the bridge's snapshot of the current
 // reply; a press or an edit goes back to the bridge through `acted`.
-use OpenUIReply, OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact"
+use OpenUIReply, OpenUIQueryLoading, OpenUIQueryError, OpenUIRetry, OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact"
 
 routes nav
   home "/"
@@ -338,6 +338,15 @@ component Demo
                         // an archived edit that never finished leaves its base shown above.
                         if !edited.includes(t.message) and (t.base == "" or t.message == cur.message or t.done)
                           OpenUIReply(ui=v, press=press(v.message), edit=edit(v.message))
+                          OpenUIQueryLoading(ui=v)
+                            text "Loading data…" font="-exact-footnote"
+                              color="-exact-secondary-label"
+                              testId=`${v.message}:loading`
+                          OpenUIQueryError(ui=v)
+                            row gap=8 align-items="center" testId=`${v.message}:query-error`
+                              text "Some data did not load." font="-exact-footnote"
+                              OpenUIRetry(ui=v, edit=edit(v.message))
+                                text "Try again"
                         // What the bridge reported, once the reply's stream ended.
                         if (t.message == cur.message ? stream.done : t.done) and v.errors.length > 0
                           for e, k in v.errors key=k

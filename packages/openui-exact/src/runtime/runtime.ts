@@ -83,6 +83,11 @@ export interface OpenUIRuntime {
   step(step: ActionStep, source: ActionSource): Promise<boolean>;
   /** One second of the host's clock: runs each query whose refresh interval elapsed. */
   tick(): void;
+  /**
+   * Fetches again each query whose last fetch failed, as lang-core's
+   * `retry()` does; a query that holds its result is left alone.
+   */
+  retry(): void;
   /** Whether a query refreshes on a timer, so the host's clock must tick. */
   readonly refreshing: boolean;
   /** Whether a query fetch is in flight, so the host should look again soon. */
@@ -405,6 +410,16 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
         timer.since = 0;
         queries.invalidate([id]);
       }
+    },
+    retry() {
+      const toolErrors = queries.getSnapshot()[TOOL_ERRORS];
+      const failed = [
+        ...new Set(toolErrors.filter((e) => e.source === 'query' && e.statementId).map((e) => e.statementId!)),
+      ];
+      // lang-core's `invalidate([])` fetches every query: with none failed, nothing runs.
+      if (!failed.length) return;
+      queries.invalidate(failed);
+      bump();
     },
     get refreshing() {
       return refresh.size > 0;

@@ -73,3 +73,41 @@ component OpenUIReply
         pick=pick,
         toggle=toggle
       )
+
+// What a reply shows around its queries, placed where the app wants it.
+// OpenUIQueryLoading draws its children while a query fetches, and
+// OpenUIQueryError while a query's last fetch failed:
+//
+//   OpenUIQueryError(ui=ui)
+//     text "Some data did not load."
+//     OpenUIRetry(ui=ui, edit=edit)
+//       text "Try again"
+component OpenUIQueryLoading
+  props
+    ui: OpenUIView
+  slot
+  view
+    if ui.loading
+      children
+
+component OpenUIQueryError
+  props
+    ui: OpenUIView
+  slot
+  view
+    if ui.errors.filter(e => e.source == "query").length > 0
+      children
+
+// A button that fetches the reply's failed queries again: it sends
+// `edit("", "retry")`, and waits while a query fetches. Its children are its
+// label.
+component OpenUIRetry
+  props
+    ui: OpenUIView
+    edit: action
+  slot
+  action retry
+    edit("", "retry")
+  view
+    button press=retry disabled=(ui.loading or ui.streaming) testId=`${ui.message}:retry`
+      children

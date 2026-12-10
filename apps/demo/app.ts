@@ -42,8 +42,20 @@ const fixtures = extendLibrary(fixturesLibrary, {
 // the page's clock: the real one in a browser, Exact's frozen one under its
 // driver and on native hosts, where they stay 0.
 const now = () => performance.now();
-const fixturesBridge = createOpenUIBridge({ library: fixtures, now });
-const defaultBridge = createOpenUIBridge({ library: defaultLibrary, now });
+// A Query or Mutation posts its arguments to `/tools/<name>` on the replay
+// server; an HTTP error status fails the call.
+const tools = async (tool: string, args: Record<string, unknown>): Promise<unknown> => {
+  if (!tool || tool === '.' || tool === '..') throw new Error(`invalid tool name: ${tool}`);
+  const response = await fetch(`${ORIGIN}/tools/${encodeURIComponent(tool)}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(args),
+  });
+  if (!response.ok) throw new Error(`${tool} answered ${response.status}`);
+  return response.json();
+};
+const fixturesBridge = createOpenUIBridge({ library: fixtures, now, tools });
+const defaultBridge = createOpenUIBridge({ library: defaultLibrary, now, tools });
 const bridgeOf = (message: string) => (message.startsWith('default-') ? defaultBridge : fixturesBridge);
 
 // Each message's latest snapshot (its state goes to the model as context) and
