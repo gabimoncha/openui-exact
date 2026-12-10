@@ -240,12 +240,14 @@ function terminalLevel(k: number, views: View[], members: string[]): string {
       : `              TermLevel${k + 1}(
                 ui=ui,
                 start=(n.surface == "tabs" ? n.childStart + tab : n.childStart),
-                count=(n.surface == "tabs" ? min(1, n.childCount) : n.childCount),
+                count=(n.surface == "tabs" ? min(1, n.childCount) : (termOpen(ui, flipped, n) ? n.childCount : 0)),
                 parent=start + i,
                 press=press,
                 edit=edit,
                 picked=picked,
-                pick=pick
+                flipped=flipped,
+                pick=pick,
+                toggle=toggle
               )`;
   const byType = new Map(views.map((view) => [view.type, view]));
   const dispatch = members
@@ -265,9 +267,12 @@ component TermLevel${k}
     parent: number
     press: action
     edit: action
-    // The reply's picked tabs, which OpenUITerminalRenderer keeps, and the action that changes them.
+    // The reply's picked tabs and flipped accordion items, which
+    // OpenUITerminalRenderer keeps, and the actions that change them.
     picked: string[]
+    flipped: string[]
     pick: action
+    toggle: action
   view
     for n, i in ui.nodes.slice(start, start + count) key=n.id
       match n.view
@@ -288,7 +293,16 @@ component TermLevel${k}
               border-color="-exact-separator"
               role=(n.surface == "tab" ? "tabpanel" : "none")
               aria-label=n.label
-              TermChrome(n=n, ui=ui, tab=tab, parent=parent, place=i, pick=pick)
+              TermChrome(
+                n=n,
+                ui=ui,
+                tab=tab,
+                open=termOpen(ui, flipped, n),
+                parent=parent,
+                place=i,
+                pick=pick,
+                toggle=toggle
+              )
 ${children}
 ${dispatch}
 `;
@@ -313,7 +327,7 @@ export async function generateTerminal(): Promise<string> {
 // ${MAX_DEPTH} levels for the terminal host; each container hands its children to the next level.
 use UINode, OpenUIView from "./shapes.contract"
 use TermUnknown from "./components/terminal/Unknown.contract"
-use TermChrome, framed, inRow, columnGap, rowGap, termTab from "./components/terminal/Box.contract"
+use TermChrome, framed, inRow, columnGap, rowGap, termTab, termOpen from "./components/terminal/Box.contract"
 ${uses}
 ${Array.from({ length: MAX_DEPTH }, (_, k) => terminalLevel(k, views, members)).join('')}`;
   for (let k = 1; k < MAX_DEPTH; k++) {

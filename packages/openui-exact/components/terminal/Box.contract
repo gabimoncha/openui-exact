@@ -46,25 +46,40 @@ fn termTab(ui: OpenUIView, picked: string[], n: UINode): number = n.surface != "
   case none => 0
 }
 
+// Whether a container's children show: an accordion item is open as its
+// `open` prop says, and each toggle ("<reply>|<id>" in `flipped`) flips it,
+// as the GUI's isOpen; every other container is always open.
+fn termOpen(ui: OpenUIView, flipped: string[], n: UINode): bool = n.surface != "accordionItem" ? true : (n.family != "layout" ? flipped.includes(`${ui.message}|${n.id}`) : match ui.layout.at(n.props) {
+    case some(l) => l.open != flipped.includes(`${ui.message}|${n.id}`),
+    case none => flipped.includes(`${ui.message}|${n.id}`)
+})
+
 // What a container draws above its children, as the GUI's ContainerChrome:
 // a card's title, a tab bar whose picked tab is bold and underlined, an
-// accordion item's title (its answer always shows: a terminal has no
-// disclosure), and a list item's marker, title and description. `parent` is
-// the index in `ui.nodes` of the node's parent, `place` its place among its
-// siblings.
+// accordion item's title as a disclosure button, and a list item's marker,
+// title and description. `parent` is the index in `ui.nodes` of the node's
+// parent, `place` its place among its siblings.
 component TermChrome
   props
     n: UINode
     ui: OpenUIView
     tab: number
+    open: bool
     parent: number
     place: number
     pick: action
+    toggle: action
   view
     if n.surface == "card" and n.label != ""
       text n.label role="heading" aria-level=3 font-weight=700 // no-tells: a terminal's bold is its only heading style
-    if n.surface == "accordionItem" and n.label != ""
-      text n.label role="heading" aria-level=3 font-weight=700 // no-tells: a terminal's bold is its only heading style
+    if n.surface == "accordionItem"
+      button press=toggle(n.id)
+        aria-expanded=open
+        aria-label=n.label
+        testId=`${n.testId}/toggle`
+        justify-content="start"
+        text-align="start"
+        text `${open ? "▾" : "▸"} ${n.label}` font-weight=700 // no-tells: a terminal's bold is its only heading style
     if n.surface == "listItem"
       row column-gap="1ch"
         if termItemMarker(ui, parent, n, place) != ""
@@ -87,3 +102,17 @@ component TermChrome
               font-weight=(i == tab ? 700 : 400) // no-tells: a terminal marks the picked tab in bold
               text-decoration-line=(i == tab ? "underline" : "none")
               color=(i == tab ? "AccentColor" : "-exact-secondary-label")
+
+// A rule between blocks, as the GUI's DefaultDividerView.
+component TermDefaultDividerView
+  props
+    n: UINode
+  view
+    hr testId=n.testId
+
+// The free space of a row, as the GUI's DefaultSpacerView.
+component TermDefaultSpacerView
+  props
+    n: UINode
+  view
+    view testId=n.testId flex-grow=1 aria-hidden=true

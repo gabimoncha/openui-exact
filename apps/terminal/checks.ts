@@ -6,7 +6,7 @@
 // streams and `<name> · <n> chunks · <n> nodes` once it ended. The file's
 // name keeps it out of a plain `bun test`.
 import { expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 
@@ -227,6 +227,131 @@ test('table: a tab press shows that tab', () => {
   expect(run.err).toBe('');
   expect(run.code).toBe(0);
   expect(run.out).not.toContain('SUP-1039');
+});
+
+// Catches a fullscreen reply taller than the terminal that no key or wheel
+// could scroll: at 80x24 dashboard's last button sits below the screen until
+// Page Down or the wheel brings it up, and the status line stays on top.
+test('dashboard scrolls at 80x24 with Page Down and the wheel', () => {
+  const last = ENDS.dashboard[1];
+  for (const scroll of [
+    ['key', 'PageDown', 'key', 'PageDown'],
+    ['wheel', 'reply', '40'],
+  ]) {
+    const run = launch(
+      '/dashboard',
+      '--speed',
+      '20',
+      '--drive',
+      'until',
+      'nodes',
+      'print',
+      ...scroll,
+      'until',
+      last,
+      'print',
+    );
+    expect(run.err).toBe('');
+    expect(run.code).toBe(0);
+    const [first = '', scrolled = ''] = run.out.split('dashboard · ').slice(1);
+    expect(first).toContain(ENDS.dashboard[0]);
+    expect(first).not.toContain(last);
+    expect(scrolled).toContain(last);
+    expect(scrolled).not.toContain(ENDS.dashboard[0]);
+  }
+});
+
+// Catches a press whose event left no trace on the screen: order's Save is
+// `@ToAssistant("Save order")`, which the line under the status confirms.
+test('order: Save shows what it sent', () => {
+  const run = launch(
+    '/order',
+    '--speed',
+    '20',
+    '--drive',
+    'until',
+    'nodes',
+    'tap',
+    'order:save',
+    'until',
+    'Sent: ',
+    'print',
+  );
+  expect(run.err).toBe('');
+  expect(run.code).toBe(0);
+  expect(run.out).toContain('Sent: Save order');
+});
+
+// Catches Markdown drawn as one line with its marks, and a Divider or Spacer
+// drawn as its component's name: gallery's heading, bullets and quote each
+// take their own line, and its Divider is a rule.
+test('gallery draws Markdown line by line, a Divider as a rule, a Spacer as space', () => {
+  const run = launch('/gallery', '--speed', '50', '--print', '--columns', '100');
+  expect(run.err).toBe('');
+  expect(run.code).toBe(0);
+  expect(run.out).toMatch(/^ Day trips *$/m);
+  expect(run.out).toMatch(/^ • Sintra: palaces in the fog *$/m);
+  expect(run.out).toMatch(/^ • Cascais: beaches and cliffs *$/m);
+  expect(run.out).toMatch(/^ │ Book Pena Palace for 9 AM\. *$/m);
+  expect(run.out).not.toContain('**');
+  expect(run.out).toMatch(/^ ─{90,} *$/m);
+  expect(run.out).not.toContain('Divider');
+  expect(run.out).not.toContain('Spacer');
+});
+
+// Catches accordion items drawn always open with no way to close them:
+// gallery's first item starts open and its second closed, and each toggle
+// flips one.
+test('gallery: an accordion item opens and closes', () => {
+  const run = launch(
+    '/gallery',
+    '--speed',
+    '50',
+    '--size',
+    '100x40',
+    '--drive',
+    'until',
+    'nodes',
+    'print',
+    'tap',
+    'gallery:faq.2/toggle',
+    'until',
+    'Cards work almost everywhere',
+    'tap',
+    'gallery:faq.0/toggle',
+    'until',
+    '▸ Is Lisbon walkable?',
+    'print',
+  );
+  expect(run.err).toBe('');
+  expect(run.code).toBe(0);
+  const [first = '', flipped = ''] = run.out.split('gallery · ').slice(1);
+  expect(first).toContain('▾ Is Lisbon walkable?');
+  expect(first).toContain('take the trams up');
+  expect(first).toContain('▸ Do I need cash?');
+  expect(first).not.toContain('Cards work almost everywhere');
+  expect(flipped).toContain('▾ Do I need cash?');
+  expect(flipped).toContain('Cards work almost everywhere');
+  expect(flipped).not.toContain('take the trams up');
+});
+
+// Catches --help and --list reaching Exact as a location or a query flag.
+test('--help prints the usage and --list the recordings', () => {
+  for (const flag of ['--help', '-h']) {
+    const run = launch(flag);
+    expect(run.err).toBe('');
+    expect(run.code).toBe(0);
+    for (const word of ['--scenario', '--speed', '--list', '--print', '--json', '--drive', 'Page Down'])
+      expect(run.out).toContain(word);
+  }
+  const run = launch('--list');
+  expect(run.err).toBe('');
+  expect(run.code).toBe(0);
+  const names = readdirSync(resolve(import.meta.dir, '../../fixtures/streams'))
+    .filter((f) => f.endsWith('.jsonl'))
+    .map((f) => f.slice(0, -'.jsonl'.length))
+    .sort();
+  expect(run.out.trim().split('\n')).toEqual(names);
 });
 
 // A recording that does not exist ends with the worker's reason and a

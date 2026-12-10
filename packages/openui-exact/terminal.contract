@@ -21,11 +21,16 @@ component OpenUITerminalRenderer
     ui: OpenUIView
     press: action
     edit: action
-  // The tab each Tabs shows ("<reply>|<id>=<tab id>"), as OpenUIReply keeps it.
+  // The tab each Tabs shows ("<reply>|<id>=<tab id>"), and the accordion items
+  // whose open state a person flipped ("<reply>|<id>"), as OpenUIReply keeps them.
   state picked: string[] = []
+  state flipped: string[] = []
   action pick(id: string, tab: string)
     let key = `${ui.message}|${id}=`
     picked = picked.filter(p => not p.startsWith(key)).concat([`${key}${tab}`])
+  action toggle(id: string)
+    let key = `${ui.message}|${id}`
+    flipped = flipped.includes(key) ? flipped.filter(f => f != key) : flipped.concat([key])
   // The clock of a running Timer or an interval query, and a look at the
   // bridge while a query fetches, as OpenUIRenderer's.
   action tick
@@ -46,7 +51,9 @@ component OpenUITerminalRenderer
         press=press,
         edit=edit,
         picked=picked,
-        pick=pick
+        flipped=flipped,
+        pick=pick,
+        toggle=toggle
       )
       // A finished reply's errors; a streaming one's are its unfinished statements.
       for e, i in ui.errors.filter(e => e.severity == "error" and not ui.streaming) key=i

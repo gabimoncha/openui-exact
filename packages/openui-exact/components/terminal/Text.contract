@@ -1,11 +1,12 @@
 // The text leaves in a terminal: headings in bold, captions in the secondary
 // ink, tags and badges as bracketed words in their tone, metrics as a label
-// over a bold value. Markdown is drawn as its plain text. A text's weight is
+// over a bold value. Markdown is drawn line by line, its marks taken out:
+// headings bold, bullets as "•", quotes behind a bar. A text's weight is
 // never bound: Exact's terminal host keeps painting a text's old words after
 // a change of the same width when its `font-weight` is an expression, so a
 // bold text and a plain one are two texts.
 use UINode, OpenUIView from "../../shapes.contract"
-use plain, termInk, termTone from "./Parts.contract"
+use plain, mdKind, mdLine, termInk, termTone from "./Parts.contract"
 
 component TermFixturesTextView
   props
@@ -82,6 +83,13 @@ component TermDefaultMarkdownView
                 else
                   text line.replaceAll("\t", "  │  ")
             else
-              text plain(r.text)
+              // exact-accept lower-key-position
+              for line, j in r.text.split("\n") key=j
+                if mdKind(line) == "blank"
+                  view height="1lh" aria-hidden=true
+                if mdKind(line) == "heading"
+                  text mdLine(line) role="heading" aria-level=3 font-weight=700 // no-tells: a terminal's bold is its only heading style
+                if mdKind(line) != "blank" and mdKind(line) != "heading"
+                  text mdLine(line) color=(mdKind(line) == "quote" ? "-exact-secondary-label" : "CanvasText")
       case none
         text plain(n.label) testId=n.testId
