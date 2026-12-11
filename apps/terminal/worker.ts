@@ -82,11 +82,42 @@ function parseAction(line: string): WorkerAction {
 
 // Actions wait for the stream's end, as the bridge refuses them before it.
 const played = play();
+let activeMessage = name;
+let activeText = '';
+let activeBase: string | undefined;
+let followApplied = false;
+
+async function applyFollowUp(): Promise<OpenUIView | null> {
+  const followName = recording!.header.followUp;
+  if (typeof followName !== 'string' || followApplied || !/^\w[\w-]*$/.test(followName)) return null;
+  const followFile = Bun.file(new URL(`../../fixtures/streams/${followName}.jsonl`, import.meta.url));
+  if (!(await followFile.exists())) return null;
+  const parsed = parseRecording(await followFile.text(), followName);
+  if (!parsed.recording) return null;
+  followApplied = true;
+  const patchText = parsed.recording.chunks.map((c) => c.text).join('');
+  activeBase = activeMessage;
+  activeMessage = followName;
+  activeText = patchText;
+  return bridge.view(activeMessage, activeText, true, activeBase);
+}
+
 async function run(line: string) {
   const { id, kind, value } = parseAction(line);
-  const text = await played;
-  await bridge.act(name, id, kind, value);
-  write(bridge.view(name, text, true), true);
+  const baseText = await played;
+  if (!activeText) activeText = baseText;
+  const beforeEvents = last?.events.length ?? 0;
+  await bridge.act(activeMessage, id, kind, value);
+  const next = bridge.view(activeMessage, activeText, true, activeBase);
+  const addedContinue = next.events.slice(beforeEvents).some((e) => e.type === 'continue_conversation');
+  if (addedContinue) {
+    const merged = await applyFollowUp();
+    if (merged) {
+      write(merged, true);
+      return;
+    }
+  }
+  write(next, true);
 }
 
 // One decoder for the whole stream: a character split across two reads
