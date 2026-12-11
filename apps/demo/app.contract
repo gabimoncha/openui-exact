@@ -46,7 +46,7 @@ fn status(program: OpenUIStream, ui: OpenUIView): string = `${program.chunks} ${
 // (tools/record-stream.ts holds the same prompts), the Travel example, then
 // the two hand-written demos. `order` plays the fixtures library, every other
 // one the default.
-fn prompt(rec: string): string = rec == "dashboard" ? "A sales dashboard for a coffee roaster: four KPI cards, monthly revenue as a chart, the top products in a table, and a button that asks you to add sales by weekday." : rec == "form" ? "A booking form for a bike repair shop: name, email, a service to pick, a date, notes, and a submit button, with required fields checked." : rec == "charts" ? "Charts of a website's traffic: visits by month, sources as a share, and sign-ups against visits." : rec == "table" ? "A table of eight open support tickets with their status, priority and owner, and tabs to filter by status." : rec == "travel" ? "Plan three days in Lisbon: where to go each day, where to eat, and what to pack." : rec == "edit-patch" ? "Add a chart of sales by weekday under the revenue chart." : ""
+fn prompt(rec: string): string = rec == "showcase" ? "An interactive OpenUI Exact showcase: a cartoon SVG diagram fanning out to six native hosts, dated OpenUI GitHub and npm KPI cards, a 3-second broadcast timer animation, a host family filter with a table, and a button to add weekly npm downloads." : rec == "dashboard" ? "A sales dashboard for a coffee roaster: four KPI cards, monthly revenue as a chart, the top products in a table, and a button that asks you to add sales by weekday." : rec == "form" ? "A booking form for a bike repair shop: name, email, a service to pick, a date, notes, and a submit button, with required fields checked." : rec == "charts" ? "Charts of a website's traffic: visits by month, sources as a share, and sign-ups against visits." : rec == "table" ? "A table of eight open support tickets with their status, priority and owner, and tabs to filter by status." : rec == "travel" ? "Plan three days in Lisbon: where to go each day, where to eat, and what to pack." : rec == "edit-patch" ? "Add a chart of sales by weekday under the revenue chart." : ""
 fn label(rec: string): string = rec == "edit-patch" ? "Edit" : rec == "order" ? "Order" : `${rec.slice(0, 1).toUpperCase()}${rec.slice(1)}`
 // The picker's test id; the two hand-written demos keep their library's.
 fn pickId(rec: string): string = rec == "order" ? "demo-library-fixtures" : rec == "gallery" ? "demo-library-default" : `demo-scenario-${rec}`
@@ -112,7 +112,7 @@ component Demo
   // when its reply has a follow-up recording, or in live mode.
   derive asks = ui.events.filter(e => e.type == "continue_conversation")
   // While an edit patch streams, `ui` is the edited reply's snapshot: its sends are not this turn's.
-  derive following = stream.done and ui.message == cur.message and asks.length > 0 and (mode == "live" or cur.rec == "dashboard")
+  derive following = stream.done and ui.message == cur.message and asks.length > 0 and (mode == "live" or cur.rec == "dashboard" or cur.rec == "showcase")
   derive canEdit = cur.message.startsWith("default-") and stream.done and ui.message == cur.message and ui.nodes.length > 0
   derive views = past.concat([ui])
   // Only hide a base reply while its edit is active or after its edit finished.
@@ -131,9 +131,10 @@ component Demo
   // The next turn after a send to the assistant, or after the recorded
   // dashboard of an Edit: an edit patch over the current reply.
   action follow
+    let nextRec = cur.rec == "showcase" ? "showcase-patch" : "edit-patch"
     chain = false
     turns = closed
-    cur = Turn(message=message("edit-patch", run + 1, mode == "live"), prompt=asks.length > 0 ? asks.slice(-1).map(e => e.message).join("") : prompt("edit-patch"), base=cur.message, rec=mode == "live" ? "" : "edit-patch", live=mode == "live", text="", done=false, chunks=0, error="")
+    cur = Turn(message=message(nextRec, run + 1, mode == "live"), prompt=asks.length > 0 ? asks.slice(-1).map(e => e.message).join("") : prompt("edit-patch"), base=cur.message, rec=mode == "live" ? "" : nextRec, live=mode == "live", text="", done=false, chunks=0, error="")
     pace = speed
     run = run + 1
   action send
@@ -244,7 +245,7 @@ component Demo
                 flex-wrap="wrap"
                 -exact-control-size=segments
                 // Live mode offers only what it can ask a model for.
-                for r in ["dashboard", "form", "charts", "table", "travel", "edit-patch", "order", "gallery"].filter(r => offered(r, mode == "live", canEdit)) key=r
+                for r in ["showcase", "dashboard", "form", "charts", "table", "travel", "edit-patch", "order", "gallery"].filter(r => offered(r, mode == "live", canEdit)) key=r
                   button role="radio"
                     aria-checked=(scenario == r)
                     press=pick(r)
