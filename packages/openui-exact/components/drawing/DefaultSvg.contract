@@ -27,13 +27,13 @@ component SvgDrawing
       for l in s.layers key=l.id
         g opacity=l.opacity
           transform=l.transform
-          transition="opacity 260ms ease-out, transform 360ms ease-out"
+          transition="opacity 200ms ease-out, transform 260ms ease-out"
           for g in s.groups.slice(l.start, l.start + l.count) key=g.id
             // testId: the drawing's plus the group's id (`<drawing>/r0`, `<drawing>/g2.1`).
             g testId=`${n.testId}/${g.id}`
               opacity=g.opacity
               transform=g.transform
-              transition="opacity 260ms ease-out, transform 360ms ease-out"
+              transition="opacity 200ms ease-out, transform 260ms ease-out"
               for sh in s.shapes.slice(g.start, g.start + g.count) key=sh.id
                 DrawnShape(sh=sh)
 
@@ -51,7 +51,7 @@ component DrawnShape
           stroke-width=sh.strokeWidth
           opacity=sh.opacity
           transform=sh.transform
-          transition="all 340ms ease-out"
+          transition="all 240ms ease-out"
       case "ellipse"
         ellipse cx=sh.x
           cy=sh.y
@@ -62,7 +62,7 @@ component DrawnShape
           stroke-width=sh.strokeWidth
           opacity=sh.opacity
           transform=sh.transform
-          transition="all 340ms ease-out"
+          transition="all 240ms ease-out"
       case "rect"
         rect x=sh.x
           y=sh.y
@@ -74,7 +74,7 @@ component DrawnShape
           stroke-width=sh.strokeWidth
           opacity=sh.opacity
           transform=sh.transform
-          transition="all 340ms ease-out"
+          transition="all 240ms ease-out"
       case "line"
         line x1=sh.x
           y1=sh.y
@@ -85,7 +85,7 @@ component DrawnShape
           stroke-linecap="round"
           opacity=sh.opacity
           transform=sh.transform
-          transition="all 340ms ease-out"
+          transition="all 240ms ease-out"
       case "path"
         path d=sh.d
           fill=sh.fill
@@ -95,7 +95,7 @@ component DrawnShape
           stroke-linecap="round"
           opacity=sh.opacity
           transform=sh.transform
-          transition="all 340ms ease-out"
+          transition="all 240ms ease-out"
       case "polyline"
         polyline points=sh.points
           fill=sh.fill
@@ -105,7 +105,7 @@ component DrawnShape
           stroke-linecap="round"
           opacity=sh.opacity
           transform=sh.transform
-          transition="all 340ms ease-out"
+          transition="all 240ms ease-out"
       case "polygon"
         polygon points=sh.points
           fill=sh.fill
@@ -114,7 +114,7 @@ component DrawnShape
           stroke-linejoin="round"
           opacity=sh.opacity
           transform=sh.transform
-          transition="all 340ms ease-out"
+          transition="all 240ms ease-out"
       case "text"
         text sh.text x=sh.x
           y=sh.y
@@ -123,7 +123,7 @@ component DrawnShape
           font-weight=weight(sh.weight) // no-tells: the program's SvgText weight word
           opacity=sh.opacity
           transform=sh.transform
-          transition="opacity 260ms ease-out, transform 360ms ease-out"
+          transition="opacity 200ms ease-out, transform 260ms ease-out"
           text-anchor=(sh.anchor == "middle" ? "middle" : sh.anchor == "end" ? "end" : "start")
       else
         g

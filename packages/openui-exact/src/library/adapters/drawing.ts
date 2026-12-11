@@ -12,6 +12,7 @@ import type { SvgGroup, SvgShape, SvgShapeKind } from '../../schema.ts';
 import { DefaultSvgTextAnchorValues, DefaultSvgTextWeightValues, type DefaultProps } from '../generated/default.ts';
 import { list, oneOf, text } from '../props.ts';
 import type { Adapter, AdapterMap } from '../types.ts';
+import { diagramOf } from './diagram.ts';
 import { paint } from './paint.ts';
 
 const leaf = (labelProp?: string): Adapter<Record<string, unknown>> => ({
@@ -369,6 +370,7 @@ const svg: Adapter<DefaultProps['Svg']> = {
           layers,
           groups,
           cssHeight: cssLength(props.height, ''),
+          ascii: diagramOf(box, layers, groups, shapes),
         },
       },
     };

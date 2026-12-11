@@ -1,0 +1,22 @@
+// A drawing in a terminal: the rows of box-drawing text the Svg adapter
+// rasterised (`SvgProps.ascii`), one text row each, then its label muted. A
+// row wider than the terminal is cut at its edge.
+use UINode, OpenUIView from "../../shapes.contract"
+
+component TermDefaultSvgView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    match ui.svg.at(n.props)
+      case some(s)
+        column testId=n.testId
+          role="img"
+          aria-label=(n.label == "" ? "Drawing" : n.label)
+          overflow-x="hidden"
+          for line, i in s.ascii key=i
+            text line white-space="pre" flex-shrink=0
+          if n.label != ""
+            text n.label color="-exact-secondary-label"
+      case none
+        text n.label testId=n.testId color="-exact-secondary-label"

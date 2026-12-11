@@ -5,6 +5,7 @@ use TermUnknown from "./components/terminal/Unknown.contract"
 use TermChrome, framed, inRow, columnGap, rowGap, termTab, termOpen from "./components/terminal/Box.contract"
 use TermDefaultDividerView, TermDefaultSpacerView from "./components/terminal/Box.contract"
 use TermDefaultChartView, TermDefaultTableView, TermFixturesTableView from "./components/terminal/Data.contract"
+use TermDefaultSvgView from "./components/terminal/Drawing.contract"
 use TermDefaultButtonView, TermDefaultCheckboxView, TermDefaultDatePickerView, TermDefaultIconButtonView, TermDefaultInputView, TermDefaultRadioGroupView, TermDefaultSegmentedControlView, TermDefaultSelectView, TermDefaultTextAreaView, TermFixturesButtonView from "./components/terminal/Forms.contract"
 use TermDefaultBadgeView, TermDefaultCaptionView, TermDefaultLabelView, TermDefaultMarkdownView, TermDefaultTextView, TermDefaultTitleView, TermFixturesMetricView, TermFixturesTagView, TermFixturesTextView from "./components/terminal/Text.contract"
 
@@ -128,7 +129,7 @@ component TermLevel0
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"
@@ -280,7 +281,7 @@ component TermLevel1
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"
@@ -432,7 +433,7 @@ component TermLevel2
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"
@@ -584,7 +585,7 @@ component TermLevel3
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"
@@ -736,7 +737,7 @@ component TermLevel4
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"
@@ -888,7 +889,7 @@ component TermLevel5
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"
@@ -1040,7 +1041,7 @@ component TermLevel6
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"
@@ -1192,7 +1193,7 @@ component TermLevel7
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"
@@ -1344,7 +1345,7 @@ component TermLevel8
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"
@@ -1496,7 +1497,7 @@ component TermLevel9
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"
@@ -1648,7 +1649,7 @@ component TermLevel10
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"
@@ -1789,7 +1790,7 @@ component TermLevel11
         case "DefaultSpacer"
           TermDefaultSpacerView(n=n)
         case "DefaultSvg"
-          TermUnknown(n=n)
+          TermDefaultSvgView(n=n, ui=ui)
         case "DefaultSvgText"
           TermUnknown(n=n)
         case "DefaultTable"

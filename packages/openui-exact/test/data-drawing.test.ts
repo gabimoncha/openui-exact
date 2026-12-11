@@ -5,8 +5,10 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { readRecording } from '../../../apps/server/server.ts';
 import { chartProps, formatValue, niceTicks } from '../src/library/adapters/data.ts';
-import { drawingAdapters, transformList } from '../src/library/adapters/drawing.ts';
+import { diagramOf } from '../src/library/adapters/diagram.ts';
+import { drawingAdapters, drawingOf, transformList } from '../src/library/adapters/drawing.ts';
 import { paint } from '../src/library/adapters/paint.ts';
 import {
   createOpenUIBridge,
@@ -364,7 +366,63 @@ describe('Table', () => {
   });
 });
 
+async function recordingDiagram(name: string): Promise<string> {
+  const { chunks } = await readRecording(resolve(import.meta.dir, `../../../fixtures/streams/${name}.jsonl`));
+  const bridge = createOpenUIBridge({ library: defaultLibrary });
+  const view = bridge.view(name, chunks.map(({ text }) => text).join(''), true);
+  expect(view.errors).toEqual([]);
+  expect(view.svg).toHaveLength(1);
+  return view.svg[0]!.ascii.join('\n');
+}
+
+function shapeDiagram(typeName: string, props: Record<string, unknown>): string {
+  const { layers, groups, shapes } = drawingOf([{ type: 'element', typeName, props, partial: false }]);
+  return diagramOf([0, 0, 72, 22], layers, groups, shapes).join('\n');
+}
+
 describe('Svg', () => {
+  test('the Showcase recordings expose native terminal frames, labels, continents and pins', async () => {
+    const hosts = await recordingDiagram('showcase');
+    expect(hosts).toMatch(/╭─+╮/);
+    expect(hosts).toContain('OpenUI Lang');
+    expect(hosts).toContain('6 native hosts');
+    const map = await recordingDiagram('showcase-map');
+    expect(map).toMatch(/░{4,}/);
+    expect(map).toContain('●London');
+    expect(map).toContain('San Francisco');
+  });
+
+  test('terminal wires at half opacity are dotted', () => {
+    const view = stream('root = Svg([Line(3, 5, 65, 5, "ink", 2, 0.5)], "0 0 72 22")').at(-1)!;
+    expect(view.svg[0]!.ascii).toHaveLength(1);
+    expect(view.svg[0]!.ascii[0]).toMatch(/^ {3}┄+$/);
+  });
+
+  test('terminal rasterization keeps the drawable prefix of long paths and polygons', () => {
+    const path = shapeDiagram('Path', { d: `M2 5H30${'H30'.repeat(12_000)}V15` });
+    expect(path).toContain('────');
+    expect(path).not.toContain('│');
+    const polygon = shapeDiagram('Polygon', { points: `2,5 30,5 30,15 ${'2,15 '.repeat(12_000)}60,12` });
+    const prefix = shapeDiagram('Polygon', { points: '2,5 30,5 30,15 2,15' });
+    expect(prefix).toContain('░░░░');
+    expect(polygon).toBe(prefix);
+  });
+
+  test('terminal rows follow a large finite viewBox and omit invalid geometry', () => {
+    const { layers, groups, shapes } = drawingOf([
+      { type: 'element', typeName: 'Line', props: { x1: 0, y1: 0, x2: 9e307, y2: 9e306 }, partial: false },
+      { type: 'element', typeName: 'Line', props: {}, partial: false },
+    ]);
+    const box: [number, number, number, number] = [0, 0, 1e308, 1e307];
+    const expected = diagramOf(box, layers, groups, [shapes[0]!]);
+    expect(expected).toHaveLength(4);
+    shapes[1]!.x = Infinity;
+    shapes[1]!.y = NaN;
+    expect(diagramOf(box, layers, groups, shapes)).toEqual(expected);
+    expect(diagramOf([0, 0, NaN, Infinity], layers, groups, shapes)).toEqual([]);
+    expect(diagramOf(box, [], [], [])).toEqual([]);
+  });
+
   test('groups flatten into one shape list with their transforms and opacity', () => {
     const program = [
       'root = Svg([Circle(10, 10, 5), Ellipse(30, 10, 6, 4, "info"), Rect(0, 20, 10, 8, null, "ink", 1, 1, 2), Line(0, 0, 40, 40), Path("M0 0 L10 10"), Polyline("0,0 5,5 10,0"), Polygon("0,0 5,5 10,0", "chart2"), SvgText("Hi", 20, 30, 11, "muted", "middle", "semibold"), G([G([Circle(1, 2, 3)], "rotate(30 5 5)", 0.5), Rect(1, 1, 2, 2)], "translate(10 0)", 0.8)], "0 0 40 40", "Shapes")',

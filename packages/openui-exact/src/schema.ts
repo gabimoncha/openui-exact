@@ -408,6 +408,8 @@ export type SvgProps = {
   groups: SvgGroup[];
   /** The drawing's CSS height, or "" to follow the viewBox's aspect ratio. */
   cssHeight: string;
+  /** The drawing as rows of box-drawing text, for a host that draws in cells. */
+  ascii: string[];
 };
 
 /** A container's layout beyond `UINode`'s direction, gap, align and justify. */
