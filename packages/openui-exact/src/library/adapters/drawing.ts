@@ -45,6 +45,30 @@ const MAX_TRANSFORM_LEN = 4_096;
 
 /** SVG path data: commands and numbers only, starting with a move. */
 const PATH_DATA = /^\s*[Mm][\s\d.,eE+\-MmLlHhVvCcSsQqTtAaZz]*$/;
+
+/** During streaming, draw only through the last complete set of arguments. */
+function pathPrefix(d: string): string {
+  const arity: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
+  let end = 0;
+  let stride = 0;
+  let remaining = 0;
+  const token = /[\s,]*([a-zA-Z]|[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)/y;
+  for (let match = token.exec(d); match; match = token.exec(d)) {
+    const word = match[1]!;
+    if (/^[a-zA-Z]$/.test(word)) {
+      if (remaining) break;
+      stride = arity[word.toUpperCase()] ?? -1;
+      if (stride < 0) break;
+      remaining = stride;
+    } else {
+      if (!stride) break;
+      remaining = (remaining || stride) - 1;
+    }
+    if (!remaining) end = token.lastIndex;
+  }
+  return d.slice(0, end);
+}
+
 /** A points list: an even count of numbers. */
 function points(value: unknown): string {
   const raw = text(value);
@@ -166,7 +190,7 @@ export function shapeOf(el: ElementNode, id: string): SvgShape | null {
         ...blank(id, 'path'),
         opacity,
         ...open(p),
-        d: d.length <= MAX_SVG_DATA_LEN && PATH_DATA.test(d) ? d.trim() : '',
+        d: d.length <= MAX_SVG_DATA_LEN && PATH_DATA.test(d) ? (el.partial ? pathPrefix(d.trim()) : d.trim()) : '',
       };
     }
     case 'Polyline':

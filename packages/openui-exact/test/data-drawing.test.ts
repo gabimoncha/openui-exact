@@ -381,6 +381,15 @@ function shapeDiagram(typeName: string, props: Record<string, unknown>): string 
 }
 
 describe('Svg', () => {
+  test('a stream split inside a Path coordinate never sends a dangling command to the host', () => {
+    const bridge = createOpenUIBridge({ library: defaultLibrary });
+    const part = 'root = Col([Svg([Path("M149 0H213L17';
+    const partial = bridge.view('m', part, false);
+    expect(partial.svg[0]?.shapes[0]?.d).toBe('M149 0H213');
+    const ready = bridge.view('m', part + '1 68")], "0 0 300 100")])', true);
+    expect(ready.svg[0]?.shapes[0]?.d).toBe('M149 0H213L171 68');
+  });
+
   test('a Map accepts only its own markers after streaming and redraws the selection', async () => {
     const bridge = createOpenUIBridge({ library: defaultLibrary, verify: true });
     const text = `root = Col([trip, Text($stop)])

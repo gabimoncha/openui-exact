@@ -28,7 +28,7 @@
 {"t":864,"text":"25,22,\"#112239\",\"middle\",\"semibold\")\nairport = SvgText(\"JFK\""}
 {"t":896,"text":",591,215,22,\"#112239\",\"middle\",\"semibold\")\nnote = Text($pin "}
 {"t":928,"text":"== \"Penn\" ? \"Penn Station · Depart at 5:10 pm\" : $pin == \"Ja"}
-{"t":960,"text":"maica\" ? \"Jamaica · Change for the AirTrain\" : \"JFK · Arrive"}
+{"t":960,"text":"maica\" ? \"Jamaica · Change for the AirTrain\" : \"JFK · Be there"}
 {"t":992,"text":" by 6:00 pm\")\nroute = SegmentedControl($mode, [\"Taxi\", \"Trai"}
 {"t":1024,"text":"n\"], true)\narrival = Row([Title($mode == \"Taxi\" ? \"6:08 pm\" "}
 {"t":1056,"text":": \"5:50 pm\", \"2xl\"), Badge($mode == \"Taxi\" ? \"8 min late\" : "}

@@ -42,7 +42,7 @@ test('airport: picking a marker after zoom keeps the map interactive', () => {
     'tap',
     'airport:trip/marker-2',
     'until',
-    'JFK · Arrive by 6:00 pm',
+    'JFK · Be there by 6:00 pm',
     'print',
   );
   expect(run.err).toBe('');
