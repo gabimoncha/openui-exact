@@ -1,0 +1,79 @@
+{"name":"showcase-map","source":"authored; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"A generated world map of OpenUI hubs: stylized continents, stream arcs from San Francisco, pins with labels, a region filter, and a table of the hubs shown."}
+{"t":33,"text":"root = Col([header, mapCard, filterCard, hubsCard], 4)\n$re"}
+{"t":67,"text":"gion = \"All\"\nheader = Col([Title(\"OpenUI around the world\""}
+{"t":100,"text":", \"xl\"), Caption(\"A generated map: one Svg, drawn natively"}
+{"t":133,"text":" on every host\")], 1)\nmapCard = Card([mapSvg], \"outline\", "}
+{"t":167,"text":"2, 3)\nmapSvg = Svg([sea, landMass, arcs, sanfranciscoPin, "}
+{"t":200,"text":"newyorkPin, londonPin, lisbonPin, tokyoPin, sydneyPin], \"0"}
+{"t":233,"text":" 20 640 250\", \"World map of OpenUI hubs with stream arcs f"}
+{"t":267,"text":"rom San Francisco\")\nsea = Rect(0, 20, 640, 250, \"#e0f2fe\","}
+{"t":300,"text":" \"none\", 0, 1, 16)\nlandMass = G([Path(\"M40,62 L95,42 L170,"}
+{"t":333,"text":"36 L215,52 L208,84 L178,104 L160,128 L132,130 L104,112 L78"}
+{"t":367,"text":",92 L50,82 Z\", \"#bbf7d0\", \"none\", 0), Path(\"M178,140 L216,"}
+{"t":400,"text":"150 L226,176 L206,214 L190,252 L180,246 L178,204 L168,166 "}
+{"t":433,"text":"Z\", \"#bbf7d0\", \"none\", 0), Path(\"M292,48 L346,40 L362,58 L"}
+{"t":467,"text":"346,80 L322,88 L300,86 L290,70 Z\", \"#bbf7d0\", \"none\", 0), "}
+{"t":500,"text":"Path(\"M298,102 L350,98 L376,130 L366,176 L346,214 L330,214"}
+{"t":533,"text":" L320,172 L296,132 Z\", \"#bbf7d0\", \"none\", 0), Path(\"M362,4"}
+{"t":567,"text":"0 L470,30 L590,44 L612,70 L586,100 L560,116 L520,120 L482,"}
+{"t":600,"text":"136 L450,112 L402,102 L366,82 Z\", \"#bbf7d0\", \"none\", 0), P"}
+{"t":633,"text":"ath(\"M540,192 L590,180 L612,200 L600,230 L560,232 L540,216"}
+{"t":667,"text":" Z\", \"#bbf7d0\", \"none\", 0)])\narcs = G([Path(\"M102,93 Q145,"}
+{"t":700,"text":"37 188,88\", \"none\", \"#6366f1\", 2.5, $region == \"All\" || $r"}
+{"t":733,"text":"egion == \"Americas\" ? 0.9 : 0.12), Path(\"M102,93 Q211,1 32"}
+{"t":767,"text":"0,68\", \"none\", \"#6366f1\", 2.5, $region == \"All\" || $region"}
+{"t":800,"text":" == \"Europe\" ? 0.9 : 0.12), Path(\"M102,93 Q203,26 304,91\","}
+{"t":833,"text":" \"none\", \"#6366f1\", 2.5, $region == \"All\" || $region == \"E"}
+{"t":867,"text":"urope\" ? 0.9 : 0.12), Path(\"M102,93 Q335,-5 568,97\", \"none"}
+{"t":900,"text":"\", \"#6366f1\", 2.5, $region == \"All\" || $region == \"Asia-Pa"}
+{"t":933,"text":"cific\" ? 0.9 : 0.12), Path(\"M102,93 Q345.5,-8 589,220\", \"n"}
+{"t":967,"text":"one\", \"#6366f1\", 2.5, $region == \"All\" || $region == \"Asia"}
+{"t":1000,"text":"-Pacific\" ? 0.9 : 0.12)])\nsanfranciscoPin = G([Circle(102,"}
+{"t":1033,"text":" 93, $region == \"All\" || $region == \"Americas\" ? 13 : 6, \""}
+{"t":1067,"text":"#f43f5e\", \"none\", 0, $region == \"All\" || $region == \"Ameri"}
+{"t":1100,"text":"cas\" ? 0.25 : 0), Circle(102, 93, 6, \"#f43f5e\", \"#ffffff\","}
+{"t":1133,"text":" 2), SvgText(\"San Francisco\", 102, 116, 12, \"#1e1b4b\", \"mi"}
+{"t":1167,"text":"ddle\", \"semibold\")], \"\", $region == \"All\" || $region == \"A"}
+{"t":1200,"text":"mericas\" ? 1 : 0.3)\nnewyorkPin = G([Circle(188, 88, $regio"}
+{"t":1233,"text":"n == \"All\" || $region == \"Americas\" ? 13 : 6, \"#f43f5e\", \""}
+{"t":1267,"text":"none\", 0, $region == \"All\" || $region == \"Americas\" ? 0.25"}
+{"t":1300,"text":" : 0), Circle(188, 88, 6, \"#f43f5e\", \"#ffffff\", 2), SvgTex"}
+{"t":1333,"text":"t(\"New York\", 198, 84, 12, \"#1e1b4b\", \"start\", \"semibold\")"}
+{"t":1367,"text":"], \"\", $region == \"All\" || $region == \"Americas\" ? 1 : 0.3"}
+{"t":1400,"text":")\nlondonPin = G([Circle(320, 68, $region == \"All\" || $regi"}
+{"t":1433,"text":"on == \"Europe\" ? 13 : 6, \"#f43f5e\", \"none\", 0, $region == "}
+{"t":1467,"text":"\"All\" || $region == \"Europe\" ? 0.25 : 0), Circle(320, 68, "}
+{"t":1500,"text":"6, \"#f43f5e\", \"#ffffff\", 2), SvgText(\"London\", 332, 72, 12"}
+{"t":1533,"text":", \"#1e1b4b\", \"start\", \"semibold\")], \"\", $region == \"All\" |"}
+{"t":1567,"text":"| $region == \"Europe\" ? 1 : 0.3)\nlisbonPin = G([Circle(304"}
+{"t":1600,"text":", 91, $region == \"All\" || $region == \"Europe\" ? 13 : 6, \"#"}
+{"t":1633,"text":"f43f5e\", \"none\", 0, $region == \"All\" || $region == \"Europe"}
+{"t":1667,"text":"\" ? 0.25 : 0), Circle(304, 91, 6, \"#f43f5e\", \"#ffffff\", 2)"}
+{"t":1700,"text":", SvgText(\"Lisbon\", 304, 112, 12, \"#1e1b4b\", \"middle\", \"se"}
+{"t":1733,"text":"mibold\")], \"\", $region == \"All\" || $region == \"Europe\" ? 1"}
+{"t":1767,"text":" : 0.3)\ntokyoPin = G([Circle(568, 97, $region == \"All\" || "}
+{"t":1800,"text":"$region == \"Asia-Pacific\" ? 13 : 6, \"#f43f5e\", \"none\", 0, "}
+{"t":1833,"text":"$region == \"All\" || $region == \"Asia-Pacific\" ? 0.25 : 0),"}
+{"t":1867,"text":" Circle(568, 97, 6, \"#f43f5e\", \"#ffffff\", 2), SvgText(\"Tok"}
+{"t":1900,"text":"yo\", 556, 101, 12, \"#1e1b4b\", \"end\", \"semibold\")], \"\", $re"}
+{"t":1933,"text":"gion == \"All\" || $region == \"Asia-Pacific\" ? 1 : 0.3)\nsydn"}
+{"t":1967,"text":"eyPin = G([Circle(589, 220, $region == \"All\" || $region =="}
+{"t":2000,"text":" \"Asia-Pacific\" ? 13 : 6, \"#f43f5e\", \"none\", 0, $region =="}
+{"t":2033,"text":" \"All\" || $region == \"Asia-Pacific\" ? 0.25 : 0), Circle(58"}
+{"t":2067,"text":"9, 220, 6, \"#f43f5e\", \"#ffffff\", 2), SvgText(\"Sydney\", 577"}
+{"t":2100,"text":", 224, 12, \"#1e1b4b\", \"end\", \"semibold\")], \"\", $region == "}
+{"t":2133,"text":"\"All\" || $region == \"Asia-Pacific\" ? 1 : 0.3)\nfilterCard ="}
+{"t":2167,"text":" Card([Row([Badge(@Count(shownHubs) + \" hubs\", \"info\"), Ca"}
+{"t":2200,"text":"ption(\"Filter by region\")], 3, \"center\", \"between\", true),"}
+{"t":2233,"text":" SegmentedControl($region, [\"All\", \"Americas\", \"Europe\", \""}
+{"t":2267,"text":"Asia-Pacific\"], true)], \"outline\", 3, 4)\nhubsCard = Card(["}
+{"t":2300,"text":"Title(\"Hubs\", \"md\"), hubsTable], \"outline\", 2, 4)\nallHubs "}
+{"t":2333,"text":"= [{city: \"San Francisco\", region: \"Americas\", utc: \"UTC−8"}
+{"t":2367,"text":"\"}, {city: \"New York\", region: \"Americas\", utc: \"UTC−5\"}, "}
+{"t":2400,"text":"{city: \"London\", region: \"Europe\", utc: \"UTC+0\"}, {city: \""}
+{"t":2433,"text":"Lisbon\", region: \"Europe\", utc: \"UTC+0\"}, {city: \"Tokyo\", "}
+{"t":2467,"text":"region: \"Asia-Pacific\", utc: \"UTC+9\"}, {city: \"Sydney\", re"}
+{"t":2500,"text":"gion: \"Asia-Pacific\", utc: \"UTC+11\"}]\nshownHubs = $region "}
+{"t":2533,"text":"== \"All\" ? allHubs : @Filter(allHubs, \"region\", \"==\", $reg"}
+{"t":2567,"text":"ion)\nhubsTable = Table([\"City\", \"Region\", \"UTC (Dec)\"], @E"}
+{"t":2600,"text":"ach(shownHubs, \"h\", [h.city, h.region, h.utc]))\n"}

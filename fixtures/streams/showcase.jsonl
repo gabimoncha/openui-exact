@@ -1,133 +1,120 @@
-{"name":"showcase","source":"authored; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"An interactive OpenUI Exact showcase: a cartoon SVG diagram fanning out to six native hosts, dated OpenUI GitHub and npm KPI cards, a 3-second broadcast timer animation, a host family filter with a table, and a button to add weekly npm downloads.","followUp":"showcase-patch"}
-{"t":22,"text":"root = Col([header, heroCard, kpis, controlsCard, hostsCar"}
-{"t":44,"text":"d, downloadsBtn], 5)\n$step = 3\n$group = \"All\"\nheader = Col"}
-{"t":66,"text":"([Title(\"One stream, every host\", \"xl\"), Caption(\"thesysde"}
-{"t":88,"text":"v/openui · Dec 10, 2026\")], 1)\nheroCard = Card([heroSvg], "}
-{"t":110,"text":"\"outline\", 2, 3)\nheroSvg = Svg([bg, wires, srcBox, devWeb,"}
-{"t":132,"text":" devMac, devPhone, devPad, devAndroid, devTerm, packets], "}
-{"t":154,"text":"\"0 0 640 230\", \"One stream fanning out to six hosts (inclu"}
-{"t":176,"text":"ding this terminal)\")\nbg = Rect(0, 0, 640, 230, \"#e0e7ff\","}
-{"t":198,"text":" \"none\", 0, 1, 18)\nsrcBox = G([Rect(18, 80, 140, 70, \"#fde"}
-{"t":220,"text":"047\", \"#18181b\", 3.5, 1, 16), Rect(30, 93, 24, 22, \"#18181"}
-{"t":242,"text":"b\", \"none\", 0, 1, 6), SvgText(\"{}\", 42, 108, 12, \"#fde047\""}
-{"t":264,"text":", \"middle\", \"semibold\"), SvgText(\"OpenUI Lang\", 61, 109, 1"}
-{"t":286,"text":"3, \"#18181b\", \"start\", \"semibold\"), SvgText(\"1 stream · 6 "}
-{"t":308,"text":"hosts\", 30, 136, 11, \"#3f3f46\", \"start\", \"medium\")])\nwires"}
-{"t":330,"text":" = G([Path(\"M158,115 C195,115 195,84 232,84 L291,84 C299,8"}
-{"t":352,"text":"4 305,78 305,70 L305,66\", \"none\", $step <= 2 ? \"#18181b\" :"}
-{"t":373,"text":" \"#94a3b8\", 3, $group == \"All\" || $group == \"Web & Android"}
-{"t":395,"text":"\" ? 1 : 0.2), Path(\"M158,115 C195,115 195,94 232,94 L421,9"}
-{"t":417,"text":"4 C429,94 435,88 435,80 L435,66\", \"none\", $step <= 2 ? \"#1"}
-{"t":439,"text":"8181b\" : \"#94a3b8\", 3, $group == \"All\" || $group == \"Apple"}
-{"t":461,"text":"\" ? 1 : 0.2), Path(\"M158,115 C195,115 195,104 232,104 L551"}
-{"t":483,"text":",104 C559,104 565,98 565,90 L565,66\", \"none\", $step <= 1 ?"}
-{"t":505,"text":" \"#18181b\" : \"#94a3b8\", 3, $group == \"All\" || $group == \"A"}
-{"t":527,"text":"pple\" ? 1 : 0.2), Path(\"M158,115 C195,115 195,146 232,146 "}
-{"t":549,"text":"L291,146 C299,146 305,152 305,160 L305,164\", \"none\", $step"}
-{"t":571,"text":" <= 1 ? \"#18181b\" : \"#94a3b8\", 3, $group == \"All\" || $grou"}
-{"t":593,"text":"p == \"Apple\" ? 1 : 0.2), Path(\"M158,115 C195,115 195,136 2"}
-{"t":615,"text":"32,136 L421,136 C429,136 435,142 435,150 L435,164\", \"none\""}
-{"t":637,"text":", $step == 0 ? \"#18181b\" : \"#94a3b8\", 3, $group == \"All\" |"}
-{"t":659,"text":"| $group == \"Web & Android\" ? 1 : 0.2), Path(\"M158,115 C19"}
-{"t":681,"text":"5,115 195,126 232,126 L551,126 C559,126 565,132 565,140 L5"}
-{"t":703,"text":"65,164\", \"none\", $step == 0 ? \"#18181b\" : \"#94a3b8\", 3, $g"}
-{"t":725,"text":"roup == \"All\" || $group == \"Terminal\" ? 1 : 0.2)])\ndevWeb "}
-{"t":747,"text":"= G([Rect(250, 10, 110, 56, \"#ffffff\", \"#18181b\", 3, 1, 8)"}
-{"t":769,"text":", Line(252, 24, 358, 24, \"#18181b\", 2.5), Circle(259, 17, "}
-{"t":791,"text":"2.5, \"#f87171\"), Circle(267, 17, 2.5, \"#fbbf24\"), Circle(2"}
-{"t":813,"text":"75, 17, 2.5, \"#4ade80\"), Rect(260, 31, 52, 9, \"#818cf8\", \""}
-{"t":835,"text":"none\", 0, 1, 3), Rect(260, 45, 88, 6, \"#e4e4e7\", \"none\", 0"}
-{"t":857,"text":", 1, 3), Circle(354, 14, 8, \"#22c55e\", \"#18181b\", 2.5, $st"}
-{"t":879,"text":"ep <= 2 ? 1 : 0), Polyline(\"350,14 353,17 358,11\", \"none\","}
-{"t":901,"text":" \"#ffffff\", 2, $step <= 2 ? 1 : 0)], \"\", $group == \"All\" |"}
-{"t":923,"text":"| $group == \"Web & Android\" ? ($step <= 2 ? 1 : 0.55) : 0."}
-{"t":945,"text":"2)\ndevMac = G([Rect(394, 10, 82, 46, \"#27272a\", \"#18181b\","}
-{"t":967,"text":" 3, 1, 6), Rect(400, 16, 70, 34, \"#60a5fa\", \"none\", 0, 1, "}
-{"t":989,"text":"3), Rect(406, 22, 30, 6, \"#ffffff\", \"none\", 0, 1, 3), Rect"}
-{"t":1011,"text":"(406, 33, 54, 5, \"#bfdbfe\", \"none\", 0, 1, 2), Polygon(\"382"}
-{"t":1033,"text":",57 488,57 480,66 390,66\", \"#d4d4d8\", \"#18181b\", 3), Circl"}
-{"t":1055,"text":"e(478, 14, 8, \"#22c55e\", \"#18181b\", 2.5, $step <= 2 ? 1 : "}
-{"t":1077,"text":"0), Polyline(\"474,14 477,17 482,11\", \"none\", \"#ffffff\", 2,"}
-{"t":1098,"text":" $step <= 2 ? 1 : 0)], \"\", $group == \"All\" || $group == \"A"}
-{"t":1120,"text":"pple\" ? ($step <= 2 ? 1 : 0.55) : 0.2)\ndevPhone = G([Rect("}
-{"t":1142,"text":"545, 10, 40, 56, \"#ffffff\", \"#18181b\", 3, 1, 10), Rect(550"}
-{"t":1164,"text":", 16, 30, 44, \"#f472b6\", \"none\", 0, 1, 5), Rect(559, 13, 1"}
-{"t":1186,"text":"2, 4, \"#18181b\", \"none\", 0, 1, 2), Rect(554, 30, 22, 5, \"#"}
-{"t":1208,"text":"ffffff\", \"none\", 0, 1, 2), Rect(554, 40, 16, 5, \"#fbcfe8\","}
-{"t":1230,"text":" \"none\", 0, 1, 2), Circle(590, 14, 8, \"#22c55e\", \"#18181b\""}
-{"t":1252,"text":", 2.5, $step <= 1 ? 1 : 0), Polyline(\"586,14 589,17 594,11"}
-{"t":1274,"text":"\", \"none\", \"#ffffff\", 2, $step <= 1 ? 1 : 0)], \"\", $group "}
-{"t":1296,"text":"== \"All\" || $group == \"Apple\" ? ($step <= 1 ? 1 : 0.55) : "}
-{"t":1318,"text":"0.2)\ndevPad = G([Rect(262, 164, 86, 56, \"#ffffff\", \"#18181"}
-{"t":1340,"text":"b\", 3, 1, 9), Rect(269, 171, 72, 42, \"#34d399\", \"none\", 0,"}
-{"t":1362,"text":" 1, 4), Rect(275, 177, 28, 12, \"#ffffff\", \"none\", 0, 1, 3)"}
-{"t":1384,"text":", Rect(307, 177, 28, 12, \"#a7f3d0\", \"none\", 0, 1, 3), Rect"}
-{"t":1406,"text":"(275, 195, 60, 5, \"#d1fae5\", \"none\", 0, 1, 2), Circle(346,"}
-{"t":1428,"text":" 168, 8, \"#22c55e\", \"#18181b\", 2.5, $step <= 1 ? 1 : 0), P"}
-{"t":1450,"text":"olyline(\"342,168 345,171 350,165\", \"none\", \"#ffffff\", 2, $"}
-{"t":1472,"text":"step <= 1 ? 1 : 0)], \"\", $group == \"All\" || $group == \"App"}
-{"t":1494,"text":"le\" ? ($step <= 1 ? 1 : 0.55) : 0.2)\ndevAndroid = G([Rect("}
-{"t":1516,"text":"415, 164, 40, 56, \"#ffffff\", \"#18181b\", 3, 1, 8), Rect(420"}
-{"t":1538,"text":", 170, 30, 42, \"#a3e635\", \"none\", 0, 1, 4), Path(\"M426 197"}
-{"t":1560,"text":" A9 9 0 0 1 444 197 Z\", \"#166534\", \"none\", 0), Circle(431,"}
-{"t":1582,"text":" 193, 1.5, \"#ffffff\"), Circle(439, 193, 1.5, \"#ffffff\"), R"}
-{"t":1604,"text":"ect(430, 215, 10, 2, \"#18181b\", \"none\", 0, 1, 1), Circle(4"}
-{"t":1626,"text":"60, 168, 8, \"#22c55e\", \"#18181b\", 2.5, $step == 0 ? 1 : 0)"}
-{"t":1648,"text":", Polyline(\"456,168 459,171 464,165\", \"none\", \"#ffffff\", 2"}
-{"t":1670,"text":", $step == 0 ? 1 : 0)], \"\", $group == \"All\" || $group == \""}
-{"t":1692,"text":"Web & Android\" ? ($step == 0 ? 1 : 0.55) : 0.2)\ndevTerm = "}
-{"t":1714,"text":"G([Rect(510, 164, 110, 56, \"#18181b\", \"#18181b\", 3, 1, 8),"}
-{"t":1736,"text":" Circle(519, 172, 2.4, \"#52525b\"), Circle(527, 172, 2.4, \""}
-{"t":1758,"text":"#52525b\"), SvgText(\">_\", 522, 203, 17, \"#4ade80\", \"start\","}
-{"t":1780,"text":" \"semibold\"), Rect(554, 191, 50, 4, \"#3f3f46\", \"none\", 0, "}
-{"t":1802,"text":"1, 2), Rect(554, 199, 34, 4, \"#60a5fa\", \"none\", 0, 1, 2), "}
-{"t":1823,"text":"Circle(614, 168, 8, \"#22c55e\", \"#18181b\", 2.5, $step == 0 "}
-{"t":1845,"text":"? 1 : 0), Polyline(\"610,168 613,171 618,165\", \"none\", \"#ff"}
-{"t":1867,"text":"ffff\", 2, $step == 0 ? 1 : 0)], \"\", $group == \"All\" || $gr"}
-{"t":1889,"text":"oup == \"Terminal\" ? ($step == 0 ? 1 : 0.55) : 0.2)\npackets"}
-{"t":1911,"text":" = G([Circle(@Lerp(232, 294, (3 - $step) / 3), 84, 5.5, \"#"}
-{"t":1933,"text":"f43f5e\", \"#18181b\", 2, $step > 0 && ($group == \"All\" || $g"}
-{"t":1955,"text":"roup == \"Web & Android\") ? 1 : 0), Circle(@Lerp(232, 424, "}
-{"t":1977,"text":"(3 - $step) / 3), 94, 5.5, \"#f43f5e\", \"#18181b\", 2, $step "}
-{"t":1999,"text":"> 0 && ($group == \"All\" || $group == \"Apple\") ? 1 : 0), Ci"}
-{"t":2021,"text":"rcle(@Lerp(232, 554, (3 - $step) / 3), 104, 5.5, \"#f43f5e\""}
-{"t":2043,"text":", \"#18181b\", 2, $step > 0 && ($group == \"All\" || $group =="}
-{"t":2065,"text":" \"Apple\") ? 1 : 0), Circle(@Lerp(232, 294, (3 - $step) / 3"}
-{"t":2087,"text":"), 146, 5.5, \"#f43f5e\", \"#18181b\", 2, $step > 0 && ($group"}
-{"t":2109,"text":" == \"All\" || $group == \"Apple\") ? 1 : 0), Circle(@Lerp(232"}
-{"t":2131,"text":", 424, (3 - $step) / 3), 136, 5.5, \"#f43f5e\", \"#18181b\", 2"}
-{"t":2153,"text":", $step > 0 && ($group == \"All\" || $group == \"Web & Androi"}
-{"t":2175,"text":"d\") ? 1 : 0), Circle(@Lerp(232, 554, (3 - $step) / 3), 126"}
-{"t":2197,"text":", 5.5, \"#f43f5e\", \"#18181b\", 2, $step > 0 && ($group == \"A"}
-{"t":2219,"text":"ll\" || $group == \"Terminal\") ? 1 : 0)])\nkpis = Grid([stars"}
-{"t":2241,"text":"Kpi, npmKpi, hostsKpi, compsKpi], 4, 150, 3)\nstarsKpi = Ca"}
-{"t":2263,"text":"rd([Caption(\"GitHub stars\"), Title(\"22,627\", \"2xl\"), Capti"}
-{"t":2285,"text":"on(\"thesysdev/openui\")], \"soft\", 1, 4)\nnpmKpi = Card([Capt"}
-{"t":2307,"text":"ion(\"Weekly npm\"), Title(\"1.69M\", \"2xl\"), Caption(\"@openui"}
-{"t":2329,"text":"dev/lang-core\")], \"soft\", 1, 4)\nhostsKpi = Card([Caption(\""}
-{"t":2351,"text":"Native hosts\"), Title(\"7\", \"2xl\"), Caption(\"Web · Apple · "}
-{"t":2373,"text":"Android · TUI\")], \"soft\", 1, 4)\ncompsKpi = Card([Caption(\""}
-{"t":2395,"text":"Components\"), Title(\"51\", \"2xl\"), Caption(\"0 React · 0 Web"}
-{"t":2417,"text":"Views\")], \"soft\", 1, 4)\ncontrolsCard = Card([Row([Timer($s"}
-{"t":2439,"text":"tep, \"Broadcast (2 hosts / sec)\"), Badge($step == 0 ? \"6 /"}
-{"t":2461,"text":" 6 live\" : $step == 1 ? \"4 / 6 live\" : $step == 2 ? \"2 / 6"}
-{"t":2483,"text":" live\" : \"Ready\", $step == 0 ? \"success\" : \"info\")], 4, \"c"}
-{"t":2505,"text":"enter\", \"between\", true), SegmentedControl($group, [\"All\","}
-{"t":2527,"text":" \"Apple\", \"Web & Android\", \"Terminal\"], true)], \"outline\","}
-{"t":2548,"text":" 3, 4)\nhostsCard = Card([Title(\"Native renderers\", \"md\"), "}
-{"t":2570,"text":"hostsTable], \"outline\", 2, 4)\nallHosts = [{host: \"Web\", gr"}
-{"t":2592,"text":"oup: \"Web & Android\", engine: \"DOM · 20 KB runtime\", wave:"}
-{"t":2614,"text":" 1}, {host: \"macOS\", group: \"Apple\", engine: \"AppKit · Cor"}
-{"t":2636,"text":"eText\", wave: 1}, {host: \"iPhone\", group: \"Apple\", engine:"}
-{"t":2658,"text":" \"UIKit · Hermes\", wave: 2}, {host: \"iPad\", group: \"Apple\""}
-{"t":2680,"text":", engine: \"UIKit · Split/Grid\", wave: 2}, {host: \"Android\""}
-{"t":2702,"text":", group: \"Web & Android\", engine: \"HWUI · Material 3\", wav"}
-{"t":2724,"text":"e: 3}, {host: \"Terminal\", group: \"Terminal\", engine: \"Rust"}
-{"t":2746,"text":" TUI · Bun worker\", wave: 3}]\nshownHosts = $group == \"All\""}
-{"t":2768,"text":" ? allHosts : @Filter(allHosts, \"group\", \"==\", $group)\nhos"}
-{"t":2790,"text":"tsTable = Table([\"Host\", \"Native engine\", \"State\"], @Each("}
-{"t":2812,"text":"shownHosts, \"h\", [h.host, h.engine, (3 - $step) >= h.wave "}
-{"t":2834,"text":"? \"Live\" : \"Waiting\"]))\ndownloadsBtn = Button(\"Add weekly "}
-{"t":2856,"text":"downloads\", @ToAssistant(\"Add a bar chart of @openuidev/la"}
-{"t":2878,"text":"ng-core weekly npm downloads for Nov-Dec 2026.\"), \"solid\","}
-{"t":2900,"text":" \"primary\", \"md\", \"bar-chart-2\")\n"}
+{"name":"showcase","source":"authored; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"One OpenUI Lang stream drawn on six native hosts: an animated cartoon SVG diagram, a 3-second broadcast timer, a host family filter, and a live table of native renderers."}
+{"t":22,"text":"root = Col([header, heroCard, controlsCard, hostsCard], 4)"}
+{"t":44,"text":"\n$step = 3\n$group = \"All\"\nheader = Col([Title(\"One stream,"}
+{"t":66,"text":" every host\", \"xl\"), Caption(\"OpenUI Lang streamed once, d"}
+{"t":87,"text":"rawn natively on six hosts\")], 1)\nheroCard = Card([heroSvg"}
+{"t":109,"text":"], \"outline\", 2, 3)\nheroSvg = Svg([bg, wires, srcBox, devW"}
+{"t":131,"text":"eb, devMac, devPhone, devPad, devAndroid, devTerm, packets"}
+{"t":153,"text":"], \"0 0 640 230\", \"One stream fanning out to six hosts (in"}
+{"t":175,"text":"cluding this terminal)\")\nbg = Rect(0, 0, 640, 230, \"#e0e7f"}
+{"t":197,"text":"f\", \"none\", 0, 1, 18)\nsrcBox = G([Rect(18, 80, 140, 70, \"#"}
+{"t":218,"text":"fde047\", \"#18181b\", 3.5, 1, 16), Rect(30, 93, 24, 22, \"#18"}
+{"t":240,"text":"181b\", \"none\", 0, 1, 6), SvgText(\"{}\", 42, 108, 12, \"#fde0"}
+{"t":262,"text":"47\", \"middle\", \"semibold\"), SvgText(\"OpenUI Lang\", 61, 109"}
+{"t":284,"text":", 13, \"#18181b\", \"start\", \"semibold\"), SvgText(\"6 native h"}
+{"t":306,"text":"osts\", 30, 136, 11, \"#3f3f46\", \"start\", \"medium\")])\nwires "}
+{"t":328,"text":"= G([Path(\"M158,115 C195,115 195,84 232,84 L291,84 C299,84"}
+{"t":350,"text":" 305,78 305,70 L305,66\", \"none\", $step <= 2 ? \"#18181b\" : "}
+{"t":371,"text":"\"#94a3b8\", 3, $group == \"All\" || $group == \"Web & Android\""}
+{"t":393,"text":" ? 1 : 0.2), Path(\"M158,115 C195,115 195,94 232,94 L421,94"}
+{"t":415,"text":" C429,94 435,88 435,80 L435,66\", \"none\", $step <= 2 ? \"#18"}
+{"t":437,"text":"181b\" : \"#94a3b8\", 3, $group == \"All\" || $group == \"Apple\""}
+{"t":459,"text":" ? 1 : 0.2), Path(\"M158,115 C195,115 195,104 232,104 L551,"}
+{"t":481,"text":"104 C559,104 565,98 565,90 L565,66\", \"none\", $step <= 1 ? "}
+{"t":503,"text":"\"#18181b\" : \"#94a3b8\", 3, $group == \"All\" || $group == \"Ap"}
+{"t":524,"text":"ple\" ? 1 : 0.2), Path(\"M158,115 C195,115 195,146 232,146 L"}
+{"t":546,"text":"291,146 C299,146 305,152 305,160 L305,164\", \"none\", $step "}
+{"t":568,"text":"<= 1 ? \"#18181b\" : \"#94a3b8\", 3, $group == \"All\" || $group"}
+{"t":590,"text":" == \"Apple\" ? 1 : 0.2), Path(\"M158,115 C195,115 195,136 23"}
+{"t":612,"text":"2,136 L421,136 C429,136 435,142 435,150 L435,164\", \"none\","}
+{"t":634,"text":" $step == 0 ? \"#18181b\" : \"#94a3b8\", 3, $group == \"All\" ||"}
+{"t":655,"text":" $group == \"Web & Android\" ? 1 : 0.2), Path(\"M158,115 C195"}
+{"t":677,"text":",115 195,126 232,126 L551,126 C559,126 565,132 565,140 L56"}
+{"t":699,"text":"5,164\", \"none\", $step == 0 ? \"#18181b\" : \"#94a3b8\", 3, $gr"}
+{"t":721,"text":"oup == \"All\" || $group == \"Terminal\" ? 1 : 0.2)])\ndevWeb ="}
+{"t":743,"text":" G([Rect(250, 10, 110, 56, \"#ffffff\", \"#18181b\", 3, 1, 8),"}
+{"t":765,"text":" Line(252, 24, 358, 24, \"#18181b\", 2.5), Circle(259, 17, 2"}
+{"t":787,"text":".5, \"#f87171\"), Circle(267, 17, 2.5, \"#fbbf24\"), Circle(27"}
+{"t":808,"text":"5, 17, 2.5, \"#4ade80\"), Rect(260, 31, 52, 9, \"#818cf8\", \"n"}
+{"t":830,"text":"one\", 0, 1, 3), Rect(260, 45, 88, 6, \"#e4e4e7\", \"none\", 0,"}
+{"t":852,"text":" 1, 3), Circle(354, 14, 8, \"#22c55e\", \"#18181b\", 2.5, $ste"}
+{"t":874,"text":"p <= 2 ? 1 : 0), Polyline(\"350,14 353,17 358,11\", \"none\", "}
+{"t":896,"text":"\"#ffffff\", 2, $step <= 2 ? 1 : 0)], \"\", $group == \"All\" ||"}
+{"t":918,"text":" $group == \"Web & Android\" ? ($step <= 2 ? 1 : 0.55) : 0.2"}
+{"t":939,"text":")\ndevMac = G([Rect(394, 10, 82, 46, \"#27272a\", \"#18181b\", "}
+{"t":961,"text":"3, 1, 6), Rect(400, 16, 70, 34, \"#60a5fa\", \"none\", 0, 1, 3"}
+{"t":983,"text":"), Rect(406, 22, 30, 6, \"#ffffff\", \"none\", 0, 1, 3), Rect("}
+{"t":1005,"text":"406, 33, 54, 5, \"#bfdbfe\", \"none\", 0, 1, 2), Polygon(\"382,"}
+{"t":1027,"text":"57 488,57 480,66 390,66\", \"#d4d4d8\", \"#18181b\", 3), Circle"}
+{"t":1049,"text":"(478, 14, 8, \"#22c55e\", \"#18181b\", 2.5, $step <= 2 ? 1 : 0"}
+{"t":1071,"text":"), Polyline(\"474,14 477,17 482,11\", \"none\", \"#ffffff\", 2, "}
+{"t":1092,"text":"$step <= 2 ? 1 : 0)], \"\", $group == \"All\" || $group == \"Ap"}
+{"t":1114,"text":"ple\" ? ($step <= 2 ? 1 : 0.55) : 0.2)\ndevPhone = G([Rect(5"}
+{"t":1136,"text":"45, 10, 40, 56, \"#ffffff\", \"#18181b\", 3, 1, 10), Rect(550,"}
+{"t":1158,"text":" 16, 30, 44, \"#f472b6\", \"none\", 0, 1, 5), Rect(559, 13, 12"}
+{"t":1180,"text":", 4, \"#18181b\", \"none\", 0, 1, 2), Rect(554, 30, 22, 5, \"#f"}
+{"t":1202,"text":"fffff\", \"none\", 0, 1, 2), Rect(554, 40, 16, 5, \"#fbcfe8\", "}
+{"t":1224,"text":"\"none\", 0, 1, 2), Circle(590, 14, 8, \"#22c55e\", \"#18181b\","}
+{"t":1245,"text":" 2.5, $step <= 1 ? 1 : 0), Polyline(\"586,14 589,17 594,11\""}
+{"t":1267,"text":", \"none\", \"#ffffff\", 2, $step <= 1 ? 1 : 0)], \"\", $group ="}
+{"t":1289,"text":"= \"All\" || $group == \"Apple\" ? ($step <= 1 ? 1 : 0.55) : 0"}
+{"t":1311,"text":".2)\ndevPad = G([Rect(262, 164, 86, 56, \"#ffffff\", \"#18181b"}
+{"t":1333,"text":"\", 3, 1, 9), Rect(269, 171, 72, 42, \"#34d399\", \"none\", 0, "}
+{"t":1355,"text":"1, 4), Rect(275, 177, 28, 12, \"#ffffff\", \"none\", 0, 1, 3),"}
+{"t":1376,"text":" Rect(307, 177, 28, 12, \"#a7f3d0\", \"none\", 0, 1, 3), Rect("}
+{"t":1398,"text":"275, 195, 60, 5, \"#d1fae5\", \"none\", 0, 1, 2), Circle(346, "}
+{"t":1420,"text":"168, 8, \"#22c55e\", \"#18181b\", 2.5, $step <= 1 ? 1 : 0), Po"}
+{"t":1442,"text":"lyline(\"342,168 345,171 350,165\", \"none\", \"#ffffff\", 2, $s"}
+{"t":1464,"text":"tep <= 1 ? 1 : 0)], \"\", $group == \"All\" || $group == \"Appl"}
+{"t":1486,"text":"e\" ? ($step <= 1 ? 1 : 0.55) : 0.2)\ndevAndroid = G([Rect(4"}
+{"t":1508,"text":"15, 164, 40, 56, \"#ffffff\", \"#18181b\", 3, 1, 8), Rect(420,"}
+{"t":1529,"text":" 170, 30, 42, \"#a3e635\", \"none\", 0, 1, 4), Path(\"M426 197 "}
+{"t":1551,"text":"A9 9 0 0 1 444 197 Z\", \"#166534\", \"none\", 0), Circle(431, "}
+{"t":1573,"text":"193, 1.5, \"#ffffff\"), Circle(439, 193, 1.5, \"#ffffff\"), Re"}
+{"t":1595,"text":"ct(430, 215, 10, 2, \"#18181b\", \"none\", 0, 1, 1), Circle(46"}
+{"t":1617,"text":"0, 168, 8, \"#22c55e\", \"#18181b\", 2.5, $step == 0 ? 1 : 0),"}
+{"t":1639,"text":" Polyline(\"456,168 459,171 464,165\", \"none\", \"#ffffff\", 2,"}
+{"t":1661,"text":" $step == 0 ? 1 : 0)], \"\", $group == \"All\" || $group == \"W"}
+{"t":1682,"text":"eb & Android\" ? ($step == 0 ? 1 : 0.55) : 0.2)\ndevTerm = G"}
+{"t":1704,"text":"([Rect(510, 164, 110, 56, \"#18181b\", \"#18181b\", 3, 1, 8), "}
+{"t":1726,"text":"Circle(519, 172, 2.4, \"#52525b\"), Circle(527, 172, 2.4, \"#"}
+{"t":1748,"text":"52525b\"), SvgText(\">_\", 522, 203, 17, \"#4ade80\", \"start\", "}
+{"t":1770,"text":"\"semibold\"), Rect(554, 191, 50, 4, \"#3f3f46\", \"none\", 0, 1"}
+{"t":1792,"text":", 2), Rect(554, 199, 34, 4, \"#60a5fa\", \"none\", 0, 1, 2), C"}
+{"t":1813,"text":"ircle(614, 168, 8, \"#22c55e\", \"#18181b\", 2.5, $step == 0 ?"}
+{"t":1835,"text":" 1 : 0), Polyline(\"610,168 613,171 618,165\", \"none\", \"#fff"}
+{"t":1857,"text":"fff\", 2, $step == 0 ? 1 : 0)], \"\", $group == \"All\" || $gro"}
+{"t":1879,"text":"up == \"Terminal\" ? ($step == 0 ? 1 : 0.55) : 0.2)\npackets "}
+{"t":1901,"text":"= G([Circle(@Lerp(232, 294, (3 - $step) / 3), 84, 5.5, \"#f"}
+{"t":1923,"text":"43f5e\", \"#18181b\", 2, $step > 0 && ($group == \"All\" || $gr"}
+{"t":1945,"text":"oup == \"Web & Android\") ? 1 : 0), Circle(@Lerp(232, 424, ("}
+{"t":1966,"text":"3 - $step) / 3), 94, 5.5, \"#f43f5e\", \"#18181b\", 2, $step >"}
+{"t":1988,"text":" 0 && ($group == \"All\" || $group == \"Apple\") ? 1 : 0), Cir"}
+{"t":2010,"text":"cle(@Lerp(232, 554, (3 - $step) / 3), 104, 5.5, \"#f43f5e\","}
+{"t":2032,"text":" \"#18181b\", 2, $step > 0 && ($group == \"All\" || $group == "}
+{"t":2054,"text":"\"Apple\") ? 1 : 0), Circle(@Lerp(232, 294, (3 - $step) / 3)"}
+{"t":2076,"text":", 146, 5.5, \"#f43f5e\", \"#18181b\", 2, $step > 0 && ($group "}
+{"t":2097,"text":"== \"All\" || $group == \"Apple\") ? 1 : 0), Circle(@Lerp(232,"}
+{"t":2119,"text":" 424, (3 - $step) / 3), 136, 5.5, \"#f43f5e\", \"#18181b\", 2,"}
+{"t":2141,"text":" $step > 0 && ($group == \"All\" || $group == \"Web & Android"}
+{"t":2163,"text":"\") ? 1 : 0), Circle(@Lerp(232, 554, (3 - $step) / 3), 126,"}
+{"t":2185,"text":" 5.5, \"#f43f5e\", \"#18181b\", 2, $step > 0 && ($group == \"Al"}
+{"t":2207,"text":"l\" || $group == \"Terminal\") ? 1 : 0)])\ncontrolsCard = Card"}
+{"t":2229,"text":"([Row([Timer($step, \"Broadcast (2 hosts / sec)\"), Badge($s"}
+{"t":2250,"text":"tep == 0 ? \"6 / 6 live\" : $step == 1 ? \"4 / 6 live\" : $ste"}
+{"t":2272,"text":"p == 2 ? \"2 / 6 live\" : \"Ready\", $step == 0 ? \"success\" : "}
+{"t":2294,"text":"\"info\")], 4, \"center\", \"between\", true), SegmentedControl("}
+{"t":2316,"text":"$group, [\"All\", \"Apple\", \"Web & Android\", \"Terminal\"], tru"}
+{"t":2338,"text":"e)], \"outline\", 3, 4)\nhostsCard = Card([Title(\"Native rend"}
+{"t":2360,"text":"erers\", \"md\"), hostsTable], \"outline\", 2, 4)\nallHosts = [{"}
+{"t":2382,"text":"host: \"Web\", group: \"Web & Android\", engine: \"DOM\", wave: "}
+{"t":2403,"text":"1}, {host: \"macOS\", group: \"Apple\", engine: \"AppKit\", wave"}
+{"t":2425,"text":": 1}, {host: \"iPhone\", group: \"Apple\", engine: \"UIKit\", wa"}
+{"t":2447,"text":"ve: 2}, {host: \"iPad\", group: \"Apple\", engine: \"UIKit\", wa"}
+{"t":2469,"text":"ve: 2}, {host: \"Android\", group: \"Web & Android\", engine: "}
+{"t":2491,"text":"\"HWUI · Material 3\", wave: 3}, {host: \"Terminal\", group: \""}
+{"t":2513,"text":"Terminal\", engine: \"Rust TUI\", wave: 3}]\nshownHosts = $gro"}
+{"t":2534,"text":"up == \"All\" ? allHosts : @Filter(allHosts, \"group\", \"==\", "}
+{"t":2556,"text":"$group)\nhostsTable = Table([\"Host\", \"Native engine\", \"Stat"}
+{"t":2578,"text":"e\"], @Each(shownHosts, \"h\", [h.host, h.engine, (3 - $step)"}
+{"t":2600,"text":" >= h.wave ? \"Live\" : \"Waiting\"]))\n"}
