@@ -528,12 +528,16 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       memo: s.memo,
     });
     const t2 = clock();
-    s.runtime.indexFields(
-      flat.tables.form.flatMap((row) => {
+    s.runtime.indexFields([
+      ...flat.tables.form.flatMap((row) => {
         const field = flat.fields.get(row.node);
         return field ? [{ ...field, value: row.value }] : [];
       }),
-    );
+      ...flat.tables.svg.flatMap((row) => {
+        const field = flat.fields.get(row.node);
+        return field ? [{ ...field, value: row.selected }] : [];
+      }),
+    ]);
     // Do not drain runtime errors emitted by an in-flight `act()` (e.g. during
     // `formPasses` or an interleaved `view()` while awaiting a mutation).
     const runtimeErrors = s.actingEpoch === s.epoch ? s.runtime.peekErrors() : s.runtime.takeErrors();
@@ -730,6 +734,9 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       } else if (kind === 'edit') {
         const field = s.flat.fields.get(node);
         if (!field) return finish({ seq, ok: false, error: `${node} is not a field` });
+        const drawing = s.flat.tables.svg.find((r) => r.node === node);
+        if (drawing && !drawing.targets.some((target) => target.label === value))
+          return finish({ seq, ok: false, error: 'unknown drawing target' });
         const row = s.flat.tables.form.find((r) => r.node === node);
         if (row?.kind === 'timer' && isTimerCommand(value)) timer(s, row, field, value);
         else runtime.setField(field.form, field.name, value, field);

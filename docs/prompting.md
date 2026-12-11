@@ -7,7 +7,7 @@ A model writes OpenUI Lang well when its system prompt names the library's compo
 `bun run prompt` prints a library's system prompt, as lang-core's `generateSystemPrompt` writes it:
 
 ```sh
-bun run --silent prompt default > system-prompt.txt   # the default library, 51 components
+bun run --silent prompt default > system-prompt.txt   # the default library
 bun run --silent prompt fixtures                      # the spec's fixtures library, 12 components
 ```
 

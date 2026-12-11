@@ -1,0 +1,70 @@
+// The zoomable scroll owns pinch and pan. Marker selection belongs to the reply.
+use UINode, OpenUIView from "../../shapes.contract"
+use DrawnShape from "./DefaultSvg.contract"
+
+component DefaultMapView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  state zoom = 1
+  action select(label: string)
+    if !n.disabled
+      edit(n.id, label)
+  action scale(value: number)
+    zoom = max(1, min(4, value))
+  action zoomed(x: number, y: number, e: ScrollEvent)
+    zoom = e.scrollZoom
+  view
+    match ui.svg.at(n.props)
+      case some(s)
+        column testId=n.testId width="100%" gap=8
+          scroll testId=`${n.testId}/viewport`
+            width="100%"
+            aspect-ratio=max(1, min(3, s.width / s.height))
+            flex-shrink=0
+            -exact-max-zoom=4
+            scrollZoom=zoom
+            scroll=zoomed
+            scroll-behavior="smooth"
+            svg viewBox=s.viewBox width="100%" height="100%" aria-label=n.label
+              for l in s.layers key=l.id
+                g opacity=l.opacity transform=l.transform
+                  for g in s.groups.slice(l.start, l.start + l.count) key=g.id
+                    g opacity=g.opacity transform=g.transform
+                      for sh in s.shapes.slice(g.start, g.start + g.count) key=sh.id
+                        DrawnShape(sh=sh)
+              for m, i in s.targets key=m.label
+                g testId=`${n.testId}/pin-${i}` press=select(m.label)
+                  circle cx=m.x
+                    cy=m.y
+                    r=(s.width / 28)
+                    fill="AccentColor"
+                    opacity=(s.selected == m.label ? 0.35 : 0.06)
+                  circle cx=m.x
+                    cy=m.y
+                    r=(s.width / 72)
+                    fill=(s.selected == m.label ? "AccentColor" : "-exact-label")
+                    stroke="-exact-background"
+                    stroke-width=(s.width / 220)
+          row gap=8 flex-wrap="wrap" align-items="center"
+            button testId=`${n.testId}/out`
+              aria-label="Zoom out"
+              disabled=(zoom <= 1)
+              press=scale(zoom / 2)
+              text "−"
+            button testId=`${n.testId}/fit` aria-label="Fit map" press=scale(1)
+              text `${round(zoom * 100)}%`
+            button testId=`${n.testId}/in`
+              aria-label="Zoom in"
+              disabled=(zoom >= 4)
+              press=scale(zoom * 2)
+              text "+"
+            for m, i in s.targets key=m.label
+              button testId=`${n.testId}/marker-${i}`
+                disabled=n.disabled
+                aria-pressed=(m.label == s.selected)
+                press=edit(n.id, m.label)
+                text m.label
+      case none
+        text n.label testId=n.testId

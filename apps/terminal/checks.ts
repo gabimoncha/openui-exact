@@ -23,6 +23,34 @@ function launchWith(env: Record<string, string>, ...args: string[]) {
 
 const launch = (...args: string[]) => launchWith({}, ...args);
 
+test('airport: picking a marker after zoom keeps the map interactive', () => {
+  const run = launch(
+    '/airport',
+    '--speed',
+    '50',
+    '--size',
+    '100x52',
+    '--drive',
+    'until',
+    'nodes',
+    'key',
+    'Tab',
+    'key',
+    'Enter',
+    'until',
+    '[ Fit ]',
+    'tap',
+    'airport:trip/marker-2',
+    'until',
+    'JFK · Arrive by 6:00 pm',
+    'print',
+  );
+  expect(run.err).toBe('');
+  expect(run.code).toBe(0);
+  expect(run.out).toContain('(•) JFK');
+  expect(run.out).toContain('●JFK');
+});
+
 // What each recording draws first, and last.
 const ENDS = {
   order: ['Order 1042', 'Tray'],

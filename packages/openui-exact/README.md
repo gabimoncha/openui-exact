@@ -6,6 +6,8 @@ Expo Exact is not React Native. Its apps describe their UI in Contract, a typed 
 
 ## Use it
 
+See the [integration guide](https://github.com/gabimoncha/openui-exact/blob/main/docs/exact.md) for examples of interactive drawings and keyboard controls.
+
 An app holds a resource that streams the text, a resource the bridge answers with the page, and a queued mutation for presses and edits. `app.contract`:
 
 ```text
@@ -37,7 +39,7 @@ const sources: Sources = { ...bridge.sources };
 export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native);
 ```
 
-- `defaultLibrary` is OpenUI's Intelligent UI catalog (51 components); `fixturesLibrary` is the spec's 12 conformance components. `extendLibrary` adds your own.
+- `defaultLibrary` is OpenUI's Intelligent UI catalog; `fixturesLibrary` is the spec's 12 conformance components. `extendLibrary` adds your own.
 - `generatePrompt(library)` writes the system prompt for a model.
 - A chat that draws several replies in a `for` uses `OpenUIReply` and runs the clock in its root.
 

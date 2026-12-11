@@ -25,6 +25,7 @@ enum ViewType
   "DefaultLabel"
   "DefaultLine"
   "DefaultLink"
+  "DefaultMap"
   "DefaultMarkdown"
   "DefaultPath"
   "DefaultPolygon"

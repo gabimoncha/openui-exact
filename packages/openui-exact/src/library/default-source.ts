@@ -38,7 +38,7 @@ const defaultAdapters: AdapterMap<DefaultProps> = {
  */
 export function buildDefaultLibrary(): OpenUILibrary {
   const base = createLibrary({ root: 'Col', components: intelligentComponents, functions, componentGroups });
-  const { TabItem: _t, Tabs: _ts, AccordionItem: _a, Accordion: _as, ...baseAdapters } = defaultAdapters;
+  const { TabItem: _t, Tabs: _ts, AccordionItem: _a, Accordion: _as, Map: _map, ...baseAdapters } = defaultAdapters;
   const intelligentUI = fromLangCore<Omit<DefaultProps, DefaultAddedName>>(base, DEFAULT_SPEC_META, baseAdapters);
   return extendLibrary(intelligentUI, {
     id: DEFAULT_SPEC_META.id,

@@ -363,6 +363,14 @@ shape SvgShape
   weight: string
   size: number
 
+shape SvgTarget
+  label: string
+  x: number
+  y: number
+  // Marker position as a fraction of the viewBox for the terminal viewport.
+  u: number
+  v: number
+
 shape SvgProps
   node: string
   viewBox: string
@@ -378,6 +386,10 @@ shape SvgProps
   cssHeight: string
   // The drawing as rows of box-drawing text, for a host that draws in cells.
   ascii: string[]
+  targets: SvgTarget[]
+  selected: string
+  // Double-resolution rows for the terminal map viewport.
+  detail: string[]
 
 // A container's layout beyond `UINode`'s direction, gap, align and justify.
 shape LayoutProps

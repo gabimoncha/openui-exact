@@ -381,6 +381,25 @@ function shapeDiagram(typeName: string, props: Record<string, unknown>): string 
 }
 
 describe('Svg', () => {
+  test('a Map accepts only its own markers after streaming and redraws the selection', async () => {
+    const bridge = createOpenUIBridge({ library: defaultLibrary, verify: true });
+    const text = `root = Col([trip, Text($stop)])
+$stop = "Pier"
+trip = Map($stop, route, [{label:"Pier", x:40, y:80}, {label:"Park", x:250, y:50}])
+route = Svg([Line(40,80,250,50,"chart1",5)], "0 0 300 130", "Harbor route")
+`;
+    const view = (done = true) => bridge.view('m', text, done);
+    const id = view(false).svg[0]!.node;
+    expect((await bridge.act('m', id, 'edit', 'Park')).ok).toBe(false);
+    expect(view().svg[0]!.selected).toBe('Pier');
+    expect((await bridge.act('m', id, 'edit', 'Port')).ok).toBe(false);
+    expect((await bridge.act('m', id, 'edit', 'Park')).ok).toBe(true);
+    const selected = view().svg[0]!;
+    expect(selected.selected).toBe('Park');
+    expect(selected.ascii.join('')).toContain('●Park');
+    expect(selected.detail.join('')).toContain('●Park');
+  });
+
   test('the Showcase recordings expose native terminal frames, labels, continents and pins', async () => {
     const hosts = await recordingDiagram('showcase');
     expect(hosts).toMatch(/╭─+╮/);

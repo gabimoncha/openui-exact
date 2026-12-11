@@ -1,0 +1,37 @@
+{"name":"airport","source":"authored; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"Can I get from Penn Station to JFK by 6 pm? Compare a taxi with the train."}
+{"t":32,"text":"root = Col([Title(\"Penn Station to JFK\", \"xl\"), Caption(\"Lea"}
+{"t":64,"text":"ve at 5:10 pm   /   Arrive by 6:00 pm   /   Sample fares\"), "}
+{"t":96,"text":"trip, note, route, arrival], 3)\n$mode = \"Taxi\"\n$pin = \"Penn\""}
+{"t":128,"text":"\ntrip = Map($pin, city, [{label:\"Penn\",x:108,y:76},{label:\"J"}
+{"t":160,"text":"amaica\",x:476,y:155},{label:\"JFK\",x:591,y:245}])\ncity = Svg("}
+{"t":192,"text":"[sea, island, queens, park, streets, road, rail, station, ch"}
+{"t":224,"text":"ange, airport], \"0 0 700 300\", \"Penn Station to JFK\")\nsea = "}
+{"t":256,"text":"Rect(0, 0, 700, 300, \"#BEDBEA\")\nisland = Path(\"M149 0H213L17"}
+{"t":288,"text":"1 68 152 77 126 116 87 132 72 163 38 179 36 167Z\", \"#EAE9DF\""}
+{"t":320,"text":")\nqueens = Path(\"M202 35L215 41 231 17 251 27 274 14 296 34 "}
+{"t":352,"text":"321 27 338 6 367 34 393 9 413 25 430 0H700V300H658L600 248 5"}
+{"t":384,"text":"58 260 490 196 470 213 456 205 441 232 418 237 370 300H68L80"}
+{"t":416,"text":" 267 65 249 94 185 116 176 114 150 134 120 159 124 169 111 1"}
+{"t":448,"text":"46 117 163 91 188 85 180 72Z\", \"#EAE9DF\")\npark = Path(\"M326 "}
+{"t":480,"text":"67L361 54 367 72 346 97 335 94Z\", \"#B9D8BD\")\nroad = G([Path("}
+{"t":512,"text":"\"M108 76L132 92 200 66 227 71 257 95 277 100 366 90 392 94 4"}
+{"t":544,"text":"36 117 452 152 502 171 546 232 565 245 591 245\", \"none\", \"#D"}
+{"t":576,"text":"F8813\", 7)], \"\", $mode == \"Taxi\" ? 1 : 0)\nrail = G([Path(\"M1"}
+{"t":608,"text":"08 76L170 110 195 112 281 92 307 94 476 155 511 167 531 189 "}
+{"t":640,"text":"550 223 573 240 591 245\", \"none\", \"#1264D8\", 7)], \"\", $mode "}
+{"t":672,"text":"== \"Train\" ? 1 : 0)\nstreets = Path(\"M105 186L218 147 338 130"}
+{"t":704,"text":" 501 153 676 99M120 189L301 245 319 300M222 42L295 122 371 1"}
+{"t":736,"text":"45 419 221M139 135L244 144 290 100 428 60 534 72 696 14M399 "}
+{"t":768,"text":"31L483 100 527 148 664 200M599 10L579 134 519 193 521 216\", "}
+{"t":800,"text":"\"none\", \"#FFFFFF\", 4)\nstation = SvgText(\"Penn\",108,46,22,\"#1"}
+{"t":832,"text":"12239\",\"middle\",\"semibold\")\nchange = SvgText(\"Jamaica\",476,1"}
+{"t":864,"text":"25,22,\"#112239\",\"middle\",\"semibold\")\nairport = SvgText(\"JFK\""}
+{"t":896,"text":",591,215,22,\"#112239\",\"middle\",\"semibold\")\nnote = Text($pin "}
+{"t":928,"text":"== \"Penn\" ? \"Penn Station · Depart at 5:10 pm\" : $pin == \"Ja"}
+{"t":960,"text":"maica\" ? \"Jamaica · Change for the AirTrain\" : \"JFK · Arrive"}
+{"t":992,"text":" by 6:00 pm\")\nroute = SegmentedControl($mode, [\"Taxi\", \"Trai"}
+{"t":1024,"text":"n\"], true)\narrival = Row([Title($mode == \"Taxi\" ? \"6:08 pm\" "}
+{"t":1056,"text":": \"5:50 pm\", \"2xl\"), Badge($mode == \"Taxi\" ? \"8 min late\" : "}
+{"t":1088,"text":"\"10 min early\", $mode == \"Taxi\" ? \"danger\" : \"success\"), Tex"}
+{"t":1120,"text":"t($mode == \"Taxi\" ? \"$84\" : \"$14\", \"lg\")], 3, \"center\", \"bet"}
+{"t":1152,"text":"ween\", true)\n"}

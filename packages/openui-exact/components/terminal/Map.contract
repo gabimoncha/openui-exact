@@ -1,0 +1,59 @@
+use UINode, OpenUIView, SvgProps, SvgTarget from "../../shapes.contract"
+
+component TermDefaultMapView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  state detail = false
+  state x = 0
+  state y = 0
+  action center(u: number, v: number, rows: number)
+    x = max(0, min(72, round(u * 144) - 36))
+    y = max(0, min(rows / 2, round(v * rows - rows / 4)))
+  action pick(m: SvgTarget, rows: number)
+    center(m.u, m.v, rows)
+    edit(n.id, m.label)
+  action toggle(s: SvgProps)
+    detail = !detail
+    let pins = s.targets.filter(m => m.label == s.selected)
+    center(sum(pins.map(m => m.u)), sum(pins.map(m => m.v)), s.detail.length)
+  action move(dx: number, dy: number, rows: number)
+    x = max(0, min(72, x + dx))
+    y = max(0, min(rows / 2, y + dy))
+  view
+    match ui.svg.at(n.props)
+      case some(s)
+        column testId=n.testId overflow-x="hidden"
+          if detail
+            for line, i in s.detail.slice(y, y + s.detail.length / 2) key=i
+              text line.slice(x, x + 72) white-space="pre" flex-shrink=0
+          if !detail
+            for line, i in s.ascii key=i
+              text line white-space="pre" flex-shrink=0
+          if n.label != ""
+            text n.label color="-exact-secondary-label"
+          row column-gap="1ch" flex-wrap="wrap"
+            button testId=`${n.testId}/zoom` press=toggle(s)
+              text (detail ? "[ Fit ]" : "[ Zoom ]")
+            if detail
+              button testId=`${n.testId}/left` disabled=(x == 0) press=move(-18, 0, s.detail.length)
+                text "[ Left ]"
+              button testId=`${n.testId}/right`
+                disabled=(x == 72)
+                press=move(18, 0, s.detail.length)
+                text "[ Right ]"
+              button testId=`${n.testId}/up` disabled=(y == 0) press=move(0, -4, s.detail.length)
+                text "[ Up ]"
+              button testId=`${n.testId}/down`
+                disabled=(y >= s.detail.length / 2)
+                press=move(0, 4, s.detail.length)
+                text "[ Down ]"
+          row column-gap="2ch" flex-wrap="wrap"
+            for m, i in s.targets key=m.label
+              button testId=`${n.testId}/marker-${i}`
+                disabled=n.disabled
+                press=pick(m, s.detail.length)
+                text `${m.label == s.selected ? "(•)" : "( )"} ${m.label}`
+      case none
+        text n.label testId=n.testId

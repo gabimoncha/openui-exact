@@ -355,6 +355,8 @@ export type DefaultProps = {
   AccordionItem: { title: string; children: DefaultNode[]; open?: boolean };
   /** Native disclosure sections, each opened on its own. */
   Accordion: { items: ElementNode[] };
+  /** Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected. */
+  Map: { selected: string; drawing: ElementNode; markers: { label: string; x: number; y: number }[] };
 };
 
 export type DefaultComponent = keyof DefaultProps;
@@ -411,4 +413,5 @@ export const DefaultComponents = [
   'Tabs',
   'AccordionItem',
   'Accordion',
+  'Map',
 ] as const satisfies readonly DefaultComponent[];

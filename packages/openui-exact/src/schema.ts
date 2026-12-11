@@ -28,6 +28,7 @@ export const ViewTypeValues = [
   'DefaultLabel',
   'DefaultLine',
   'DefaultLink',
+  'DefaultMap',
   'DefaultMarkdown',
   'DefaultPath',
   'DefaultPolygon',
@@ -395,6 +396,15 @@ export type SvgShape = {
   size: number;
 };
 
+export type SvgTarget = {
+  label: string;
+  x: number;
+  y: number;
+  /** Marker position as a fraction of the viewBox for the terminal viewport. */
+  u: number;
+  v: number;
+};
+
 export type SvgProps = {
   node: string;
   viewBox: string;
@@ -410,6 +420,10 @@ export type SvgProps = {
   cssHeight: string;
   /** The drawing as rows of box-drawing text, for a host that draws in cells. */
   ascii: string[];
+  targets: SvgTarget[];
+  selected: string;
+  /** Double-resolution rows for the terminal map viewport. */
+  detail: string[];
 };
 
 /** A container's layout beyond `UINode`'s direction, gap, align and justify. */

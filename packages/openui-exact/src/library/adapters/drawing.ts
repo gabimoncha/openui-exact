@@ -8,10 +8,10 @@
 // A G or a shape outside an Svg has no view of its own: the placeholder names
 // its type, as a model that leaves out the Svg would otherwise draw nothing.
 import { isElementNode, type ElementNode } from '@openuidev/lang-core';
-import type { SvgGroup, SvgShape, SvgShapeKind } from '../../schema.ts';
+import type { SvgGroup, SvgShape, SvgShapeKind, SvgTarget } from '../../schema.ts';
 import { DefaultSvgTextAnchorValues, DefaultSvgTextWeightValues, type DefaultProps } from '../generated/default.ts';
 import { list, oneOf, text } from '../props.ts';
-import type { Adapter, AdapterMap } from '../types.ts';
+import type { Adapted, Adapter, AdapterMap, EvaluatedProps } from '../types.ts';
 import { diagramOf } from './diagram.ts';
 import { paint } from './paint.ts';
 
@@ -20,6 +20,7 @@ const leaf = (labelProp?: string): Adapter<Record<string, unknown>> => ({
 });
 
 export type DrawingComponent =
+  | 'Map'
   | 'Svg'
   | 'G'
   | 'Circle'
@@ -350,34 +351,76 @@ function bounds(shapes: SvgShape[]): [number, number, number, number] {
   return [x0, y0, width, height];
 }
 
-const svg: Adapter<DefaultProps['Svg']> = {
-  // The viewBox comes after every shape: the shapes draw as they stream, boxed by their own bounds.
-  streaming: { viewBox: '' },
-  adapt: ({ props }) => {
-    const { layers, groups, shapes } = drawingOf(props.children);
-    // While the viewBox streams in, the shapes so far set the box.
-    const box = viewBoxOf(props.viewBox) ?? bounds(shapes);
-    return {
-      node: { label: text(props.label) },
-      family: {
-        name: 'svg',
-        row: {
-          viewBox: box.join(' '),
-          width: box[2],
-          height: box[3],
-          shapes,
-          cssWidth: cssLength(props.width, '100%'),
-          layers,
-          groups,
-          cssHeight: cssLength(props.height, ''),
-          ascii: diagramOf(box, layers, groups, shapes),
-        },
+type DrawingProps = EvaluatedProps<DefaultProps['Svg']>;
+
+function drawingProps(el: unknown): DrawingProps {
+  return isElementNode(el) && el.typeName === 'Svg' ? el.props : {};
+}
+
+function drawing(props: DrawingProps, targets: SvgTarget[] = [], selected = '', zoomable = false): Adapted<'svg'> {
+  const { layers, groups, shapes } = drawingOf(props.children);
+  const box = viewBoxOf(props.viewBox) ?? bounds(shapes);
+  const ascii = diagramOf(box, layers, groups, shapes, 1, targets, selected);
+  return {
+    node: { label: text(props.label) },
+    family: {
+      name: 'svg',
+      row: {
+        viewBox: box.join(' '),
+        width: box[2],
+        height: box[3],
+        shapes,
+        layers,
+        groups,
+        cssWidth: zoomable ? '100%' : cssLength(props.width, '100%'),
+        cssHeight: zoomable ? '100%' : cssLength(props.height, ''),
+        ascii,
+        targets,
+        selected,
+        detail: zoomable ? diagramOf(box, layers, groups, shapes, 2, targets, selected) : [],
       },
-    };
+    },
+  };
+}
+
+const svg: Adapter<DefaultProps['Svg']> = {
+  streaming: { viewBox: '' },
+  adapt: ({ props }) => drawing(props),
+};
+
+const map: Adapter<DefaultProps['Map']> = {
+  control: true,
+  adapt: ({ props }) => {
+    const propsOfSvg = drawingProps(props.drawing);
+    const [left, top, width, height] = viewBoxOf(propsOfSvg.viewBox) ?? bounds(drawingOf(propsOfSvg.children).shapes);
+    const targets: SvgTarget[] = [];
+    const seen = new Set<string>();
+    for (const item of list(props.markers)) {
+      if (!item || typeof item !== 'object') continue;
+      const { label, x, y } = item as Partial<SvgTarget>;
+      if (
+        typeof label !== 'string' ||
+        !label.trim() ||
+        seen.has(label) ||
+        typeof x !== 'number' ||
+        typeof y !== 'number' ||
+        !Number.isFinite(x) ||
+        !Number.isFinite(y)
+      )
+        continue;
+      const u = (x - left) / width,
+        v = (y - top) / height;
+      if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) continue;
+      seen.add(label);
+      targets.push({ label, x, y, u, v });
+      if (targets.length === 64) break;
+    }
+    return drawing(propsOfSvg, targets, text(props.selected), true);
   },
 };
 
 export const drawingAdapters: Pick<AdapterMap<DefaultProps>, DrawingComponent> = {
+  Map: map,
   Svg: svg,
   G: leaf(),
   Circle: leaf(),

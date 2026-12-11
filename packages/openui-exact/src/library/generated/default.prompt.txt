@@ -84,6 +84,7 @@ TabItem(label: string, children: Node[]) — One tab of Tabs: its label, and wha
 Tabs(tabs: TabItem[]) — Native tabs; one TabItem shows at a time, the first at the start.
 AccordionItem(title: string, children: Node[], open?: boolean) — One section of Accordion: a title that opens and closes it.
 Accordion(items: AccordionItem[]) — Native disclosure sections, each opened on its own.
+Map(selected: $binding<string>, drawing: Svg, markers: {label: string, x: number, y: number}[]) — Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected.
 
 ## Built-in Functions
 

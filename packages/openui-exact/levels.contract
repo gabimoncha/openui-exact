@@ -17,6 +17,7 @@ use DefaultImageView from "./components/text/DefaultImage.contract"
 use DefaultInputView from "./components/forms/DefaultInput.contract"
 use DefaultLabelView from "./components/text/DefaultLabel.contract"
 use DefaultLinkView from "./components/text/DefaultLink.contract"
+use DefaultMapView from "./components/drawing/DefaultMap.contract"
 use DefaultMarkdownView from "./components/text/DefaultMarkdown.contract"
 use DefaultPopoverView from "./components/layout/DefaultPopover.contract"
 use DefaultQuoteView from "./components/text/DefaultQuote.contract"
@@ -160,6 +161,8 @@ component Level0
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -336,6 +339,8 @@ component Level1
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -512,6 +517,8 @@ component Level2
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -688,6 +695,8 @@ component Level3
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -864,6 +873,8 @@ component Level4
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1040,6 +1051,8 @@ component Level5
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1216,6 +1229,8 @@ component Level6
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1392,6 +1407,8 @@ component Level7
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1568,6 +1585,8 @@ component Level8
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1744,6 +1763,8 @@ component Level9
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1920,6 +1941,8 @@ component Level10
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -2085,6 +2108,8 @@ component Level11
           UnknownNode(n=n)
         case "DefaultLink"
           DefaultLinkView(n=n, ui=ui)
+        case "DefaultMap"
+          DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"

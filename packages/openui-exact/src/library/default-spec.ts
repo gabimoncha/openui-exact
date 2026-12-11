@@ -6,6 +6,8 @@ import { createLibrary, defineComponent } from '@openuidev/lang-core';
 import { z } from 'zod/v4';
 import { componentGroups, functions, intelligentComponents } from '../../vendor/intelligent-ui/lib/library.ts';
 import { children as nodes } from '../../vendor/intelligent-ui/lib/schemas.ts';
+import { Svg } from '../../vendor/intelligent-ui/lib/Svg/Svg.ts';
+import { reactive } from '../../vendor/intelligent-ui/lang.ts';
 import { extendLibrary, fromLangCore } from './library.ts';
 import type { Adapter, OpenUILibrary } from './types.ts';
 
@@ -43,8 +45,20 @@ const Accordion = defineComponent({
   component: null,
 });
 
-export const defaultAddedComponents = [TabItem, Tabs, AccordionItem, Accordion] as const;
-export type DefaultAddedName = 'TabItem' | 'Tabs' | 'AccordionItem' | 'Accordion';
+const map = defineComponent({
+  name: 'Map',
+  props: z.object({
+    selected: reactive(z.string()),
+    drawing: Svg.ref,
+    markers: z.array(z.object({ label: z.string(), x: z.number(), y: z.number() })),
+  }),
+  description:
+    'Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected.',
+  component: null,
+});
+
+export const defaultAddedComponents = [TabItem, Tabs, AccordionItem, Accordion, map] as const;
+export type DefaultAddedName = 'TabItem' | 'Tabs' | 'AccordionItem' | 'Accordion' | 'Map';
 
 export const FIXTURES_CONTAINERS = new Set<string>(['Stack', 'Card', 'Form']);
 

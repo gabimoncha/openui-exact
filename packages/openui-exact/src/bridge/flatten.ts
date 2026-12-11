@@ -123,13 +123,20 @@ function fits(
   el: ElementNode,
   form: string,
   adapter: Adapter,
-  stateVersion: number,
+  input: FlattenInput,
 ): entry is MemoEntry {
   return (
     !!entry &&
     entry.typeName === el.typeName &&
     entry.form === form &&
-    (!adapter.control || entry.stateVersion === stateVersion) &&
+    (!adapter.control ||
+      entry.stateVersion === input.stateVersion ||
+      // The map reads only its evaluated drawing and the selected label.
+      // Keep both terminal rasters when an unrelated field changes.
+      (el.typeName === 'Map' &&
+        entry.adapted.family?.name === 'svg' &&
+        isReactiveAssign(el.props.selected) &&
+        entry.adapted.family.row.selected === stripReactiveAssign(el.props.selected, input.ctx))) &&
     sameProps(entry.props, el.props, !!adapter.container && !adapter.readsChildren)
   );
 }
@@ -334,10 +341,10 @@ export function flatten(input: FlattenInput): Flat {
     // A repeat of this component on this page first, then this node in the
     // previous flatten, whose entry holds that flatten's child elements.
     let entry = repeats.get(component);
-    let reused = fits(entry, el, form, adapter, input.stateVersion);
+    let reused = fits(entry, el, form, adapter, input);
     if (!reused) {
       entry = memo.get(id);
-      reused = fits(entry, el, form, adapter, input.stateVersion);
+      reused = fits(entry, el, form, adapter, input);
       if (!reused) {
         const { props, binding, boundProp } = unbind(el.props, ctx);
         // A bound field shows the store's value, or a draft while it still means
@@ -380,6 +387,17 @@ export function flatten(input: FlattenInput): Flat {
       node.family = adapted.family.name;
       node.props = table.length;
       table.push({ node: id, ...adapted.family.row });
+      if (adapted.family.name === 'svg' && adapter.control) {
+        if (!binding) node.disabled = true;
+        else
+          flat.fields.set(id, {
+            form,
+            name: el.componentId ?? id,
+            binding,
+            type,
+            componentType: el.typeName.toLowerCase(),
+          });
+      }
       if (adapted.family.name === 'form') {
         const row = adapted.family.row as Families['form'];
         flat.fields.set(id, {

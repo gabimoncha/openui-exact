@@ -122,6 +122,8 @@ $ openui-terminal /order --print --columns 60
 
 ## Use it in your own Exact app
 
+Follow the [Expo Exact renderer guide](docs/exact.md) for interactive drawings, actions and the terminal. The complete app wiring is below.
+
 openui-exact is not on npm yet. Install it from this repo's packed package:
 
 ```sh
@@ -175,7 +177,7 @@ A resource keeps its last answer while a new request is in flight, so an app tha
 
 To add components, `extendLibrary(defaultLibrary, { id, components: { add: [...] } })` takes lang-core `defineComponent`s or JSON specs, each with an adapter. `apps/demo/app.ts` extends the fixtures library with a `Note` component.
 
-- [docs/components.md](docs/components.md): the 51 components of the default library and the 12 of the spec's fixtures library, with their signatures. The default library is OpenUI's Intelligent UI catalog with every one of its functions and every component but five that need a web view or a web animation (YouTube, HtmlView, Math, Flashcard, Celebration), plus Tabs and Accordion.
+- [docs/components.md](docs/components.md): the components of the default library and the 12 of the spec's fixtures library, with their signatures. The default library is OpenUI's Intelligent UI catalog with every one of its functions and every component but five that need a web view or a web animation (YouTube, HtmlView, Math, Flashcard, Celebration), plus Tabs, Accordion and interactive drawings.
 - [docs/prompting.md](docs/prompting.md): the system prompt, and how to check what a model writes.
 - `bun run prompt default` prints the default library's system prompt. Bare `bun run prompt` prints the fixtures library's.
 

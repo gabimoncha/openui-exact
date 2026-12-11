@@ -7,6 +7,7 @@ use TermDefaultDividerView, TermDefaultSpacerView from "./components/terminal/Bo
 use TermDefaultChartView, TermDefaultTableView, TermFixturesTableView from "./components/terminal/Data.contract"
 use TermDefaultSvgView from "./components/terminal/Drawing.contract"
 use TermDefaultButtonView, TermDefaultCheckboxView, TermDefaultDatePickerView, TermDefaultIconButtonView, TermDefaultInputView, TermDefaultRadioGroupView, TermDefaultSegmentedControlView, TermDefaultSelectView, TermDefaultTextAreaView, TermFixturesButtonView from "./components/terminal/Forms.contract"
+use TermDefaultMapView from "./components/terminal/Map.contract"
 use TermDefaultBadgeView, TermDefaultCaptionView, TermDefaultLabelView, TermDefaultMarkdownView, TermDefaultTextView, TermDefaultTitleView, TermFixturesMetricView, TermFixturesTagView, TermFixturesTextView from "./components/terminal/Text.contract"
 
 component TermLevel0
@@ -104,6 +105,8 @@ component TermLevel0
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -256,6 +259,8 @@ component TermLevel1
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -408,6 +413,8 @@ component TermLevel2
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -560,6 +567,8 @@ component TermLevel3
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -712,6 +721,8 @@ component TermLevel4
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -864,6 +875,8 @@ component TermLevel5
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1016,6 +1029,8 @@ component TermLevel6
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1168,6 +1183,8 @@ component TermLevel7
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1320,6 +1337,8 @@ component TermLevel8
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1472,6 +1491,8 @@ component TermLevel9
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1624,6 +1645,8 @@ component TermLevel10
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"
@@ -1765,6 +1788,8 @@ component TermLevel11
           TermUnknown(n=n)
         case "DefaultLink"
           TermUnknown(n=n)
+        case "DefaultMap"
+          TermDefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           TermDefaultMarkdownView(n=n, ui=ui)
         case "DefaultPath"

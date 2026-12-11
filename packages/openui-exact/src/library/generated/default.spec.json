@@ -188,6 +188,10 @@
     "Accordion": {
       "signature": "Accordion(items: AccordionItem[])",
       "description": "Native disclosure sections, each opened on its own."
+    },
+    "Map": {
+      "signature": "Map(selected: $binding<string>, drawing: Svg, markers: {label: string, x: number, y: number}[])",
+      "description": "Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected."
     }
   },
   "componentGroups": [
@@ -509,7 +513,8 @@
       "TabItem": { "$ref": "#/$defs/TabItem" },
       "Tabs": { "$ref": "#/$defs/Tabs" },
       "AccordionItem": { "$ref": "#/$defs/AccordionItem" },
-      "Accordion": { "$ref": "#/$defs/Accordion" }
+      "Accordion": { "$ref": "#/$defs/Accordion" },
+      "Map": { "$ref": "#/$defs/Map" }
     },
     "required": [
       "Col",
@@ -562,7 +567,8 @@
       "TabItem",
       "Tabs",
       "AccordionItem",
-      "Accordion"
+      "Accordion",
+      "Map"
     ],
     "additionalProperties": false,
     "$defs": {
@@ -1287,6 +1293,25 @@
         "required": ["items"],
         "additionalProperties": false,
         "description": "Native disclosure sections, each opened on its own."
+      },
+      "Map": {
+        "type": "object",
+        "properties": {
+          "selected": { "type": "string" },
+          "drawing": { "$ref": "#/$defs/Svg" },
+          "markers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": { "label": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" } },
+              "required": ["label", "x", "y"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["selected", "drawing", "markers"],
+        "additionalProperties": false,
+        "description": "Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected."
       }
     },
     "functions": {

@@ -5,10 +5,10 @@
 // falls. A shape at half opacity or less draws dotted; one that is (nearly)
 // transparent, or a fill that covers most of the drawing (a background),
 // draws nothing.
-import type { SvgGroup, SvgShape } from '../../schema.ts';
+import type { SvgGroup, SvgShape, SvgTarget } from '../../schema.ts';
 
 /** Columns of the diagram; rows follow the viewBox's aspect, a cell twice as tall as wide. */
-const COLS = 72;
+const WIDTH = 72;
 const MIN_ROWS = 4;
 const MAX_ROWS = 22;
 /** Maximum points drawn from one path, polyline, or polygon. */
@@ -153,10 +153,14 @@ export function diagramOf(
   layers: SvgGroup[],
   groups: SvgGroup[],
   shapes: SvgShape[],
+  scale: 1 | 2 = 1,
+  markers: SvgTarget[] = [],
+  selected = '',
 ): string[] {
   const [bx, by, bw, bh] = box;
   if (!box.every(Number.isFinite) || bw <= 0 || bh <= 0) return [];
-  const rows = Math.max(MIN_ROWS, Math.min(MAX_ROWS, Math.round((bh / bw) * (COLS / 2))));
+  const COLS = WIDTH * scale;
+  const rows = scale * Math.max(MIN_ROWS, Math.min(MAX_ROWS, Math.round((bh / bw) * (WIDTH / 2))));
   const sideOf = (dim: number) => new Uint8Array(COLS * rows).fill(dim);
   const solid = sideOf(0);
   const dotted = sideOf(0);
@@ -326,6 +330,15 @@ export function diagramOf(
     chars.forEach((ch, k) => (ch === ' ' && dim) || put(c0 + k, r, ch, 4));
   }
 
+  for (const { label, x, y } of markers) {
+    const c = Math.min(COLS - 1, Math.floor(col(x))),
+      r = Math.min(rows - 1, Math.floor(row(y)));
+    if (!inside(c, r)) continue;
+    const chars = Array.from(label.slice(0, 32));
+    const start = c + 1 + chars.length <= COLS ? c + 1 : c - chars.length;
+    chars.forEach((ch, i) => put(start + i, r, ch, 5));
+    put(c, r, label === selected ? '●' : '○', 6);
+  }
   const out: string[] = [];
   for (let r = 0; r < rows; r++) {
     let line = '';
@@ -336,6 +349,7 @@ export function diagramOf(
     }
     out.push(line.trimEnd());
   }
+  if (scale === 2) return out;
   while (out.length && out.at(-1) === '') out.pop();
   while (out.length && out[0] === '') out.shift();
   return out;
