@@ -208,3 +208,11 @@ component TermDefaultCheckboxView
           TermError(n=n, f=f, shown=f.submitted)
       case none
         text n.label testId=n.testId
+
+component TermDefaultSegmentedControlView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  view
+    TermDefaultSelectView(n=n, ui=ui, edit=edit)

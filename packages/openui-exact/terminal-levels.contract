@@ -5,7 +5,7 @@ use TermUnknown from "./components/terminal/Unknown.contract"
 use TermChrome, framed, inRow, columnGap, rowGap, termTab, termOpen from "./components/terminal/Box.contract"
 use TermDefaultDividerView, TermDefaultSpacerView from "./components/terminal/Box.contract"
 use TermDefaultChartView, TermDefaultTableView, TermFixturesTableView from "./components/terminal/Data.contract"
-use TermDefaultButtonView, TermDefaultCheckboxView, TermDefaultDatePickerView, TermDefaultIconButtonView, TermDefaultInputView, TermDefaultRadioGroupView, TermDefaultSelectView, TermDefaultTextAreaView, TermFixturesButtonView from "./components/terminal/Forms.contract"
+use TermDefaultButtonView, TermDefaultCheckboxView, TermDefaultDatePickerView, TermDefaultIconButtonView, TermDefaultInputView, TermDefaultRadioGroupView, TermDefaultSegmentedControlView, TermDefaultSelectView, TermDefaultTextAreaView, TermFixturesButtonView from "./components/terminal/Forms.contract"
 use TermDefaultBadgeView, TermDefaultCaptionView, TermDefaultLabelView, TermDefaultMarkdownView, TermDefaultTextView, TermDefaultTitleView, TermFixturesMetricView, TermFixturesTagView, TermFixturesTextView from "./components/terminal/Text.contract"
 
 component TermLevel0
@@ -120,7 +120,7 @@ component TermLevel0
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
@@ -272,7 +272,7 @@ component TermLevel1
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
@@ -424,7 +424,7 @@ component TermLevel2
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
@@ -576,7 +576,7 @@ component TermLevel3
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
@@ -728,7 +728,7 @@ component TermLevel4
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
@@ -880,7 +880,7 @@ component TermLevel5
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
@@ -1032,7 +1032,7 @@ component TermLevel6
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
@@ -1184,7 +1184,7 @@ component TermLevel7
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
@@ -1336,7 +1336,7 @@ component TermLevel8
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
@@ -1488,7 +1488,7 @@ component TermLevel9
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
@@ -1640,7 +1640,7 @@ component TermLevel10
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
@@ -1781,7 +1781,7 @@ component TermLevel11
         case "DefaultRect"
           TermUnknown(n=n)
         case "DefaultSegmentedControl"
-          TermUnknown(n=n)
+          TermDefaultSegmentedControlView(n=n, ui=ui, edit=edit)
         case "DefaultSelect"
           TermDefaultSelectView(n=n, ui=ui, edit=edit)
         case "DefaultSlider"
