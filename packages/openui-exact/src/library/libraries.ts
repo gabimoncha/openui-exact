@@ -12,6 +12,8 @@ export type LibraryName = keyof typeof libraries;
  * recording's header names it (`fixtures@1.0.0`, `openui-exact@0.1.0`).
  */
 export function findLibrary(wanted: string): OpenUILibrary | null {
+  // The pre-0.2 recordings still use the same components except for Map.
+  if (wanted === 'openui-exact@0.1.0') return defaultLibrary;
   const [id, version] = wanted.split('@');
   for (const [name, library] of Object.entries(libraries as Record<string, OpenUILibrary>)) {
     const ids = [name, library.spec.id].filter(Boolean);

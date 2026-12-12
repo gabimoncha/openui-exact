@@ -2,7 +2,7 @@
 // (grouped and stacked bar, line, stacked area, scatter, pie, donut) and a
 // chart still waiting for its data, as the default library draws them.
 // w5-data.fixture.mts answers `openuiView` with frames/w5-programs.ts's page.
-use OpenUIRenderer, OpenUIView from "openui-exact"
+use OpenUIRenderer, OpenUIView from "openui-exact/renderer"
 
 component W5Data
   state pressed = ""

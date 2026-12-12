@@ -1,4 +1,4 @@
-import { createOpenUIBridge, defaultLibrary } from 'openui-exact';
+import { createOpenUIBridge, defaultLibrary } from 'openui-exact/renderer';
 import type { Answer, Sources } from './app.contract.d.ts';
 import recordings from './recordings';
 

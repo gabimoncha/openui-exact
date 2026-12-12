@@ -22,7 +22,7 @@ import type {
   SvgShapeKind,
   TextRunKind,
   ViewType,
-} from 'openui-exact';
+} from 'openui-exact/renderer';
 import type * as App from '../app.contract.d.ts';
 
 // Exact equality: TypeScript relates the two only when they are identical, so

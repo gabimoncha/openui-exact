@@ -131,7 +131,7 @@ function fits(
     entry.form === form &&
     (!adapter.control ||
       entry.stateVersion === input.stateVersion ||
-      // The map reads only its evaluated drawing and the selected label.
+      // The map reads only its evaluated coordinates and the selected label.
       // Keep both terminal rasters when an unrelated field changes.
       (el.typeName === 'Map' &&
         entry.adapted.family?.name === 'svg' &&

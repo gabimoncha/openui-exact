@@ -135,6 +135,10 @@ export type DefaultSvgTextAnchor = (typeof DefaultSvgTextAnchorValues)[number];
 export const DefaultSvgTextWeightValues = ['normal', 'medium', 'semibold'] as const;
 export type DefaultSvgTextWeight = (typeof DefaultSvgTextWeightValues)[number];
 
+/** Map.mode */
+export const DefaultMapModeValues = ['road', 'rail'] as const;
+export type DefaultMapMode = (typeof DefaultMapModeValues)[number];
+
 /** Motion.tracks.effect */
 export const DefaultMotionTracksEffectValues = ['orbit', 'pulse'] as const;
 export type DefaultMotionTracksEffect = (typeof DefaultMotionTracksEffectValues)[number];
@@ -359,8 +363,13 @@ export type DefaultProps = {
   AccordionItem: { title: string; children: DefaultNode[]; open?: boolean };
   /** Native disclosure sections, each opened on its own. */
   Accordion: { items: ElementNode[] };
-  /** Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected. */
-  Map: { selected: string; drawing: ElementNode; markers: { label: string; x: number; y: number }[] };
+  /** Geographic map. Use unique labels and real latitude/longitude. Selecting a pin writes its label to selected. Optional route is a list of [longitude, latitude] pairs from a routing tool. Omit unknown routes. */
+  Map: {
+    selected: string;
+    markers: { label: string; lat: number; lon: number }[];
+    route?: number[][];
+    mode?: DefaultMapMode;
+  };
   /** One label per top-level shape or G in the Svg. Use "" for decoration. Picking a shape sets selected before running action. For toggles, supply all active labels. */
   InteractiveSvg: {
     selected: string;

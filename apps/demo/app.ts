@@ -11,7 +11,7 @@ import {
   streamProgram,
   type OpenUIStream,
   type OpenUIView,
-} from 'openui-exact';
+} from 'openui-exact/renderer';
 import { z } from 'zod';
 import type { Answer, Result, Sources } from './app.contract.d.ts';
 

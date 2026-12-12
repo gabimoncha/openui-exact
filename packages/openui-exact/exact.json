@@ -1,0 +1,15 @@
+{
+  "kind": "interface",
+  "name": "openui-exact",
+  "version": "0.2.0",
+  "substitute": "implementation",
+  "shapes": {},
+  "web": { "assets": ["dist/maplibre-gl.mjs", "dist/maplibre-gl-worker.mjs", "dist/maplibre-gl.css"] },
+  "views": {
+    "openui-map": {
+      "props": { "geography": "string", "selection": "string", "cameraCommand": "string" },
+      "events": ["change"]
+    }
+  },
+  "names": []
+}

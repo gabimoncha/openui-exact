@@ -1,6 +1,6 @@
 {
   "id": "openui-exact",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "root": "Col",
   "components": {
     "Col": {
@@ -190,8 +190,8 @@
       "description": "Native disclosure sections, each opened on its own."
     },
     "Map": {
-      "signature": "Map(selected: $binding<string>, drawing: Svg, markers: {label: string, x: number, y: number}[])",
-      "description": "Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected."
+      "signature": "Map(selected: $binding<string>, markers: {label: string, lat: number, lon: number}[], route?: number[][], mode?: \"road\" | \"rail\")",
+      "description": "Geographic map. Use unique labels and real latitude/longitude. Selecting a pin writes its label to selected. Optional route is a list of [longitude, latitude] pairs from a routing tool. Omit unknown routes."
     },
     "InteractiveSvg": {
       "signature": "InteractiveSvg(selected: $binding<string>, drawing: Svg, labels: string[], action?: ActionExpression, active?: string[])",
@@ -1310,20 +1310,21 @@
         "type": "object",
         "properties": {
           "selected": { "type": "string" },
-          "drawing": { "$ref": "#/$defs/Svg" },
           "markers": {
             "type": "array",
             "items": {
               "type": "object",
-              "properties": { "label": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" } },
-              "required": ["label", "x", "y"],
+              "properties": { "label": { "type": "string" }, "lat": { "type": "number" }, "lon": { "type": "number" } },
+              "required": ["label", "lat", "lon"],
               "additionalProperties": false
             }
-          }
+          },
+          "route": { "type": "array", "items": { "type": "array", "items": { "type": "number" } } },
+          "mode": { "type": "string", "enum": ["road", "rail"] }
         },
-        "required": ["selected", "drawing", "markers"],
+        "required": ["selected", "markers"],
         "additionalProperties": false,
-        "description": "Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected."
+        "description": "Geographic map. Use unique labels and real latitude/longitude. Selecting a pin writes its label to selected. Optional route is a list of [longitude, latitude] pairs from a routing tool. Omit unknown routes."
       },
       "InteractiveSvg": {
         "type": "object",

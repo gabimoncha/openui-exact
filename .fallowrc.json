@@ -1,6 +1,7 @@
 {
   "entry": ["packages/openui-exact/src/cli/prompt.ts", "apps/demo/app.ts", "apps/terminal/worker.ts"],
   "supportEntry": [
+    "packages/openui-exact/web/index.js",
     "docs/playground/app.ts",
     "docs/site/site.js",
     "docs/site/site.css",

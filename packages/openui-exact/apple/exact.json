@@ -1,0 +1,15 @@
+{
+  "kind": "implementation",
+  "implements": "openui-exact@^0.2.0",
+  "platform": "apple",
+  "targets": ["ios", "macos"],
+  "shapes": {},
+  "options": {},
+  "names": [],
+  "views": ["openui-map"],
+  "hatches": [],
+  "sources": { "swift": ["RouteMap.swift"] },
+  "artifacts": [],
+  "class": "RouteMaps",
+  "frameworks": { "MapKit": { "ios": "17.0", "macos": "14.0" } }
+}

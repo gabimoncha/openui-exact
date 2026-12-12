@@ -1,0 +1,13 @@
+{
+  "kind": "implementation",
+  "implements": "openui-exact@^0.2.0",
+  "platform": "web",
+  "targets": ["web"],
+  "shapes": {},
+  "options": {},
+  "names": [],
+  "views": ["openui-map"],
+  "hatches": [],
+  "sources": { "javascript": ["index.js"] },
+  "artifacts": []
+}

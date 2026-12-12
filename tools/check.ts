@@ -368,7 +368,7 @@ async function pack(): Promise<Result> {
     cpSync(resolve(dir, 'package'), resolve(modules, 'openui-exact'), { recursive: true });
     // The package's own dependencies, as an install would place them.
     for (const dep of ['@openuidev', 'zod']) symlinkSync(resolve(ROOT, 'node_modules', dep), resolve(modules, dep));
-    for (const file of ['app.contract', 'app.ts', 'app.json', 'exact.mjs'])
+    for (const file of ['app.contract', 'app.ts', 'app.json', 'exact.mjs', 'package.json'])
       cpSync(resolve(DEMO, file), resolve(app, file));
     cpSync(resolve(TERMINAL, 'terminal.contract'), resolve(app, 'terminal.contract'));
     const web = await contractBuild(app);

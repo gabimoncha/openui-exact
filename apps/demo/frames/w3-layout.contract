@@ -1,7 +1,7 @@
 // Gallery of the default library's layout components, drawn through the real
 // bridge: w3-layout.fixture.mts answers the stream with a finished program.
 // Open /__dev/frames/w3-layout/ on `bun run dev`'s page.
-use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, ActionKind from "openui-exact"
+use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, ActionKind from "openui-exact/renderer"
 
 fn kind(k: ActionKind): ActionKind = k
 

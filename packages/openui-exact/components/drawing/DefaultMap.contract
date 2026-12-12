@@ -1,67 +1,53 @@
-// The zoomable scroll owns pinch and pan. Marker selection belongs to the reply.
 use UINode, OpenUIView from "../../shapes.contract"
-use DrawnShape from "./DefaultSvg.contract"
-use TargetPage from "../core/target.contract"
 
 component DefaultMapView
   props
     n: UINode
     ui: OpenUIView
     edit: action
-  state zoom = 1
-  resource page = exactPage() as shape TargetPage
+  state move = 0
+  state command = ""
   action select(label: string)
-    if !n.disabled
+    if !n.disabled and label != ""
       edit(n.id, label)
-  action scale(value: number)
-    zoom = max(1, min(4, value))
-  action zoomed(x: number, y: number, e: ScrollEvent)
-    zoom = e.scrollZoom
+  action camera(op: string)
+    let next = move + 1
+    move = next
+    command = `${op}:${next}`
   view
     match ui.svg.at(n.props)
       case some(s)
         column testId=n.testId width="100%" gap=8
-          scroll testId=`${n.testId}/viewport`
-            width="100%"
-            aspect-ratio=max(1, min(3, s.width / s.height))
-            flex-shrink=0
-            -exact-max-zoom=4
-            scrollZoom=zoom
-            scroll=zoomed
-            scroll-behavior=(page.platform == "macos" ? "auto" : "smooth")
-            svg viewBox=s.viewBox width="100%" height="100%" aria-label=n.label
-              for l in s.layers key=l.id
-                g opacity=l.opacity transform=l.transform
-                  for g in s.groups.slice(l.start, l.start + l.count) key=g.id
-                    g opacity=g.opacity transform=g.transform
-                      for sh in s.shapes.slice(g.start, g.start + g.count) key=sh.id
-                        DrawnShape(sh=sh)
-              for m, i in s.targets key=m.label
-                g testId=`${n.testId}/pin-${i}` press=select(m.label)
-                  circle cx=m.x
-                    cy=m.y
-                    r=(s.width / 28)
-                    fill="AccentColor"
-                    opacity=(s.selected == m.label ? 0.35 : 0.06)
-                  circle cx=m.x
-                    cy=m.y
-                    r=(s.width / 72)
-                    fill=(s.selected == m.label ? "AccentColor" : "-exact-label")
-                    stroke="-exact-background"
-                    stroke-width=(s.width / 220)
+          column width="100%"
+            height=320
+            border-radius=16
+            overflow="hidden"
+            background-color="-exact-secondary-background"
+            if ui.streaming or s.geography == ""
+              text (ui.streaming ? "Loading route…" : "No valid map coordinates") padding=16
+            else
+              openui-map testId=`${n.testId}/viewport`
+                width="100%"
+                height="100%"
+                geography=s.geography
+                selection=s.selected
+                cameraCommand=command
+                aria-label="Interactive route map"
+                change=select
           row gap=8 flex-wrap="wrap" justify-content="space-between" align-items="center"
-            row gap=6 flex-wrap="wrap" max-width="100%"
+            row gap=6
               for op in ["out", "fit", "in"] key=op
                 button testId=`${n.testId}/${op}`
-                  aria-label=(op == "fit" ? "Fit map" : `Zoom ${op}`)
-                  min-height=48
-                  disabled=(op == "out" ? zoom <= 1 : op == "in" ? zoom >= 4 : false)
-                  press=scale(op == "fit" ? 1 : op == "out" ? zoom / 2 : zoom * 2)
-                  text (op == "fit" ? `${round(zoom * 100)}%` : op == "out" ? "−" : "+")
+                  aria-label=(op == "fit" ? "Fit route" : `Zoom ${op}`)
+                  min-height=44
+                  min-width=44
+                  disabled=(ui.streaming or s.geography == "")
+                  press=camera(op)
+                  text (op == "fit" ? "Fit" : op == "out" ? "−" : "+")
             row gap=6 flex-wrap="wrap" max-width="100%"
               for m, i in s.targets key=m.label
                 button testId=`${n.testId}/marker-${i}`
-                  min-height=48
+                  min-height=44
                   disabled=n.disabled
                   aria-pressed=(m.label == s.selected)
                   buttonStyle=(m.label == s.selected ? "filled" : "bordered")

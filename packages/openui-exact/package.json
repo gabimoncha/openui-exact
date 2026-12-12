@@ -1,6 +1,6 @@
 {
   "name": "openui-exact",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Render streaming OpenUI Lang in expo/exact apps on the web, iOS, macOS, Android and the terminal",
   "license": "MIT",
   "repository": {
@@ -23,16 +23,28 @@
   ],
   "files": [
     "dist",
+    "exact.json",
+    "apple",
+    "android",
+    "web",
     "*.contract",
     "components"
   ],
   "type": "module",
   "exports": {
     ".": {
+      "contract": "./exact.json",
+      "types": "./dist/src/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./renderer": {
       "contract": "./index.contract",
       "types": "./dist/src/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./web": "./web/exact.json",
+    "./apple": "./apple/exact.json",
+    "./android": "./android/exact.json",
     "./terminal": {
       "contract": "./terminal.contract"
     }
@@ -40,6 +52,9 @@
   "scripts": {
     "build": "bun build.ts",
     "prepack": "bun run build"
+  },
+  "devDependencies": {
+    "maplibre-gl": "6.21.0"
   },
   "dependencies": {
     "@openuidev/lang-core": "latest",

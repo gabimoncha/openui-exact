@@ -483,8 +483,7 @@ station = Svg([Rect(25,30,100,60,"chart1"), G([Circle(215,60,30,"chart2"), Circl
     const bridge = createOpenUIBridge({ library: defaultLibrary, verify: true });
     const text = `root = Col([trip, Text($stop)])
 $stop = "Pier"
-trip = Map($stop, route, [{label:"Pier", x:40, y:80}, {label:"Park", x:250, y:50}])
-route = Svg([Line(40,80,250,50,"chart1",5)], "0 0 300 130", "Harbor route")
+trip = Map($stop, [{label:"Pier", lon:-73.99, lat:40.73}, {label:"Park", lon:-73.97, lat:40.74}], [[-73.99,40.73],[-73.97,40.74]], "road")
 `;
     const view = (done = true) => bridge.view('m', text, done);
     const id = view(false).svg[0]!.node;
@@ -496,6 +495,28 @@ route = Svg([Line(40,80,250,50,"chart1",5)], "0 0 300 130", "Harbor route")
     expect(selected.selected).toBe('Park');
     expect(selected.ascii.join('')).toContain('●Park');
     expect(selected.detail.join('')).toContain('●Park');
+  });
+
+  test('Map drops invalid stops and never joins across an invalid route point', () => {
+    const row = stream(`root = Col([trip])
+$stop = "Pier"
+trip = Map($stop, [{label:"Pier",lat:2,lon:179.9},{label:"Pier",lat:5,lon:0},{label:"Null",lat:91,lon:3},{label:"Bay",lat:2,lon:-179.9}], [[179.9,2],[5,100],[-179.9,2]], "rail")
+`).at(-1)!.svg[0]!;
+    expect(JSON.parse(row.geography)).toEqual({
+      markers: [
+        { label: 'Pier', lat: 2, lon: 179.9 },
+        { label: 'Bay', lat: 2, lon: -179.9 },
+      ],
+      route: [],
+      mode: 'rail',
+    });
+    expect(row.targets[1]!.x).toBeCloseTo(0.2);
+  });
+
+  test('a single stop stays centered without a route', () => {
+    const row = stream('root = Col([Map($s, [{label:"Pier",lat:40,lon:-73}])])\\n$s = "Pier"').at(-1)!.svg[0]!;
+    expect(row.targets[0]!.u).toBeCloseTo(0.5);
+    expect(row.targets[0]!.v).toBeCloseTo(0.5);
   });
 
   test('the Showcase recordings expose native terminal frames, labels, continents and pins', async () => {

@@ -42,6 +42,13 @@ const step = (name: string) => console.log(`\n== ${name} (${((performance.now() 
 step('packages');
 run([process.execPath, 'install', ...(existsSync(resolve(ROOT, 'bun.lock')) ? ['--frozen-lockfile'] : [])]);
 
+// Exact's native build records package inputs relative to the app or the resolved dependency.
+const renderer = resolve(DEMO, 'node_modules/openui-exact');
+if (!existsSync(renderer)) {
+  mkdirSync(dirname(renderer), { recursive: true });
+  symlinkSync(resolve(ROOT, 'packages/openui-exact'), renderer, 'junction');
+}
+
 step("poly's engine components and the git hooks");
 // The poly package downloads its signed engine components into the user cache
 // on first use; sync them now, then install the hooks of poly.toml.

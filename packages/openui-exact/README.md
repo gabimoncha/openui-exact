@@ -9,8 +9,10 @@ Stream [OpenUI Lang](https://www.openui.com/docs/openui-lang/syntax) into an [ex
 Run this in your Exact app.
 
 ```sh
-bun add https://gabimoncha.github.io/openui-exact/openui-exact-0.1.1.tgz
+bun add openui-exact@0.2.0
 ```
+
+In Exact, import `openui-exact/renderer` in both Contract and TypeScript. Version 0.2 replaces the SVG input to [Map](https://gabimoncha.github.io/openui-exact/exact.html#map) with geographic coordinates. The map uses MapKit on Apple devices and MapLibre on Android and the web.
 
 Follow the [integration guide](https://gabimoncha.github.io/openui-exact/exact.html#connect-your-app) for the complete Contract and TypeScript example. Use the same [component library](https://gabimoncha.github.io/openui-exact/components.html) when you [generate the system prompt](https://gabimoncha.github.io/openui-exact/prompting.html) on your server.
 

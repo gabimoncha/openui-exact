@@ -440,6 +440,8 @@ export type SvgProps = {
   elapsedMs: number;
   origin: string;
   updatedAt: number;
+  /** Validated geographic markers and GeoJSON route coordinates for the host map. */
+  geography: string;
 };
 
 /** A container's layout beyond `UINode`'s direction, gap, align and justify. */

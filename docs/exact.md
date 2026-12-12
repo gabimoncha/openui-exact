@@ -13,8 +13,12 @@ Start with an [Exact app](https://github.com/expo/exact#quick-start). We tested 
 Run this in your app directory.
 
 ```sh
-bun add https://gabimoncha.github.io/openui-exact/openui-exact-0.1.1.tgz
+bun add openui-exact@0.2.0
 ```
+
+You can also install the [same package archive](https://gabimoncha.github.io/openui-exact/openui-exact-0.2.0.tgz) with `bun add` and its URL.
+
+Upgrading from 0.1.x? Change both app imports to `openui-exact/renderer`. Keep `openui-exact` as a direct dependency so Exact can load its map views. Server code can still import `openui-exact`. Rebuild native apps after installing. For Android, run `bun exact.mjs android --write-locks --no-install` once and review the Gradle dependency changes.
 
 ## Connect your app
 
@@ -23,7 +27,7 @@ The example uses a recorded dashboard. To run its replay server on your computer
 In `app.contract`, read the stream, pass the text to the bridge and send control events back to it.
 
 ```text
-use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact"
+use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact/renderer"
 
 routes nav
   home "/"
@@ -44,7 +48,7 @@ component App
 In `app.ts`, create one bridge and expose its sources to Contract.
 
 ```ts
-import { createOpenUIBridge, defaultLibrary } from 'openui-exact';
+import { createOpenUIBridge, defaultLibrary } from 'openui-exact/renderer';
 import type { Answer, Sources } from './app.contract.d.ts';
 
 export const grants = 'net.fetch http://127.0.0.1:4350';
@@ -102,16 +106,21 @@ Controls become active when the reply finishes. A selection updates a bound vari
 
 ### Map
 
+Choose **Airport** in the [playground](https://gabimoncha.github.io/openui-exact/). Switch to **Train** to replace the orange road route with the blue rail route. Select **Jamaica** on the map or below it to see the AirTrain transfer. Drag to pan, pinch or press **+** to zoom, and press **Fit** to see the whole trip.
+
 ```text
 root = Col([trip, Text($stop)])
-$stop = "Pier"
-trip = Map($stop, route, [{label:"Pier", x:40, y:80}, {label:"Park", x:250, y:50}])
-route = Svg([Line(40,80,250,50,"chart1",5)], "0 0 300 130", "Harbor route")
+$stop = "Penn"
+trip = Map($stop, [{label:"Penn",lat:40.7506,lon:-73.9935},{label:"JFK",lat:40.6447,lon:-73.7822}])
 ```
 
-The drawing supplies the map, including any roads or routes. Use the same coordinates as the SVG viewBox for each marker. Give each a unique label and bind the first argument to a string variable. A tap on Park sets `$stop` to `"Park"`. The renderer accepts up to 64 markers. It makes no tile or routing requests.
+A tap on JFK sets `$stop` to `"JFK"`. Supply up to 64 unique stop labels and coordinates in decimal degrees. For a line, pass a third argument with 2 to 2,048 **[longitude, latitude]** pairs and a fourth argument of `"road"` or `"rail"`. Use a routing service to supply the points. The component draws the path you supply. It skips invalid markers and omits the whole line if any point is invalid.
 
-Pinch or use the zoom buttons to magnify the map up to 4×. Pan inside the enlarged view. Press the percentage to fit the full map again. Zoom stays local to the view. A route can change independently when a control changes its bound variable.
+Version 0.2 replaces the SVG and pixel coordinates in `Map` with geographic coordinates. For diagrams, use `InteractiveSvg`. The terminal projects the route and stops onto a text grid. Use Tab and Enter to select a stop, zoom, pan or fit.
+
+Apple devices use MapKit. Web and Android use MapLibre with [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Map providers receive network requests for the visible area. The map does not read the user's location. The web view requires WebGL 2, local scripts, styles and a worker from your site, and HTTPS access to `tiles.openfreemap.org`. Keep the provider credits visible.
+
+The [Airport recording](../fixtures/streams/airport.jsonl) uses a sample [OSRM](https://project-osrm.org/) road route based on OpenStreetMap data. The rail path, times and fares illustrate the interaction. They are unsuitable for navigation.
 
 ### Interactive SVG
 

@@ -14,7 +14,7 @@ import { defineLibrary } from './library.ts';
 import type { AdapterMap, LibraryFunction, OpenUILibrary, OpenUISpec } from './types.ts';
 
 export const DEFAULT_LIBRARY_ID = 'openui-exact';
-export const DEFAULT_LIBRARY_VERSION = '0.1.0';
+export const DEFAULT_LIBRARY_VERSION = '0.2.0';
 /** The prefix of the default library's leaf views in `ViewType`. */
 const DEFAULT_LIBRARY_VIEWS = 'Default';
 

@@ -1,7 +1,7 @@
 // Gallery of the default library's text, list and media components, drawn
 // through the real bridge: w3-text.fixture.mts answers the stream with a
 // finished program. Open /__dev/frames/w3-text/ on `bun run dev`'s page.
-use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, ActionKind from "openui-exact"
+use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, ActionKind from "openui-exact/renderer"
 
 fn kind(k: ActionKind): ActionKind = k
 

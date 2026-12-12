@@ -20,8 +20,10 @@ The playground replays recorded replies through the real renderer. You need no a
 This package targets Exact's Contract language. React Native apps use a different renderer. We tested with [Exact `37fa099`](https://github.com/expo/exact/commit/37fa099e4671f36d36feae791e67a189c08c5390).
 
 ```sh
-bun add https://gabimoncha.github.io/openui-exact/openui-exact-0.1.1.tgz
+bun add openui-exact@0.2.0
 ```
+
+In Exact, import `openui-exact/renderer` in both Contract and TypeScript. Version 0.2 replaces the SVG input to [Map](https://gabimoncha.github.io/openui-exact/exact.html#map) with geographic coordinates. The map uses MapKit on Apple devices and MapLibre on Android and the web.
 
 The [integration guide](docs/exact.md#connect-your-app) has the complete `app.contract` and `app.ts` example. The [prompt guide](docs/prompting.md) shows how to give your model the same 54 components the app renders.
 
@@ -92,7 +94,7 @@ Without a warm `~/.cargo`, `setup:web` also installs Exact's pinned Rust toolcha
 
 ### More examples in the local app
 
-The local app includes all four playground examples. Try **Stats** for interactive charts, **Hosts** for a broadcast timer and platform filter, or **Map** for a world map. **Travel** plays a Lisbon itinerary and **Gallery** shows layout and text components.
+The local app includes all four playground examples. Try **Stats** for interactive charts, **Hosts** for a broadcast timer and platform filter, or **World SVG** for a diagram of the continents. **Travel** plays a Lisbon itinerary and **Gallery** shows layout and text components.
 
 - **Progressive rendering**: any scenario. Dashboard's recording sends its first KPI card at 0.6 s, the revenue chart at 1.3 s, the product table at 1.8 s, and its last button at 2.6 s, and each draws as it lands.
 - **`$state`**: Order. **Pick B** runs `@Set($sel, "b")`, and the card's text reads `$sel`.

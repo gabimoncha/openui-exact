@@ -2,7 +2,7 @@
 // drawing, a dial whose needle is a rotated G, text anchors) with every shape
 // primitive, and a Circle outside an Svg, which the placeholder names.
 // w5-drawing.fixture.mts answers `openuiView` with frames/w5-programs.ts's page.
-use OpenUIRenderer, OpenUIView, OpenUIAck, kind from "openui-exact"
+use OpenUIRenderer, OpenUIView, OpenUIAck, kind from "openui-exact/renderer"
 
 component W5Drawing
   resource ui = openuiView("default-w5-drawing", "", true, "") as shape OpenUIView

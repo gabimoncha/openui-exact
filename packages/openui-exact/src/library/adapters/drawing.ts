@@ -8,7 +8,7 @@
 // A G or a shape outside an Svg has no view of its own: the placeholder names
 // its type, as a model that leaves out the Svg would otherwise draw nothing.
 import { isElementNode, type ElementNode } from '@openuidev/lang-core';
-import type { SvgGroup, SvgShape, SvgShapeKind, SvgTarget, SvgTrack, SvgProps } from '../../schema.ts';
+import type { SvgGroup, SvgShape, SvgShapeKind, SvgTrack, SvgProps } from '../../schema.ts';
 import { DefaultSvgTextAnchorValues, DefaultSvgTextWeightValues, type DefaultProps } from '../generated/default.ts';
 import { list, oneOf, text } from '../props.ts';
 import type { Adapted, Adapter, AdapterMap, EvaluatedProps } from '../types.ts';
@@ -385,20 +385,18 @@ function drawingProps(el: unknown): DrawingProps {
 }
 
 type DrawingOptions = {
-  targets?: SvgTarget[];
   selected?: string;
-  zoomable?: boolean;
   labels?: unknown[];
   active?: unknown;
   motion?: EvaluatedProps<DefaultProps['Motion']>;
 };
 
 function drawing(props: DrawingProps, options: DrawingOptions = {}): Adapted<'svg'> {
-  const { targets = [], selected = '', zoomable = false, labels, active, motion } = options;
+  const { selected = '', labels, active, motion } = options;
   const { layers, groups, shapes } = drawingOf(props.children, !!labels || !!motion);
   const tracks = motion ? tracksOf(layers, motion.tracks) : [];
   const box = viewBoxOf(props.viewBox) ?? bounds(shapes);
-  const ascii = diagramOf(box, layers, groups, shapes, 1, targets, selected);
+  const ascii = diagramOf(box, layers, groups, shapes);
   const parts: string[] = [];
   if (labels) {
     const seen = new Set<string>();
@@ -420,10 +418,10 @@ function drawing(props: DrawingProps, options: DrawingOptions = {}): Adapted<'sv
         shapes,
         layers,
         groups,
-        cssWidth: zoomable ? '100%' : cssLength(props.width, '100%'),
-        cssHeight: zoomable ? '100%' : cssLength(props.height, ''),
+        cssWidth: cssLength(props.width, '100%'),
+        cssHeight: cssLength(props.height, ''),
         ascii,
-        targets,
+        targets: [],
         selected,
         parts,
         tracks,
@@ -431,10 +429,11 @@ function drawing(props: DrawingProps, options: DrawingOptions = {}): Adapted<'sv
         elapsedMs: 0,
         origin: motion ? `${box[0] + box[2] / 2}px ${box[1] + box[3] / 2}px` : '',
         updatedAt: 0,
+        geography: '',
         active: labels
           ? parts.filter((label) => label && (Array.isArray(active) ? active.includes(label) : label === selected))
           : [],
-        detail: zoomable ? diagramOf(box, layers, groups, shapes, 2, targets, selected) : [],
+        detail: [],
       },
     },
   };
@@ -445,34 +444,79 @@ const svg: Adapter<DefaultProps['Svg']> = {
   adapt: ({ props }) => drawing(props),
 };
 
+const validCoordinate = (lon: unknown, lat: unknown) =>
+  typeof lon === 'number' && Math.abs(lon) <= 180 && typeof lat === 'number' && Math.abs(lat) <= 85.05112878;
+
 const map: Adapter<DefaultProps['Map']> = {
   control: true,
   adapt: ({ props }) => {
-    const propsOfSvg = drawingProps(props.drawing);
-    const [left, top, width, height] = viewBoxOf(propsOfSvg.viewBox) ?? bounds(drawingOf(propsOfSvg.children).shapes);
-    const targets: SvgTarget[] = [];
+    const markers: { label: string; lat: number; lon: number }[] = [];
     const seen = new Set<string>();
     for (const item of list(props.markers)) {
       if (!item || typeof item !== 'object') continue;
-      const { label, x, y } = item as Partial<SvgTarget>;
+      const { label, lon, lat } = item as (typeof markers)[number];
       if (
         typeof label !== 'string' ||
         !label.trim() ||
+        label.length > 64 ||
         seen.has(label) ||
-        typeof x !== 'number' ||
-        typeof y !== 'number' ||
-        !Number.isFinite(x) ||
-        !Number.isFinite(y)
+        !validCoordinate(lon, lat)
       )
         continue;
-      const u = (x - left) / width,
-        v = (y - top) / height;
-      if (!(u >= 0 && u <= 1 && v >= 0 && v <= 1)) continue;
       seen.add(label);
-      targets.push({ label, x, y, u, v });
-      if (targets.length === 64) break;
+      markers.push({ label, lon, lat });
+      if (markers.length === 64) break;
     }
-    return drawing(propsOfSvg, { targets, selected: text(props.selected), zoomable: true });
+    const path = list(props.route);
+    // Never draw shortcuts through malformed or incomplete geometry.
+    const route =
+      path.length >= 2 &&
+      path.length <= 2048 &&
+      path.every((p) => Array.isArray(p) && p.length === 2 && validCoordinate(p[0], p[1]))
+        ? (path as number[][])
+        : [];
+    const mode = props.mode === 'rail' ? 'rail' : 'road';
+    const selected = text(props.selected);
+    const result = drawing({}, { selected });
+    if (!result.family || !markers.length) return result;
+    const row = result.family.row;
+    row.geography = JSON.stringify({ markers, route, mode });
+    // The terminal has no tile surface. Project the same coordinates into its cell grid.
+    const origin = markers[0]!.lon;
+    const project = (lon: number, lat: number) => ({
+      x: ((lon - origin + 540) % 360) - 180,
+      y: (-Math.asinh(Math.tan((lat * Math.PI) / 180)) * 180) / Math.PI,
+    });
+    const pins = markers.map((p) => ({ label: p.label, ...project(p.lon, p.lat) }));
+    const line = route.map((p) => project(p[0]!, p[1]!));
+    const all = [...pins, ...line];
+    const xs = all.map((p) => p.x),
+      ys = all.map((p) => p.y);
+    const x0 = Math.min(...xs),
+      y0 = Math.min(...ys),
+      x1 = Math.max(...xs),
+      y1 = Math.max(...ys);
+    const w = Math.max(0.001, x1 - x0, (y1 - y0) * 1.8) * 1.2,
+      h = w / 1.8;
+    const x = (x0 + x1 - w) / 2,
+      y = (y0 + y1 - h) / 2;
+    const box: [number, number, number, number] = [x, y, w, h];
+    row.targets = pins.map((p) => ({ ...p, u: (p.x - x) / w, v: (p.y - y) / h }));
+    const shapes = line.length
+      ? [
+          {
+            ...blank('route', 'polyline'),
+            stroke: 'ink',
+            strokeWidth: 1,
+            points: line.map((p) => p.x + ',' + p.y).join(' '),
+          },
+        ]
+      : [];
+    const groups = [{ ...plain('route'), count: shapes.length }];
+    const cells = (scale: 1 | 2) => diagramOf(box, groups, groups, shapes, scale, row.targets, selected);
+    row.ascii = cells(1);
+    row.detail = cells(2);
+    return result;
   },
 };
 

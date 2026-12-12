@@ -13,7 +13,7 @@ import type { Adapter, OpenUILibrary } from './types.ts';
 
 export const DEFAULT_SPEC_META = {
   id: 'openui-exact',
-  version: '0.1.0',
+  version: '0.2.0',
   views: 'Default',
 } as const;
 
@@ -49,11 +49,12 @@ const map = defineComponent({
   name: 'Map',
   props: z.object({
     selected: reactive(z.string()),
-    drawing: Svg.ref,
-    markers: z.array(z.object({ label: z.string(), x: z.number(), y: z.number() })),
+    markers: z.array(z.object({ label: z.string(), lat: z.number(), lon: z.number() })),
+    route: z.array(z.array(z.number())).optional(),
+    mode: z.enum(['road', 'rail']).optional(),
   }),
   description:
-    'Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected.',
+    'Geographic map. Use unique labels and real latitude/longitude. Selecting a pin writes its label to selected. Optional route is a list of [longitude, latitude] pairs from a routing tool. Omit unknown routes.',
   component: null,
 });
 

@@ -1,0 +1,15 @@
+{
+  "kind": "implementation",
+  "implements": "openui-exact@^0.2.0",
+  "platform": "android",
+  "targets": ["android"],
+  "shapes": {},
+  "options": {},
+  "names": [],
+  "views": ["openui-map"],
+  "hatches": [],
+  "sources": { "kotlin": ["."] },
+  "maven": ["org.maplibre.gl:android-sdk:13.8.0"],
+  "artifacts": [],
+  "class": "dev.openui.routes.RouteMaps"
+}

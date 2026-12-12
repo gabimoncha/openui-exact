@@ -18,6 +18,10 @@ rmSync(library, { recursive: true, force: true });
 mkdirSync(library, { recursive: true });
 run(['tar', '-xzf', resolve(app, archive), '--strip-components=1', '-C', library]);
 cpSync(resolve(DEMO, 'exact.mjs'), resolve(app, 'exact.mjs'));
+writeFileSync(
+  resolve(app, 'package.json'),
+  JSON.stringify({ private: true, dependencies: { 'openui-exact': version } }),
+);
 cpSync(resolve(ROOT, 'docs/playground'), app, { recursive: true });
 const recordings: Record<string, { prompt: string; chunks: string[] }> = {};
 for (const name of ['Airport', 'Race', 'Orbit', 'Festival']) {

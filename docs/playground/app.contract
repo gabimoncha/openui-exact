@@ -1,4 +1,4 @@
-use OpenUIRenderer, OpenUIView, OpenUIAck, kind from "openui-exact"
+use OpenUIRenderer, OpenUIView, OpenUIAck, kind from "openui-exact/renderer"
 
 routes nav
   home "/"
@@ -31,8 +31,8 @@ component App
   action toggle
     source = !source
   view
-    main width="100%"
-      column gap=16 padding=16
+    main width="100%" align-items="center"
+      column gap=16 padding=16 width="100%" max-width=900 box-sizing="border-box"
         row gap=6 flex-wrap="wrap" align-items="center"
           for name in ["Airport", "Race", "Orbit", "Festival"] key=name
             button press=play(name)
