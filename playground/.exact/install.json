@@ -1,0 +1,32 @@
+{
+  "exactInstall": 1,
+  "app": {
+    "name": "OpenUI playground"
+  },
+  "build": {
+    "id": "21704751df89dc74895d5e8d92c4a6bb72b8b2818c99b29189bf3653a6f34c4f",
+    "source": null,
+    "dirty": null,
+    "builtAt": null,
+    "mode": "Release build"
+  },
+  "platforms": {
+    "web": {
+      "methods": [
+        {
+          "kind": "browser",
+          "url": "/openui-exact/playground/",
+          "recommended": false,
+          "label": "Open in browser"
+        }
+      ]
+    },
+    "ios": {
+      "methods": []
+    },
+    "macos": {
+      "methods": []
+    }
+  },
+  "reach": null
+}

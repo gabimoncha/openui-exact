@@ -173,87 +173,6 @@ footer {
   flex-wrap: wrap;
   font-size: 14px;
 }
-.contents {
-  display: none;
-}
-.guide {
-  display: grid;
-  grid-template-columns: 220px minmax(0, 820px);
-  gap: 6vw;
-  margin: 52px 0 90px;
-}
-aside nav {
-  position: sticky;
-  top: 24px;
-  overflow: auto;
-  max-height: calc(100vh - 48px);
-  font-size: 15px;
-}
-aside a {
-  display: block;
-  padding: 6px 0;
-}
-article {
-  overflow-wrap: anywhere;
-}
-article h2 {
-  scroll-margin-top: 24px;
-  margin: 48px 0 18px;
-  font-size: 30px;
-}
-article h3 {
-  margin-top: 36px;
-  font-size: 23px;
-}
-article strong {
-  color: var(--ink);
-}
-code {
-  font:
-    0.9em/1.6 ui-monospace,
-    monospace;
-}
-pre {
-  display: grid;
-  gap: 8px;
-  padding: 14px 18px 18px;
-  background: #111d36;
-  color: #e2edff;
-  border-radius: 12px;
-}
-pre code {
-  min-width: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-button {
-  justify-self: end;
-  border: 1px solid #53688e;
-  background: #203359;
-  color: white;
-  border-radius: 6px;
-  padding: 6px 10px;
-  cursor: pointer;
-}
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 15px;
-}
-th,
-td {
-  padding: 12px 8px;
-  text-align: left;
-  vertical-align: top;
-  border-bottom: 1px solid var(--line);
-}
-th {
-  color: var(--muted);
-  font-size: 14px;
-}
-td:first-child {
-  width: 46%;
-}
 @media (max-width: 860px) {
   header {
     flex-wrap: wrap;
@@ -270,8 +189,7 @@ td:first-child {
   header nav a {
     padding: 10px 0;
   }
-  .home,
-  .guide {
+  .home {
     display: block;
     margin: 32px auto;
     max-width: 700px;
@@ -293,40 +211,6 @@ td:first-child {
     border: 0;
     padding: 0;
   }
-  aside {
-    display: none;
-  }
-  .contents {
-    display: block;
-    position: sticky;
-    z-index: 1;
-    top: 0;
-    background: var(--paper);
-    border-bottom: 1px solid var(--line);
-    margin-bottom: 24px;
-    color: var(--muted);
-  }
-  .contents summary {
-    padding: 12px 0;
-    cursor: pointer;
-    color: var(--blue);
-    font-weight: 600;
-  }
-  .contents nav {
-    position: absolute;
-    width: 100%;
-    background: var(--paper);
-    border-bottom: 1px solid var(--line);
-    max-height: 65dvh;
-    overflow: auto;
-  }
-  article :is(h2, h3) {
-    scroll-margin-top: 68px;
-  }
-  .contents a {
-    display: block;
-    padding: 8px 0;
-  }
   footer {
     gap: 12px;
   }
@@ -342,10 +226,5 @@ td:first-child {
   .primary {
     margin-right: 10px;
     padding: 10px 14px;
-  }
-  th,
-  td {
-    font-size: 13px;
-    padding: 10px 4px;
   }
 }

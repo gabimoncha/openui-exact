@@ -1,6 +1,6 @@
 "use strict";
 (function() {
-	//#region src/bin/sqlite3-opfs-async-proxy.js
+	//#region
 	/* @preserve
 	2022-09-16
 	

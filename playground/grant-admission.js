@@ -1,4 +1,4 @@
-//#region ../../../../Users/macowl/devroot/projects/openui-exact/vendor/exact/host/web/navigation/network.js
+//#region
 let documentOrigin;
 function browserOrigin() {
 	if (!globalThis.document) return void 0;
@@ -154,7 +154,7 @@ function networkGrantTuple(words) {
 	return networkTuple(target.includes("://*.") ? "websocket-subdomains" : "websocket", target);
 }
 //#endregion
-//#region ../../../../Users/macowl/devroot/projects/openui-exact/vendor/exact/host/web/grant-admission.js
+//#region
 const INVALID_GRANTS = "the grant set was not validated";
 const grantFNV = (text) => new TextEncoder().encode(text).reduce((hash, byte) => BigInt.asUintN(64, (hash ^ BigInt(byte)) * 1099511628211n), 14695981039346656037n).toString(16).padStart(16, "0");
 const grantBody = (set) => JSON.stringify({

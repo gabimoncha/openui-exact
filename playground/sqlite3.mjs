@@ -1,4 +1,4 @@
-//#region src/bin/sqlite3-bundler-friendly.mjs
+//#region
 /* @preserve
 **
 ** LICENSE for the sqlite3 WebAssembly/JavaScript APIs.
@@ -17462,7 +17462,7 @@ sqlite3InitModule$1 = (function() {
 })();
 var sqlite3_bundler_friendly_default = sqlite3InitModule$1;
 //#endregion
-//#region src/bin/sqlite3-worker1-promiser.mjs
+//#region
 /**
 Configures an sqlite3 Worker API #1 Worker such that it can be
 manipulated via a Promise-based interface and returns a factory
@@ -17723,7 +17723,7 @@ incompatibility.
 var sqlite3_worker1_promiser_default = sqlite3Worker1Promiser.v2;
 delete globalThis.sqlite3Worker1Promiser;
 //#endregion
-//#region src/browser.ts
+//#region
 /** @deprecated Sqlite3Worker1Promiser is deprecated as of 2026-04-15. */
 const sqlite3Worker1Promiser$1 = sqlite3_worker1_promiser_default;
 const sqlite3InitModule = sqlite3_bundler_friendly_default;

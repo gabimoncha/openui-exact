@@ -1,4 +1,4 @@
-//#region src/bin/sqlite3.mjs
+//#region
 /* @preserve
 **
 ** LICENSE for the sqlite3 WebAssembly/JavaScript APIs.
@@ -17536,7 +17536,7 @@ sqlite3InitModule = (function() {
 	return sIM;
 })();
 //#endregion
-//#region src/bin/sqlite3-worker1.mjs
+//#region
 sqlite3InitModule().then((sqlite3) => sqlite3.initWorker1API());
 //#endregion
 export {};
