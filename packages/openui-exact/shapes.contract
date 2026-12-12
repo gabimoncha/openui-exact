@@ -371,6 +371,11 @@ shape SvgTarget
   u: number
   v: number
 
+shape SvgTrack
+  effect: string
+  durationMs: number
+  offsetMs: number
+
 shape SvgProps
   node: string
   viewBox: string
@@ -393,6 +398,11 @@ shape SvgProps
   // InteractiveSvg labels in layer order. Empty entries are decoration.
   parts: string[]
   active: string[]
+  tracks: SvgTrack[]
+  playing: bool
+  elapsedMs: number
+  origin: string
+  updatedAt: number
 
 // A container's layout beyond `UINode`'s direction, gap, align and justify.
 shape LayoutProps

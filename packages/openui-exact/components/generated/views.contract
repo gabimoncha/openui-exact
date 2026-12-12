@@ -28,6 +28,7 @@ enum ViewType
   "DefaultLink"
   "DefaultMap"
   "DefaultMarkdown"
+  "DefaultMotion"
   "DefaultPath"
   "DefaultPolygon"
   "DefaultPolyline"

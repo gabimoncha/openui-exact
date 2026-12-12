@@ -31,6 +31,7 @@ export const ViewTypeValues = [
   'DefaultLink',
   'DefaultMap',
   'DefaultMarkdown',
+  'DefaultMotion',
   'DefaultPath',
   'DefaultPolygon',
   'DefaultPolyline',
@@ -406,6 +407,12 @@ export type SvgTarget = {
   v: number;
 };
 
+export type SvgTrack = {
+  effect: string;
+  durationMs: number;
+  offsetMs: number;
+};
+
 export type SvgProps = {
   node: string;
   viewBox: string;
@@ -428,6 +435,11 @@ export type SvgProps = {
   /** InteractiveSvg labels in layer order. Empty entries are decoration. */
   parts: string[];
   active: string[];
+  tracks: SvgTrack[];
+  playing: boolean;
+  elapsedMs: number;
+  origin: string;
+  updatedAt: number;
 };
 
 /** A container's layout beyond `UINode`'s direction, gap, align and justify. */

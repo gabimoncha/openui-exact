@@ -1,0 +1,19 @@
+answer stream "http://127.0.0.1:4350/stream" with 200
+  event { "t": "root = Col([wheel, toggle])\n$run = true\nwheel = Motion(face, [{layer:1, effect:\"orbit\", durationMs:3000}], $run)\nface = Svg([Circle(90,90,70,\"none\",\"muted\",2), Circle(90,20,9,\"chart1\")], \"0 0 180 180\", \"Orbit\", 180)\ntoggle = Button($run ? \"Pause\" : \"Resume\", @Set($run, $run == false))\n" }
+  event "" name "end" after 200
+
+test "pause and resume keep the same orbit and leave its background still"
+  tap "demo-library-default"
+  clock data
+  expect tree has "default-1:wheel"
+  expect disabled "default-1:toggle"
+  clock +200
+  expect state ui.errors == []
+  expect state ui.svg.0.tracks.0.effect == ""
+  expect state ui.svg.0.tracks.1.effect == "orbit"
+  tap "default-1:toggle"
+  clock data
+  expect state ui.svg.0.playing == false
+  tap "default-1:toggle"
+  clock data
+  expect state ui.svg.0.playing == true

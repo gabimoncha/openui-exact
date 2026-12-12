@@ -21,6 +21,13 @@ component TermDefaultSvgView
       case none
         text n.label testId=n.testId color="-exact-secondary-label"
 
+component TermDefaultMotionView
+  props
+    n: UINode
+    ui: OpenUIView
+  view
+    TermDefaultSvgView(n=n, ui=ui)
+
 component TermDefaultInteractiveSvgView
   props
     n: UINode

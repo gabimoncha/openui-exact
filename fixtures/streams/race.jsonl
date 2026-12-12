@@ -1,0 +1,45 @@
+{"name":"race","source":"authored; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"Can the orange car win? Compare staying out with a pit stop."}
+{"t":32,"text":"root = Col([Title(\"Race control\", \"xl\"), Caption(\"Pick a tir"}
+{"t":64,"text":"e strategy. Sample race projections.\"), race, strategy, outc"}
+{"t":96,"text":"ome, standings, play], 3)\n$tires = \"Stay out\"\n$running = tru"}
+{"t":128,"text":"e\nrace = Motion(course, [{layer:1,effect:\"orbit\",durationMs:"}
+{"t":160,"text":"4300},{layer:2,effect:\"orbit\",durationMs:$tires == \"Pit now\""}
+{"t":192,"text":" ? 3700 : 4900}], $running)\ncourse = Svg([circuit, leader, r"}
+{"t":224,"text":"ival], \"0 0 640 314\", \"Blue and orange on the test circuit\")"}
+{"t":256,"text":"\ncircuit = G([Rect(0,0,640,314,\"#101D23\",\"none\",0,1,16),Circ"}
+{"t":288,"text":"le(320,157,140,\"none\",\"#586569\",3),Circle(320,157,119,\"none\""}
+{"t":320,"text":",\"#34434A\",36),Circle(320,157,119,\"none\",\"#9EABB0\",1),Circle"}
+{"t":352,"text":"(320,157,98,\"#12282A\",\"#7D969C\",2),Line(320,301,320,306,\"#94"}
+{"t":384,"text":"A4AE\",2),Line(357,296,359,301,\"#94A4AE\",2),Line(392,282,395,"}
+{"t":416,"text":"286,\"#94A4AE\",2),Line(422,259,425,262,\"#94A4AE\",2),Line(445,"}
+{"t":448,"text":"229,449,232,\"#94A4AE\",2),Line(459,194,464,196,\"#94A4AE\",2),L"}
+{"t":480,"text":"ine(464,157,469,157,\"#94A4AE\",2),Line(459,120,464,118,\"#94A4"}
+{"t":512,"text":"AE\",2),Line(445,85,449,83,\"#94A4AE\",2),Line(422,55,425,52,\"#"}
+{"t":544,"text":"94A4AE\",2),Line(392,32,395,28,\"#94A4AE\",2),Line(357,18,359,1"}
+{"t":576,"text":"3,\"#94A4AE\",2),Line(320,13,320,8,\"#94A4AE\",2),Line(283,18,28"}
+{"t":608,"text":"1,13,\"#94A4AE\",2),Line(248,32,246,28,\"#94A4AE\",2),Line(218,5"}
+{"t":640,"text":"5,215,52,\"#94A4AE\",2),Line(195,85,191,82,\"#94A4AE\",2),Line(1"}
+{"t":672,"text":"81,120,176,118,\"#94A4AE\",2),Line(176,157,171,157,\"#94A4AE\",2"}
+{"t":704,"text":"),Line(181,194,176,196,\"#94A4AE\",2),Line(195,229,191,232,\"#9"}
+{"t":736,"text":"4A4AE\",2),Line(218,259,215,262,\"#94A4AE\",2),Line(248,282,245"}
+{"t":768,"text":",286,\"#94A4AE\",2),Line(283,296,281,301,\"#94A4AE\",2),Path(\"M3"}
+{"t":800,"text":"19 19V58 M326 19V58\",\"none\",\"#FFFFFF\",3),SvgText(\"Projected\""}
+{"t":832,"text":",320,132,19,\"#B9D2D1\",\"middle\",\"medium\"),SvgText($tires == \""}
+{"t":864,"text":"Pit now\" ? \"P1\" : \"P2\",320,198,66,\"#FF9B53\",\"middle\",\"semibo"}
+{"t":896,"text":"ld\"),SvgText(\"Blue\",82,140,26,\"#75D1FF\",\"middle\",\"semibold\")"}
+{"t":928,"text":",SvgText($tires == \"Pit now\" ? \"P2\" : \"P1\",82,170,18,\"#A6C3D"}
+{"t":960,"text":"0\",\"middle\"),SvgText(\"Orange\",554,140,26,\"#FF9B53\",\"middle\","}
+{"t":992,"text":"\"semibold\"),SvgText(\"Your car\",554,170,18,\"#A6C3D0\",\"middle\""}
+{"t":1024,"text":")])\nleader = G([Rect(300,38,40,18,\"#41BFFF\",\"#B8ECFF\",2,1,6)"}
+{"t":1056,"text":",Rect(315,39,12,16,\"#123454\",\"none\",0,1,3),Line(301,34,301,6"}
+{"t":1088,"text":"0,\"#41BFFF\",5)])\nrival = G([Rect(300,20,40,16,\"#FF8227\",\"#FF"}
+{"t":1120,"text":"D8BA\",2,1,6),Rect(315,21,12,14,\"#52240C\",\"none\",0,1,3),Line("}
+{"t":1152,"text":"301,18,301,39,\"#FF8227\",5)],\"rotate(-64 320 157)\")\nstrategy "}
+{"t":1184,"text":"= SegmentedControl($tires, [\"Stay out\", \"Pit now\"], true)\nou"}
+{"t":1216,"text":"tcome = Text($tires == \"Pit now\" ? \"Fresh tires · Projected "}
+{"t":1248,"text":"to win by 0.4 s\" : \"Worn tires · Projected 1.4 s behind\", \"l"}
+{"t":1280,"text":"g\")\nplay = Button($running ? \"Pause\" : \"Resume\", @Set($runni"}
+{"t":1312,"text":"ng, $running == false), \"outline\")\nstandings = Table([\"Proje"}
+{"t":1344,"text":"cted finish\",\"Car\",\"Gap\"], $tires == \"Pit now\" ? [[\"1\",\"Oran"}
+{"t":1376,"text":"ge\",\"Leader\"],[\"2\",\"Blue\",\"+0.4 s\"]] : [[\"1\",\"Blue\",\"Leader\""}
+{"t":1408,"text":"],[\"2\",\"Orange\",\"+1.4 s\"]])\n"}

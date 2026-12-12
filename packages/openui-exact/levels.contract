@@ -20,6 +20,7 @@ use DefaultLabelView from "./components/text/DefaultLabel.contract"
 use DefaultLinkView from "./components/text/DefaultLink.contract"
 use DefaultMapView from "./components/drawing/DefaultMap.contract"
 use DefaultMarkdownView from "./components/text/DefaultMarkdown.contract"
+use DefaultMotionView from "./components/drawing/DefaultMotion.contract"
 use DefaultPopoverView from "./components/layout/DefaultPopover.contract"
 use DefaultQuoteView from "./components/text/DefaultQuote.contract"
 use DefaultRadioGroupView from "./components/forms/DefaultRadioGroup.contract"
@@ -168,6 +169,8 @@ component Level0
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -348,6 +351,8 @@ component Level1
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -528,6 +533,8 @@ component Level2
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -708,6 +715,8 @@ component Level3
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -888,6 +897,8 @@ component Level4
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1068,6 +1079,8 @@ component Level5
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1248,6 +1261,8 @@ component Level6
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1428,6 +1443,8 @@ component Level7
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1608,6 +1625,8 @@ component Level8
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1788,6 +1807,8 @@ component Level9
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -1968,6 +1989,8 @@ component Level10
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"
@@ -2137,6 +2160,8 @@ component Level11
           DefaultMapView(n=n, ui=ui, edit=edit)
         case "DefaultMarkdown"
           DefaultMarkdownView(n=n, ui=ui)
+        case "DefaultMotion"
+          DefaultMotionView(n=n, ui=ui)
         case "DefaultPath"
           UnknownNode(n=n)
         case "DefaultPolygon"

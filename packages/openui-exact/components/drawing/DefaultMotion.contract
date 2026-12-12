@@ -1,0 +1,48 @@
+// The outer group owns the animation. The nested group keeps the author's transform.
+use UINode, OpenUIView, SvgTrack from "../../shapes.contract"
+use DrawnShape from "./DefaultSvg.contract"
+
+keyframes openuiOrbit
+  from rotate=0
+  to rotate=360
+
+keyframes openuiPulse
+  from opacity=1
+  to opacity=0.15
+
+shape MotionPreferences
+  prefersReducedMotion: bool
+
+fn motionStyle(track: SvgTrack, playing: bool): string = track.effect == "orbit" ? `openuiOrbit ${track.durationMs}ms ${0 - track.offsetMs}ms linear infinite ${playing ? "running" : "paused"}` : (track.effect == "pulse" ? `openuiPulse ${track.durationMs / 2}ms ${0 - track.offsetMs}ms linear infinite alternate ${playing ? "running" : "paused"}` : "none")
+
+component DefaultMotionView
+  props
+    n: UINode
+    ui: OpenUIView
+  resource prefs = exactViewport() as shape MotionPreferences
+  view
+    match ui.svg.at(n.props)
+      case some(s)
+        svg testId=n.testId
+          viewBox=s.viewBox
+          width=s.cssWidth
+          height=(s.cssHeight == "" ? "auto" : s.cssHeight)
+          max-width="100%"
+          aspect-ratio=(s.width / s.height)
+          role="img"
+          aria-label=n.label
+          for l, i in s.layers key=l.id
+            match s.tracks.at(i)
+              case some(track)
+                g testId=`${n.testId}/track-${i}`
+                  transform-origin=s.origin
+                  animation=motionStyle(track, s.playing and !ui.streaming and !prefs.prefersReducedMotion)
+                  g opacity=l.opacity transform=l.transform
+                    for g in s.groups.slice(l.start, l.start + l.count) key=g.id
+                      g opacity=g.opacity transform=g.transform
+                        for sh in s.shapes.slice(g.start, g.start + g.count) key=sh.id
+                          DrawnShape(sh=sh)
+              case none
+                g
+      case none
+        text n.label testId=n.testId

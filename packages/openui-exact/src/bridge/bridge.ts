@@ -20,6 +20,7 @@ import {
   type StreamParser,
 } from '@openuidev/lang-core';
 import type { Families, OpenUILibrary } from '../library/types.ts';
+import { resumeMotion, terminalFrame } from '../library/adapters/drawing.ts';
 import { finite, isTimerCommand, timerEdit, type TimerCommand } from '../runtime/forms.ts';
 import { createRuntime, toOpenUIError, type OpenUIRuntime, type ToolProvider } from '../runtime/runtime.ts';
 import type { ActionKind, OpenUIAck, OpenUIError, OpenUIStream, OpenUIView } from '../schema.ts';
@@ -606,6 +607,13 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       }
     }
     const prev = s.snapshot;
+    if (s.done) {
+      for (const [i, row] of flat.tables.svg.entries()) {
+        if (!row.tracks.length) continue;
+        const old = prev?.streaming ? undefined : prev?.svg.find((item) => item.node === row.node);
+        flat.tables.svg[i] = resumeMotion(row, old, t2);
+      }
+    }
     s.flat = flat;
     s.memo = flat.memo;
     s.revision += 1;
@@ -727,6 +735,13 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     try {
       let runSelection = false;
       if (kind === 'edit' && node === '') {
+        if (value === 'frame' && s.snapshot) {
+          if (s.snapshot.svg.some((row) => row.playing)) {
+            const svg = s.snapshot.svg.map((row) => (row.playing ? terminalFrame(row, row.elapsedMs + 100) : row));
+            s.snapshot = { ...s.snapshot, svg, revision: ++s.revision };
+          }
+          return finish({ seq, ok: true, error: '' });
+        }
         // The renderer's clock: "tick" is one second; "retry" fetches the
         // failed queries again; anything else (its "refresh" while queries
         // load) only renders what settled since.

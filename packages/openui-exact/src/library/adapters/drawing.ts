@@ -8,7 +8,7 @@
 // A G or a shape outside an Svg has no view of its own: the placeholder names
 // its type, as a model that leaves out the Svg would otherwise draw nothing.
 import { isElementNode, type ElementNode } from '@openuidev/lang-core';
-import type { SvgGroup, SvgShape, SvgShapeKind, SvgTarget } from '../../schema.ts';
+import type { SvgGroup, SvgShape, SvgShapeKind, SvgTarget, SvgTrack, SvgProps } from '../../schema.ts';
 import { DefaultSvgTextAnchorValues, DefaultSvgTextWeightValues, type DefaultProps } from '../generated/default.ts';
 import { list, oneOf, text } from '../props.ts';
 import type { Adapted, Adapter, AdapterMap, EvaluatedProps } from '../types.ts';
@@ -20,6 +20,7 @@ const leaf = (labelProp?: string): Adapter<Record<string, unknown>> => ({
 });
 
 export type DrawingComponent =
+  | 'Motion'
   | 'InteractiveSvg'
   | 'Map'
   | 'Svg'
@@ -383,15 +384,19 @@ function drawingProps(el: unknown): DrawingProps {
   return isElementNode(el) && el.typeName === 'Svg' ? el.props : {};
 }
 
-function drawing(
-  props: DrawingProps,
-  targets: SvgTarget[] = [],
-  selected = '',
-  zoomable = false,
-  labels?: unknown[],
-  active?: unknown,
-): Adapted<'svg'> {
-  const { layers, groups, shapes } = drawingOf(props.children, !!labels);
+type DrawingOptions = {
+  targets?: SvgTarget[];
+  selected?: string;
+  zoomable?: boolean;
+  labels?: unknown[];
+  active?: unknown;
+  motion?: EvaluatedProps<DefaultProps['Motion']>;
+};
+
+function drawing(props: DrawingProps, options: DrawingOptions = {}): Adapted<'svg'> {
+  const { targets = [], selected = '', zoomable = false, labels, active, motion } = options;
+  const { layers, groups, shapes } = drawingOf(props.children, !!labels || !!motion);
+  const tracks = motion ? tracksOf(layers, motion.tracks) : [];
   const box = viewBoxOf(props.viewBox) ?? bounds(shapes);
   const ascii = diagramOf(box, layers, groups, shapes, 1, targets, selected);
   const parts: string[] = [];
@@ -421,6 +426,11 @@ function drawing(
         targets,
         selected,
         parts,
+        tracks,
+        playing: motion?.playing !== false && tracks.some((t) => t.effect !== ''),
+        elapsedMs: 0,
+        origin: motion ? `${box[0] + box[2] / 2}px ${box[1] + box[3] / 2}px` : '',
+        updatedAt: 0,
         active: labels
           ? parts.filter((label) => label && (Array.isArray(active) ? active.includes(label) : label === selected))
           : [],
@@ -462,15 +472,78 @@ const map: Adapter<DefaultProps['Map']> = {
       targets.push({ label, x, y, u, v });
       if (targets.length === 64) break;
     }
-    return drawing(propsOfSvg, targets, text(props.selected), true);
+    return drawing(propsOfSvg, { targets, selected: text(props.selected), zoomable: true });
   },
 };
 
+function tracksOf(layers: SvgGroup[], value: unknown): SvgTrack[] {
+  const byIndex = new Map<number, SvgTrack>();
+  for (const item of list(value)) {
+    if (!item || typeof item !== 'object') continue;
+    const { layer, effect, durationMs } = item as Record<string, unknown>;
+    if (
+      typeof layer !== 'number' ||
+      !Number.isSafeInteger(layer) ||
+      layer < 0 ||
+      (effect !== 'orbit' && effect !== 'pulse') ||
+      typeof durationMs !== 'number' ||
+      !Number.isFinite(durationMs)
+    )
+      continue;
+    byIndex.set(layer, { effect, durationMs: Math.round(Math.max(400, Math.min(60000, durationMs))), offsetMs: 0 });
+    if (byIndex.size >= 32) break;
+  }
+  return layers.map((l) => byIndex.get(Number(l.id.slice(1))) ?? { effect: '', durationMs: 0, offsetMs: 0 });
+}
+
+// Changing a keyframe duration reinterprets the whole elapsed time at the new
+// speed. Shift the cycle by the difference so the current frame stays put.
+export function resumeMotion(row: SvgProps, old: SvgProps | undefined, now: number): SvgProps {
+  if (!old) return { ...row, updatedAt: now };
+  const sampled = old.updatedAt === -1;
+  const elapsedMs = old.elapsedMs + (old.playing && !sampled ? Math.max(0, now - old.updatedAt) : 0);
+  const tracks = row.tracks.map((track, i) => {
+    const prev = old.tracks[i];
+    if (!track.effect || prev?.effect !== track.effect) return track;
+    if (prev.durationMs === track.durationMs) return prev;
+    const phase = ((elapsedMs + prev.offsetMs) % prev.durationMs) / prev.durationMs;
+    const delta = phase * track.durationMs - (elapsedMs % track.durationMs);
+    return { ...track, offsetMs: (delta + track.durationMs) % track.durationMs };
+  });
+  const next = { ...row, tracks, elapsedMs, updatedAt: now };
+  return sampled ? terminalFrame(next, elapsedMs) : next;
+}
+
+/** Sample only the cell drawing. GUI hosts interpolate the original vector layers themselves. */
+export function terminalFrame(s: SvgProps, elapsedMs: number): SvgProps {
+  const box = viewBoxOf(s.viewBox);
+  if (!box || !s.tracks.length || !elapsedMs) return s;
+  const layers = s.layers.map((l, i) => {
+    const track = s.tracks[i];
+    if (!track?.effect) return l;
+    const phase = ((elapsedMs + track.offsetMs) % track.durationMs) / track.durationMs;
+    if (track.effect === 'pulse') return { ...l, opacity: l.opacity * (0.15 + 1.7 * Math.abs(phase - 0.5)) };
+    const x = box[0] + box[2] / 2,
+      y = box[1] + box[3] / 2;
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return l;
+    return { ...l, transform: `rotate(${phase * 360} ${x} ${y}) ${l.transform}` };
+  });
+  // A terminal advances only on explicit frame steps, even if the bridge has a clock.
+  return { ...s, elapsedMs, updatedAt: -1, ascii: diagramOf(box, layers, s.groups, s.shapes) };
+}
+
 export const drawingAdapters: Pick<AdapterMap<DefaultProps>, DrawingComponent> = {
+  Motion: {
+    adapt: ({ props }) => drawing(drawingProps(props.drawing), { motion: props }),
+  },
   InteractiveSvg: {
     control: true,
     adapt: ({ props }) =>
-      drawing(drawingProps(props.drawing), [], text(props.selected), false, list(props.labels), props.active),
+      drawing(drawingProps(props.drawing), {
+        selected: text(props.selected),
+        labels: list(props.labels),
+        active: props.active,
+      }),
   },
   Map: map,
   Svg: svg,

@@ -135,6 +135,10 @@ export type DefaultSvgTextAnchor = (typeof DefaultSvgTextAnchorValues)[number];
 export const DefaultSvgTextWeightValues = ['normal', 'medium', 'semibold'] as const;
 export type DefaultSvgTextWeight = (typeof DefaultSvgTextWeightValues)[number];
 
+/** Motion.tracks.effect */
+export const DefaultMotionTracksEffectValues = ['orbit', 'pulse'] as const;
+export type DefaultMotionTracksEffect = (typeof DefaultMotionTracksEffectValues)[number];
+
 /** Each component's props, by component name: the type an adapter's `props` reads. */
 export type DefaultProps = {
   /** Vertical layout. Without gap it spaces blocks like an article. */
@@ -365,6 +369,12 @@ export type DefaultProps = {
     action?: DefaultActionExpression;
     active?: string[];
   };
+  /** Loop a top-level shape or G by zero-based layer. Orbit rotates around the viewBox center. Pulse fades out and back. Set playing to false to pause. */
+  Motion: {
+    drawing: ElementNode;
+    tracks: { layer: number; effect: DefaultMotionTracksEffect; durationMs: number }[];
+    playing?: boolean;
+  };
 };
 
 export type DefaultComponent = keyof DefaultProps;
@@ -423,4 +433,5 @@ export const DefaultComponents = [
   'Accordion',
   'Map',
   'InteractiveSvg',
+  'Motion',
 ] as const satisfies readonly DefaultComponent[];

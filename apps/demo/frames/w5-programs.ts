@@ -20,7 +20,11 @@ tickets = Chart("donut", [{team: "Support", open: 42}, {team: "Billing", open: 1
 waiting = Chart("line", [], "day", ["visits"])
 `;
 
-export const DRAWING_PROGRAM = `root = Col([trip, Text($stop), panel, Text($note), parts, dial, anchors, loose])
+export const DRAWING_PROGRAM = `root = Col([wheel, toggle, trip, Text($stop), panel, Text($note), parts, dial, anchors, loose])
+$run = true
+wheel = Motion(face, [{layer:1, effect:"orbit", durationMs:3000}], $run)
+face = Svg([Circle(90,90,70,"none","muted",2), Circle(90,20,9,"chart1")], "0 0 180 180", "Orbit", 180)
+toggle = Button($run ? "Pause" : "Resume", @Set($run, $run == false))
 $part = "Cabin"
 $note = "Pick a system"
 panel = InteractiveSvg($part, station, ["Cabin", "Radio"], @Set($note, "Inspecting " + $part))

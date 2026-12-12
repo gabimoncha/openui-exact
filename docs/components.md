@@ -25,7 +25,7 @@ Source: `fixtures/spec/1.0/library.json`. Prompt: `bun run prompt fixtures`.
 | `Table(columns: any[])`                                                                                                      | leaf      | A table built from columns                     |
 | `Col(label: string, data?: any[])`                                                                                           | leaf      | One table column: a header and its cell values |
 
-## `default` (root `Col`, 53 components)
+## `default` (root `Col`, 54 components)
 
 Source: `packages/openui-exact/src/library/default-source.ts`. Prompt: `bun run prompt default`.
 
@@ -111,3 +111,4 @@ Source: `packages/openui-exact/src/library/default-source.ts`. Prompt: `bun run 
 | `Accordion(items: AccordionItem[])`                                                                                        | container | Native disclosure sections, each opened on its own.                                                                                                               |
 | `Map(selected: $binding<string>, drawing: Svg, markers: {label: string, x: number, y: number}[])`                          | leaf      | Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected.                                             |
 | `InteractiveSvg(selected: $binding<string>, drawing: Svg, labels: string[], action?: ActionExpression, active?: string[])` | leaf      | One label per top-level shape or G in the Svg. Use "" for decoration. Picking a shape sets selected before running action. For toggles, supply all active labels. |
+| `Motion(drawing: Svg, tracks: {layer: number, effect: "orbit" \| "pulse", durationMs: number}[], playing?: boolean)`       | leaf      | Loop a top-level shape or G by zero-based layer. Orbit rotates around the viewBox center. Pulse fades out and back. Set playing to false to pause.                |

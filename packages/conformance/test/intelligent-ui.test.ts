@@ -51,7 +51,7 @@ const WAITING = 'the default library (W0a, src/library/default.ts) does not exis
 /** Upstream components the default library leaves out (they fall back through `unknown-component`). */
 const CUT = ['Math', 'Flashcard', 'Celebration'];
 /** Components the default library adds on Exact's native tags. */
-const ADDED = ['Tabs', 'TabItem', 'Accordion', 'AccordionItem'];
+const ADDED = ['Tabs', 'TabItem', 'Accordion', 'AccordionItem', 'Map', 'InteractiveSvg', 'Motion'];
 /**
  * The error codes each finished example reports, exactly; unlisted examples
  * report none. Upstream's deliberate ones (Swift ExamplesTests `beyondUpstream`)

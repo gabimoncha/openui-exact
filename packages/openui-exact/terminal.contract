@@ -41,6 +41,10 @@ component OpenUITerminalRenderer
     every(1000, tick)
   task fetching when ui.loading
     every(100, refresh)
+  action advance
+    edit("", "frame")
+  task motion when !ui.streaming and ui.svg.filter(s => s.playing).length > 0
+    every(100, advance)
   view
     column testId=`${ui.message}:renderer`
       TermLevel0(

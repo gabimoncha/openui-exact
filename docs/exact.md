@@ -67,6 +67,22 @@ Give each top-level shape or group one label in drawing order. Use an empty stri
 
 For independent toggles, pass the active labels as a fifth argument. This keeps the pressed states separate from the last shape you picked. The [Festival recording](../fixtures/streams/festival.jsonl) adds or removes a set from a schedule. Add Ember to see the conflict with Aster. Pick Aster to resolve it. A table follows the same selections.
 
+### Motion
+
+Choose **Race** or run `/race` in the terminal. **Pit now** shortens the orange car's lap from 4.9 to 3.7 seconds. The [example](../fixtures/streams/race.jsonl) uses sample projections. **Pause** and **Resume** control playback.
+
+```text
+root = Col([wheel, toggle])
+$run = true
+wheel = Motion(face, [{layer:1, effect:"orbit", durationMs:3000}], $run)
+face = Svg([Circle(90,90,70,"none","muted",2), Circle(90,20,9,"chart1")], "0 0 180 180", "Orbit", 180)
+toggle = Button($run ? "Pause" : "Resume", @Set($run, $run == false))
+```
+
+Track numbers start at zero and follow the order of the top-level SVG shapes and groups. The first circle stays still. The second circles the center of the viewBox every three seconds. Use `pulse` to fade out and back in. The renderer accepts up to 32 tracks and clamps each cycle to 400–60,000 ms.
+
+Exact plays keyframes on the graphical host after streaming finishes. The host pauses them for reduced motion. If you change a cycle time, pass `now: () => performance.now()` to `createOpenUIBridge` so the layer keeps its position. The terminal samples the drawing every 100 ms while it plays. Neither path sends another model request.
+
 ## Terminal
 
 Run `mise run build:terminal` and then `apps/terminal/target/host-dev/openui-terminal /airport`. Tab moves focus. Enter activates the focused control. Choose **Zoom** to inspect a 2× raster, move with **Left**, **Right**, **Up** and **Down**, then choose **Fit**. The marker buttons write the same values as the graphical pins.

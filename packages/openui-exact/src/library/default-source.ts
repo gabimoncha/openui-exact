@@ -2,7 +2,7 @@
 // UI's components and functions, vendored from thesysdev/openui without its
 // renderers (vendor/intelligent-ui), minus the components a native host cannot
 // draw (`YouTube`, `HtmlView`, `Math`, `Flashcard`, `Celebration`), plus native
-// `Tabs`/`TabItem` and `Accordion`/`AccordionItem` added through `extendLibrary`.
+// tabs, accordions, maps, selectable drawings and motion added through `extendLibrary`.
 //
 // `buildDefaultLibrary()` makes it from the zod schemas with lang-core, and
 // tools/gen-library.ts writes its spec to generated/default.spec.json. This
@@ -45,6 +45,7 @@ export function buildDefaultLibrary(): OpenUILibrary {
     Accordion: _as,
     Map: _map,
     InteractiveSvg: _svg,
+    Motion: _motion,
     ...baseAdapters
   } = defaultAdapters;
   const intelligentUI = fromLangCore<Omit<DefaultProps, DefaultAddedName>>(base, DEFAULT_SPEC_META, baseAdapters);

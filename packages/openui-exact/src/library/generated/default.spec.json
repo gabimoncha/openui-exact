@@ -196,6 +196,10 @@
     "InteractiveSvg": {
       "signature": "InteractiveSvg(selected: $binding<string>, drawing: Svg, labels: string[], action?: ActionExpression, active?: string[])",
       "description": "One label per top-level shape or G in the Svg. Use \"\" for decoration. Picking a shape sets selected before running action. For toggles, supply all active labels."
+    },
+    "Motion": {
+      "signature": "Motion(drawing: Svg, tracks: {layer: number, effect: \"orbit\" | \"pulse\", durationMs: number}[], playing?: boolean)",
+      "description": "Loop a top-level shape or G by zero-based layer. Orbit rotates around the viewBox center. Pulse fades out and back. Set playing to false to pause."
     }
   },
   "componentGroups": [
@@ -519,7 +523,8 @@
       "AccordionItem": { "$ref": "#/$defs/AccordionItem" },
       "Accordion": { "$ref": "#/$defs/Accordion" },
       "Map": { "$ref": "#/$defs/Map" },
-      "InteractiveSvg": { "$ref": "#/$defs/InteractiveSvg" }
+      "InteractiveSvg": { "$ref": "#/$defs/InteractiveSvg" },
+      "Motion": { "$ref": "#/$defs/Motion" }
     },
     "required": [
       "Col",
@@ -574,7 +579,8 @@
       "AccordionItem",
       "Accordion",
       "Map",
-      "InteractiveSvg"
+      "InteractiveSvg",
+      "Motion"
     ],
     "additionalProperties": false,
     "$defs": {
@@ -1331,6 +1337,29 @@
         "required": ["selected", "drawing", "labels"],
         "additionalProperties": false,
         "description": "One label per top-level shape or G in the Svg. Use \"\" for decoration. Picking a shape sets selected before running action. For toggles, supply all active labels."
+      },
+      "Motion": {
+        "type": "object",
+        "properties": {
+          "drawing": { "$ref": "#/$defs/Svg" },
+          "tracks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "layer": { "type": "number" },
+                "effect": { "type": "string", "enum": ["orbit", "pulse"] },
+                "durationMs": { "type": "number" }
+              },
+              "required": ["layer", "effect", "durationMs"],
+              "additionalProperties": false
+            }
+          },
+          "playing": { "type": "boolean" }
+        },
+        "required": ["drawing", "tracks"],
+        "additionalProperties": false,
+        "description": "Loop a top-level shape or G by zero-based layer. Orbit rotates around the viewBox center. Pulse fades out and back. Set playing to false to pause."
       }
     },
     "functions": {

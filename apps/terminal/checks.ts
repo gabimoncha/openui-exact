@@ -23,6 +23,31 @@ function launchWith(env: Record<string, string>, ...args: string[]) {
 
 const launch = (...args: string[]) => launchWith({}, ...args);
 
+test('race: pausing and choosing fresh tires updates the projected winner', () => {
+  const run = launch(
+    '/race',
+    '--speed',
+    '50',
+    '--size',
+    '100x48',
+    '--drive',
+    'until',
+    'nodes',
+    'tap',
+    'race:play',
+    'until',
+    'Resume',
+    'tap',
+    'race:strategy/option-1',
+    'until',
+    'Projected to win',
+    'print',
+  );
+  expect(run.err).toBe('');
+  expect(run.code).toBe(0);
+  expect(run.out).toContain('+0.4 s');
+});
+
 test('orbit: selecting the radio by keyboard runs its action and redirects power', () => {
   const run = launch(
     '/orbit',

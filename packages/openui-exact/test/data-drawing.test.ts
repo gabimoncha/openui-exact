@@ -381,6 +381,55 @@ function shapeDiagram(typeName: string, props: Record<string, unknown>): string 
 }
 
 describe('Svg', () => {
+  test('changing the lap time preserves the orbit on both clocks with a centered viewBox', async () => {
+    const src = `root = Col([wheel, faster])
+$speed = 4900
+wheel = Motion(face, [{layer:0, effect:"orbit", durationMs:$speed}], true)
+face = Svg([Circle(0,-70,9,"chart1")], "-90 -90 180 180", "Orbit", 180)
+faster = Button("Pit", @Set($speed, 3700))
+`;
+    for (const terminal of [true, false]) {
+      let now = 100;
+      const b = createOpenUIBridge({ library: defaultLibrary, verify: true, now: () => now });
+      const view = () => b.view('m', src, true);
+      const id = view().nodes.find((n) => n.label === 'Pit')!.id;
+      if (terminal) for (let i = 0; i < 50; i++) await b.act('m', '', 'edit', 'frame');
+      const before = view().svg[0]!;
+      now += 5000;
+      await b.act('m', id, 'press', '');
+      const after = view().svg[0]!;
+      expect(after.origin).toBe('0px 0px');
+      const track = after.tracks[0]!;
+      expect(track.durationMs).toBe(3700);
+      expect(((after.elapsedMs + track.offsetMs) % 3700) / 3700).toBeCloseTo(100 / 4900, 6);
+      if (terminal) expect(after.ascii).toEqual(before.ascii);
+    }
+  });
+
+  test('terminal frames move the orbit without reparsing, and pause preserves the exact frame', async () => {
+    const b = createOpenUIBridge({ library: defaultLibrary, verify: true });
+    const src = `root = Col([wheel, toggle])
+$run = true
+wheel = Motion(face, [{layer:1, effect:"orbit", durationMs:3000}], $run)
+face = Svg([Circle(90,90,70,"none","muted",2), Circle(90,20,9,"chart1")], "0 0 180 180", "Orbit", 180)
+toggle = Button($run ? "Pause" : "Resume", @Set($run, $run == false))
+`;
+    const view = () => b.view('m', src, true);
+    const initial = view();
+    const step = () => b.act('m', '', 'edit', 'frame');
+    await step();
+    const moved = view();
+    expect(moved.nodes).toBe(initial.nodes);
+    expect(moved.svg[0]!.ascii).not.toEqual(initial.svg[0]!.ascii);
+    const toggle = initial.nodes.find((n) => n.label === 'Pause')!.id;
+    await b.act('m', toggle, 'press', '');
+    await step();
+    expect(view().svg[0]!.ascii).toEqual(moved.svg[0]!.ascii);
+    await b.act('m', toggle, 'press', '');
+    await step();
+    expect(view().svg[0]!.elapsedMs).toBe(200);
+  });
+
   test('removing a festival set leaves the other sets pressed, not the last one picked', async () => {
     const { chunks } = await readRecording(resolve(import.meta.dir, '../../../fixtures/streams/festival.jsonl'));
     const src = chunks.map((c) => c.text).join('');

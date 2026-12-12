@@ -71,8 +71,20 @@ const interactiveSvg = defineComponent({
   component: null,
 });
 
-export const defaultAddedComponents = [TabItem, Tabs, AccordionItem, Accordion, map, interactiveSvg] as const;
-export type DefaultAddedName = 'TabItem' | 'Tabs' | 'AccordionItem' | 'Accordion' | 'Map' | 'InteractiveSvg';
+const motion = defineComponent({
+  name: 'Motion',
+  props: z.object({
+    drawing: Svg.ref,
+    tracks: z.array(z.object({ layer: z.number(), effect: z.enum(['orbit', 'pulse']), durationMs: z.number() })),
+    playing: z.boolean().optional(),
+  }),
+  description:
+    'Loop a top-level shape or G by zero-based layer. Orbit rotates around the viewBox center. Pulse fades out and back. Set playing to false to pause.',
+  component: null,
+});
+
+export const defaultAddedComponents = [TabItem, Tabs, AccordionItem, Accordion, map, interactiveSvg, motion] as const;
+export type DefaultAddedName = 'TabItem' | 'Tabs' | 'AccordionItem' | 'Accordion' | 'Map' | 'InteractiveSvg' | 'Motion';
 
 export const FIXTURES_CONTAINERS = new Set<string>(['Stack', 'Card', 'Form']);
 
