@@ -217,7 +217,7 @@ component Demo
             z-index=1
             -exact-safe-area-bar=(page.platform == "ios" ? "top edge-effect" : "none")
             background-color=(page.platform == "tvos" ? "-exact-background" : none)
-            h1 "OpenUI Exact" flex = 1 min-width = 0
+            h1 "openui-exact" flex = 1 min-width = 0
             button aria-pressed=perfOn
               press=setPerf(!perfOn)
               testId="demo-perf-toggle"
@@ -313,9 +313,12 @@ component Demo
                       text t.prompt testId=`${t.message}:prompt`
                         line-clamp=6
                         align-self="flex-end"
-                        padding=10
-                        border-radius=12
-                        background-color="-exact-secondary-background"
+                        max-width="90%"
+                        padding="11px 16px"
+                        border-radius="18px 18px 4px 18px"
+                        accent-color="light-dark(#194fc1, #265bd2)"
+                        background-color="AccentColor"
+                        color="AccentColorText"
                     match views.at(i)
                       case some(v)
                         // The current reply keeps the demo's own test ids; the
