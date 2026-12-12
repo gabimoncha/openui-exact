@@ -414,7 +414,9 @@ export function flatten(input: FlattenInput): Flat {
     if (adapter.control) {
       const plan =
         adapted.plan ??
-        (actionProp(el.typeName) ? { steps: [{ type: 'continue_conversation' as const, message: node.label }] } : null);
+        (adapted.family?.name !== 'svg' && actionProp(el.typeName)
+          ? { steps: [{ type: 'continue_conversation' as const, message: node.label }] }
+          : null);
       if (plan) {
         node.action = true;
         flat.pressables.set(id, { plan, label: node.label, form, component: el.componentId ?? '' });

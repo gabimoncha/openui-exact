@@ -85,6 +85,7 @@ Tabs(tabs: TabItem[]) — Native tabs; one TabItem shows at a time, the first at
 AccordionItem(title: string, children: Node[], open?: boolean) — One section of Accordion: a title that opens and closes it.
 Accordion(items: AccordionItem[]) — Native disclosure sections, each opened on its own.
 Map(selected: $binding<string>, drawing: Svg, markers: {label: string, x: number, y: number}[]) — Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected.
+InteractiveSvg(selected: $binding<string>, drawing: Svg, labels: string[], action?: ActionExpression, active?: string[]) — One label per top-level shape or G in the Svg. Use "" for decoration. Picking a shape sets selected before running action. For toggles, supply all active labels.
 
 ## Built-in Functions
 

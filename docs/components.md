@@ -25,7 +25,7 @@ Source: `fixtures/spec/1.0/library.json`. Prompt: `bun run prompt fixtures`.
 | `Table(columns: any[])`                                                                                                      | leaf      | A table built from columns                     |
 | `Col(label: string, data?: any[])`                                                                                           | leaf      | One table column: a header and its cell values |
 
-## `default` (root `Col`, 52 components)
+## `default` (root `Col`, 53 components)
 
 Source: `packages/openui-exact/src/library/default-source.ts`. Prompt: `bun run prompt default`.
 
@@ -103,10 +103,11 @@ Source: `packages/openui-exact/src/library/default-source.ts`. Prompt: `bun run 
 
 ### Other
 
-| Signature                                                                                         | View      | Description                                                                                                           |
-| ------------------------------------------------------------------------------------------------- | --------- | --------------------------------------------------------------------------------------------------------------------- |
-| `TabItem(label: string, children: Node[])`                                                        | container | One tab of Tabs: its label, and what shows while it is open.                                                          |
-| `Tabs(tabs: TabItem[])`                                                                           | container | Native tabs; one TabItem shows at a time, the first at the start.                                                     |
-| `AccordionItem(title: string, children: Node[], open?: boolean)`                                  | container | One section of Accordion: a title that opens and closes it.                                                           |
-| `Accordion(items: AccordionItem[])`                                                               | container | Native disclosure sections, each opened on its own.                                                                   |
-| `Map(selected: $binding<string>, drawing: Svg, markers: {label: string, x: number, y: number}[])` | leaf      | Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected. |
+| Signature                                                                                                                  | View      | Description                                                                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `TabItem(label: string, children: Node[])`                                                                                 | container | One tab of Tabs: its label, and what shows while it is open.                                                                                                      |
+| `Tabs(tabs: TabItem[])`                                                                                                    | container | Native tabs; one TabItem shows at a time, the first at the start.                                                                                                 |
+| `AccordionItem(title: string, children: Node[], open?: boolean)`                                                           | container | One section of Accordion: a title that opens and closes it.                                                                                                       |
+| `Accordion(items: AccordionItem[])`                                                                                        | container | Native disclosure sections, each opened on its own.                                                                                                               |
+| `Map(selected: $binding<string>, drawing: Svg, markers: {label: string, x: number, y: number}[])`                          | leaf      | Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected.                                             |
+| `InteractiveSvg(selected: $binding<string>, drawing: Svg, labels: string[], action?: ActionExpression, active?: string[])` | leaf      | One label per top-level shape or G in the Svg. Use "" for decoration. Picking a shape sets selected before running action. For toggles, supply all active labels. |

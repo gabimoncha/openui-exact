@@ -6,5 +6,6 @@ import { DRAWING_PROGRAM } from './w5-programs.ts';
 const bridge = createOpenUIBridge({ library: defaultLibrary });
 
 export default {
+  openuiAct: bridge.sources.openuiAct,
   openuiView: ([message]) => bridge.view(message, DRAWING_PROGRAM, true),
 } satisfies Partial<TypeScriptSources>;

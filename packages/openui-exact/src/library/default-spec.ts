@@ -2,7 +2,7 @@
 // vendored zod schemas plus native `Tabs`/`TabItem` and `Accordion`/`AccordionItem`.
 // Reads no generated files or adapters, so `tools/gen-library.ts` can bootstrap
 // even when every generated file is missing.
-import { createLibrary, defineComponent } from '@openuidev/lang-core';
+import { action, createLibrary, defineComponent } from '@openuidev/lang-core';
 import { z } from 'zod/v4';
 import { componentGroups, functions, intelligentComponents } from '../../vendor/intelligent-ui/lib/library.ts';
 import { children as nodes } from '../../vendor/intelligent-ui/lib/schemas.ts';
@@ -57,8 +57,22 @@ const map = defineComponent({
   component: null,
 });
 
-export const defaultAddedComponents = [TabItem, Tabs, AccordionItem, Accordion, map] as const;
-export type DefaultAddedName = 'TabItem' | 'Tabs' | 'AccordionItem' | 'Accordion' | 'Map';
+const interactiveSvg = defineComponent({
+  name: 'InteractiveSvg',
+  props: z.object({
+    selected: reactive(z.string()),
+    drawing: Svg.ref,
+    labels: z.array(z.string()),
+    action: action().optional(),
+    active: z.array(z.string()).optional(),
+  }),
+  description:
+    'One label per top-level shape or G in the Svg. Use "" for decoration. Picking a shape sets selected before running action. For toggles, supply all active labels.',
+  component: null,
+});
+
+export const defaultAddedComponents = [TabItem, Tabs, AccordionItem, Accordion, map, interactiveSvg] as const;
+export type DefaultAddedName = 'TabItem' | 'Tabs' | 'AccordionItem' | 'Accordion' | 'Map' | 'InteractiveSvg';
 
 export const FIXTURES_CONTAINERS = new Set<string>(['Stack', 'Card', 'Form']);
 

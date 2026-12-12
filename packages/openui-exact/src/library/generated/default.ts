@@ -357,6 +357,14 @@ export type DefaultProps = {
   Accordion: { items: ElementNode[] };
   /** Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected. */
   Map: { selected: string; drawing: ElementNode; markers: { label: string; x: number; y: number }[] };
+  /** One label per top-level shape or G in the Svg. Use "" for decoration. Picking a shape sets selected before running action. For toggles, supply all active labels. */
+  InteractiveSvg: {
+    selected: string;
+    drawing: ElementNode;
+    labels: string[];
+    action?: DefaultActionExpression;
+    active?: string[];
+  };
 };
 
 export type DefaultComponent = keyof DefaultProps;
@@ -414,4 +422,5 @@ export const DefaultComponents = [
   'AccordionItem',
   'Accordion',
   'Map',
+  'InteractiveSvg',
 ] as const satisfies readonly DefaultComponent[];

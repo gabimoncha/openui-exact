@@ -15,6 +15,7 @@ use DefaultIconView from "./components/text/DefaultIcon.contract"
 use DefaultIconButtonView from "./components/forms/DefaultIconButton.contract"
 use DefaultImageView from "./components/text/DefaultImage.contract"
 use DefaultInputView from "./components/forms/DefaultInput.contract"
+use DefaultInteractiveSvgView from "./components/drawing/DefaultInteractiveSvg.contract"
 use DefaultLabelView from "./components/text/DefaultLabel.contract"
 use DefaultLinkView from "./components/text/DefaultLink.contract"
 use DefaultMapView from "./components/drawing/DefaultMap.contract"
@@ -155,6 +156,8 @@ component Level0
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"
@@ -333,6 +336,8 @@ component Level1
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"
@@ -511,6 +516,8 @@ component Level2
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"
@@ -689,6 +696,8 @@ component Level3
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"
@@ -867,6 +876,8 @@ component Level4
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"
@@ -1045,6 +1056,8 @@ component Level5
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"
@@ -1223,6 +1236,8 @@ component Level6
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"
@@ -1401,6 +1416,8 @@ component Level7
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"
@@ -1579,6 +1596,8 @@ component Level8
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"
@@ -1757,6 +1776,8 @@ component Level9
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"
@@ -1935,6 +1956,8 @@ component Level10
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"
@@ -2102,6 +2125,8 @@ component Level11
           DefaultImageView(n=n, ui=ui)
         case "DefaultInput"
           DefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          DefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           DefaultLabelView(n=n)
         case "DefaultLine"

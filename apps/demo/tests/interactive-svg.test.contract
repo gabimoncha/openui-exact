@@ -1,0 +1,21 @@
+answer stream "http://127.0.0.1:4350/stream" with 200
+  event { "t": "root = Col([panel, Text($note)])\n$part = \"Cabin\"\n$note = \"Pick a system\"\npanel = InteractiveSvg($part, station, [\"Cabin\", \"Radio\"], @Set($note, \"Inspecting \" + $part))\nstation = Svg([Rect(25,30,100,60,\"chart1\"), G([Circle(215,60,30,\"chart2\"), Circle(215,60,12,\"ink\")])], \"0 0 300 120\", \"Station\")\n" }
+  event "" name "end" after 200
+
+test "selecting a group updates the bound part before the action reads it"
+  tap "demo-library-default"
+  clock data
+  expect tree has "default-1:panel"
+  expect disabled "default-1:panel/part-1"
+  clock +200
+  tap "default-1:panel/part-1"
+  clock data
+  expect state ui.svg.0.selected == "Radio"
+  expect state ui.nodes.2.label == "Inspecting Radio"
+
+test "a press on the SVG group itself reaches its action" on web
+  tap "demo-library-default"
+  clock +300
+  tap "default-1:panel/shape-1"
+  clock data
+  expect state ui.nodes.2.label == "Inspecting Radio"

@@ -381,6 +381,46 @@ function shapeDiagram(typeName: string, props: Record<string, unknown>): string 
 }
 
 describe('Svg', () => {
+  test('removing a festival set leaves the other sets pressed, not the last one picked', async () => {
+    const { chunks } = await readRecording(resolve(import.meta.dir, '../../../fixtures/streams/festival.jsonl'));
+    const src = chunks.map((c) => c.text).join('');
+    const b = createOpenUIBridge({ library: defaultLibrary });
+    const view = () => b.view('festival', src, true);
+    const id = view().svg[0]!.node;
+    await b.act('festival', id, 'edit', 'Ember');
+    await b.act('festival', id, 'edit', 'Aster');
+    expect(view().svg[0]!.active).toEqual(['Ember', 'Mica']);
+    expect(view().table[0]!.columns[0]!.cells).toEqual(['Ember', 'Mica']);
+  });
+
+  test('selecting a shape runs its action with the new label and ignores decorative layers', async () => {
+    const b = createOpenUIBridge({ library: defaultLibrary, verify: true });
+    const src = `root = Col([panel, Text($note)])
+$part = "Cabin"
+$note = "Pick a system"
+panel = InteractiveSvg($part, station, ["", "Radio"], @Set($note, "Inspecting " + $part))
+station = Svg([Rect(25,30,100,60,"chart1"), G([Circle(215,60,30,"chart2"), Circle(215,60,12,"ink")])], "0 0 300 120", "Station")
+`;
+    const view = () => b.view('m', src, true);
+    const id = view().svg[0]!.node;
+    expect((await b.act('m', id, 'edit', '')).ok).toBe(false);
+    expect((await b.act('m', id, 'edit', 'Radio')).ok).toBe(true);
+    expect(view().nodes.at(-1)?.label).toBe('Inspecting Radio');
+    expect(view().events).toEqual([]);
+  });
+
+  test('adjacent loose shapes remain separate and selection alone never asks the model', async () => {
+    const b = createOpenUIBridge({ library: defaultLibrary });
+    const src =
+      'root = Col([InteractiveSvg($x, Svg([Circle(1,1,1), Circle(5,5,1)], "0 0 6 6"), ["A","B"])])\n$x = "A"\n';
+    const view = () => b.view('m', src, true);
+    const row = view().svg[0]!;
+    expect(row.parts).toEqual(['A', 'B']);
+    await b.act('m', row.node, 'edit', 'B');
+    expect(view().svg[0]!.selected).toBe('B');
+    expect(view().events).toEqual([]);
+  });
+
   test('a stream split inside a Path coordinate never sends a dangling command to the host', () => {
     const bridge = createOpenUIBridge({ library: defaultLibrary });
     const part = 'root = Col([Svg([Path("M149 0H213L17';

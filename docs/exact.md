@@ -51,6 +51,22 @@ The drawing supplies the map, including any roads or routes. Use the same coordi
 
 Pinch or use the zoom buttons to magnify the map up to 4×. Pan inside the enlarged view. Press the percentage to fit the full map again. Zoom stays local to the view. A route can change independently when a control changes its bound variable.
 
+### Interactive SVG
+
+Choose **Orbit** in the demo or run the terminal with `/orbit`. Pick the radio dish and press **+5 W**. The [spacecraft](../fixtures/streams/orbit.jsonl) now assigns 30 W to the radio and keeps 15 W in reserve.
+
+```text
+root = Col([panel, Text($note)])
+$part = "Cabin"
+$note = "Pick a system"
+panel = InteractiveSvg($part, station, ["Cabin", "Radio"], @Set($note, "Inspecting " + $part))
+station = Svg([Rect(25,30,100,60,"chart1"), G([Circle(215,60,30,"chart2"), Circle(215,60,12,"ink")])], "0 0 300 120", "Station")
+```
+
+Give each top-level shape or group one label in drawing order. Use an empty string for a background. The first occurrence of each nonempty label becomes a choice, up to 64 choices. Selecting the group writes `"Radio"` to `$part` and then runs the optional action. It reads the new value, so the text changes to **Inspecting Radio**. Without an action, the selection stays local. Use the same labels as buttons for keyboard input.
+
+For independent toggles, pass the active labels as a fifth argument. This keeps the pressed states separate from the last shape you picked. The [Festival recording](../fixtures/streams/festival.jsonl) adds or removes a set from a schedule. Add Ember to see the conflict with Aster. Pick Aster to resolve it. A table follows the same selections.
+
 ## Terminal
 
 Run `mise run build:terminal` and then `apps/terminal/target/host-dev/openui-terminal /airport`. Tab moves focus. Enter activates the focused control. Choose **Zoom** to inspect a 2× raster, move with **Left**, **Right**, **Up** and **Down**, then choose **Fit**. The marker buttons write the same values as the graphical pins.

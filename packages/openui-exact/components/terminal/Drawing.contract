@@ -20,3 +20,22 @@ component TermDefaultSvgView
             text n.label color="-exact-secondary-label"
       case none
         text n.label testId=n.testId color="-exact-secondary-label"
+
+component TermDefaultInteractiveSvgView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  view
+    column
+      TermDefaultSvgView(n=n, ui=ui)
+      match ui.svg.at(n.props)
+        case some(s)
+          row column-gap="2ch" flex-wrap="wrap"
+            for label in s.parts.filter(p => p != "") key=label
+              button testId=`${n.testId}/part-${s.parts.indexOf(label)}`
+                disabled=n.disabled
+                press=edit(n.id, label)
+                text `${s.active.includes(label) ? "(•)" : "( )"} ${label}`
+        case none
+          text ""

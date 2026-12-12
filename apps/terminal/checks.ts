@@ -23,6 +23,37 @@ function launchWith(env: Record<string, string>, ...args: string[]) {
 
 const launch = (...args: string[]) => launchWith({}, ...args);
 
+test('orbit: selecting the radio by keyboard runs its action and redirects power', () => {
+  const run = launch(
+    '/orbit',
+    '--speed',
+    '50',
+    '--size',
+    '100x48',
+    '--drive',
+    'until',
+    'nodes',
+    'key',
+    'Tab',
+    'key',
+    'Tab',
+    'key',
+    'Tab',
+    'key',
+    'Enter',
+    'until',
+    'Deep space link',
+    'tap',
+    'orbit:controls.1',
+    'until',
+    '15 W spare',
+    'print',
+  );
+  expect(run.err).toBe('');
+  expect(run.code).toBe(0);
+  expect(run.out).toContain('Deep space link · 30 W');
+});
+
 test('airport: picking a marker after zoom keeps the map interactive', () => {
   const run = launch(
     '/airport',

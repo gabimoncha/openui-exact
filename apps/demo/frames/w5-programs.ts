@@ -20,7 +20,11 @@ tickets = Chart("donut", [{team: "Support", open: 42}, {team: "Billing", open: 1
 waiting = Chart("line", [], "day", ["visits"])
 `;
 
-export const DRAWING_PROGRAM = `root = Col([trip, parts, dial, anchors, loose])
+export const DRAWING_PROGRAM = `root = Col([trip, Text($stop), panel, Text($note), parts, dial, anchors, loose])
+$part = "Cabin"
+$note = "Pick a system"
+panel = InteractiveSvg($part, station, ["Cabin", "Radio"], @Set($note, "Inspecting " + $part))
+station = Svg([Rect(25,30,100,60,"chart1"), G([Circle(215,60,30,"chart2"), Circle(215,60,12,"ink")])], "0 0 300 120", "Station")
 $stop = "Pier"
 trip = Map($stop, route, [{label:"Pier", x:40, y:80}, {label:"Park", x:250, y:50}])
 route = Svg([Line(40,80,250,50,"chart1",5)], "0 0 300 130", "Harbor route")

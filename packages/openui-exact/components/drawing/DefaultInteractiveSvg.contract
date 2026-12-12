@@ -1,0 +1,46 @@
+use UINode, OpenUIView from "../../shapes.contract"
+use DrawnShape from "./DefaultSvg.contract"
+
+component DefaultInteractiveSvgView
+  props
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  action pick(label: string)
+    if !n.disabled and label != ""
+      edit(n.id, label)
+  view
+    match ui.svg.at(n.props)
+      case some(s)
+        column testId=n.testId gap=8
+          svg viewBox=s.viewBox
+            width=s.cssWidth
+            height=(s.cssHeight == "" ? "auto" : s.cssHeight)
+            max-width="100%"
+            aspect-ratio=(s.width / s.height)
+            aria-label=n.label
+            for l, i in s.layers key=l.id
+              match s.parts.at(i)
+                case some(label)
+                  g testId=`${n.testId}/shape-${i}`
+                    press=pick(label)
+                    tabindex=-1
+                    pointer-events=(label == "" ? "none" : "auto")
+                    opacity=l.opacity
+                    transform=l.transform
+                    transition="opacity 200ms ease-out, transform 260ms ease-out"
+                    for g in s.groups.slice(l.start, l.start + l.count) key=g.id
+                      g opacity=g.opacity transform=g.transform
+                        for sh in s.shapes.slice(g.start, g.start + g.count) key=sh.id
+                          DrawnShape(sh=sh)
+                case none
+                  g
+          row gap=8 flex-wrap="wrap"
+            for label in s.parts.filter(p => p != "") key=label
+              button testId=`${n.testId}/part-${s.parts.indexOf(label)}`
+                disabled=n.disabled
+                aria-pressed=s.active.includes(label)
+                press=pick(label)
+                text label
+      case none
+        text n.label testId=n.testId

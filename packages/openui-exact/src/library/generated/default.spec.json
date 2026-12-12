@@ -192,6 +192,10 @@
     "Map": {
       "signature": "Map(selected: $binding<string>, drawing: Svg, markers: {label: string, x: number, y: number}[])",
       "description": "Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected."
+    },
+    "InteractiveSvg": {
+      "signature": "InteractiveSvg(selected: $binding<string>, drawing: Svg, labels: string[], action?: ActionExpression, active?: string[])",
+      "description": "One label per top-level shape or G in the Svg. Use \"\" for decoration. Picking a shape sets selected before running action. For toggles, supply all active labels."
     }
   },
   "componentGroups": [
@@ -514,7 +518,8 @@
       "Tabs": { "$ref": "#/$defs/Tabs" },
       "AccordionItem": { "$ref": "#/$defs/AccordionItem" },
       "Accordion": { "$ref": "#/$defs/Accordion" },
-      "Map": { "$ref": "#/$defs/Map" }
+      "Map": { "$ref": "#/$defs/Map" },
+      "InteractiveSvg": { "$ref": "#/$defs/InteractiveSvg" }
     },
     "required": [
       "Col",
@@ -568,7 +573,8 @@
       "Tabs",
       "AccordionItem",
       "Accordion",
-      "Map"
+      "Map",
+      "InteractiveSvg"
     ],
     "additionalProperties": false,
     "$defs": {
@@ -1312,6 +1318,19 @@
         "required": ["selected", "drawing", "markers"],
         "additionalProperties": false,
         "description": "Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected."
+      },
+      "InteractiveSvg": {
+        "type": "object",
+        "properties": {
+          "selected": { "type": "string" },
+          "drawing": { "$ref": "#/$defs/Svg" },
+          "labels": { "type": "array", "items": { "type": "string" } },
+          "action": { "$ref": "#/$defs/ActionExpression" },
+          "active": { "type": "array", "items": { "type": "string" } }
+        },
+        "required": ["selected", "drawing", "labels"],
+        "additionalProperties": false,
+        "description": "One label per top-level shape or G in the Svg. Use \"\" for decoration. Picking a shape sets selected before running action. For toggles, supply all active labels."
       }
     },
     "functions": {

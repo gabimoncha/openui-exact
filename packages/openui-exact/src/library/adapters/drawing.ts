@@ -20,6 +20,7 @@ const leaf = (labelProp?: string): Adapter<Record<string, unknown>> => ({
 });
 
 export type DrawingComponent =
+  | 'InteractiveSvg'
   | 'Map'
   | 'Svg'
   | 'G'
@@ -247,7 +248,7 @@ const elements = (value: unknown, prefix: string) =>
  * opacity on to each of its shapes. Ids are index paths (`3`, `3.1`), so a
  * shape keeps its id as later ones stream in.
  */
-export function drawingOf(children: unknown): Drawing {
+export function drawingOf(children: unknown, separate = false): Drawing {
   const out: Drawing = { layers: [], groups: [], shapes: [] };
   const add = (group: SvgGroup, el: ElementNode, id: string, transform = '', opacity = 1) => {
     const shape = shapeOf(el, id);
@@ -280,6 +281,7 @@ export function drawingOf(children: unknown): Drawing {
   let runLayer: SvgGroup | null = null;
   let runGroup: SvgGroup | null = null;
   for (const { el, id } of elements(children, '')) {
+    if (separate) runLayer = runGroup = null;
     if (!isGroup(el)) {
       if (!shapeOf(el, id)) continue;
       runLayer ??= opened(out.layers, plain(`r${id}`), out.groups.length);
@@ -381,10 +383,27 @@ function drawingProps(el: unknown): DrawingProps {
   return isElementNode(el) && el.typeName === 'Svg' ? el.props : {};
 }
 
-function drawing(props: DrawingProps, targets: SvgTarget[] = [], selected = '', zoomable = false): Adapted<'svg'> {
-  const { layers, groups, shapes } = drawingOf(props.children);
+function drawing(
+  props: DrawingProps,
+  targets: SvgTarget[] = [],
+  selected = '',
+  zoomable = false,
+  labels?: unknown[],
+  active?: unknown,
+): Adapted<'svg'> {
+  const { layers, groups, shapes } = drawingOf(props.children, !!labels);
   const box = viewBoxOf(props.viewBox) ?? bounds(shapes);
   const ascii = diagramOf(box, layers, groups, shapes, 1, targets, selected);
+  const parts: string[] = [];
+  if (labels) {
+    const seen = new Set<string>();
+    for (const layer of layers) {
+      const name = labels[Number(layer.id.slice(1))];
+      const label = typeof name === 'string' && name.trim() && !seen.has(name) && seen.size < 64 ? name : '';
+      if (label) seen.add(label);
+      parts.push(label);
+    }
+  }
   return {
     node: { label: text(props.label) },
     family: {
@@ -401,6 +420,10 @@ function drawing(props: DrawingProps, targets: SvgTarget[] = [], selected = '', 
         ascii,
         targets,
         selected,
+        parts,
+        active: labels
+          ? parts.filter((label) => label && (Array.isArray(active) ? active.includes(label) : label === selected))
+          : [],
         detail: zoomable ? diagramOf(box, layers, groups, shapes, 2, targets, selected) : [],
       },
     },
@@ -444,6 +467,11 @@ const map: Adapter<DefaultProps['Map']> = {
 };
 
 export const drawingAdapters: Pick<AdapterMap<DefaultProps>, DrawingComponent> = {
+  InteractiveSvg: {
+    control: true,
+    adapt: ({ props }) =>
+      drawing(drawingProps(props.drawing), [], text(props.selected), false, list(props.labels), props.active),
+  },
   Map: map,
   Svg: svg,
   G: leaf(),

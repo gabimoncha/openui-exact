@@ -725,6 +725,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     let error = '';
     s.actingEpoch = epoch;
     try {
+      let runSelection = false;
       if (kind === 'edit' && node === '') {
         // The renderer's clock: "tick" is one second; "retry" fetches the
         // failed queries again; anything else (its "refresh" while queries
@@ -735,17 +736,23 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         const field = s.flat.fields.get(node);
         if (!field) return finish({ seq, ok: false, error: `${node} is not a field` });
         const drawing = s.flat.tables.svg.find((r) => r.node === node);
-        if (drawing && !drawing.targets.some((target) => target.label === value))
+        if (
+          drawing &&
+          (!value || !(drawing.parts.includes(value) || drawing.targets.some((target) => target.label === value)))
+        )
           return finish({ seq, ok: false, error: 'unknown drawing target' });
+        runSelection = !!drawing && s.flat.pressables.has(node);
         const row = s.flat.tables.form.find((r) => r.node === node);
         if (row?.kind === 'timer' && isTimerCommand(value)) timer(s, row, field, value);
         else runtime.setField(field.form, field.name, value, field);
-      } else {
+      }
+      if (kind === 'press' || runSelection) {
         const pressable = s.flat.pressables.get(node);
         if (!pressable) return finish({ seq, ok: false, error: `${node} has no action` });
         s.actionErrors = [];
         const planNow = livePlan(s, result, pressable, node);
-        let plan = pressable.plan;
+        // A shape's action reads the selection this same edit just wrote.
+        let plan = kind === 'edit' ? planNow() : pressable.plan;
         // The mutation whose failure stopped the plan (§6.3), if one did.
         let failed = '';
         for (let i = 0; i < plan.steps.length; i++) {

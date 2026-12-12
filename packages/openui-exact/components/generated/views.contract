@@ -22,6 +22,7 @@ enum ViewType
   "DefaultIconButton"
   "DefaultImage"
   "DefaultInput"
+  "DefaultInteractiveSvg"
   "DefaultLabel"
   "DefaultLine"
   "DefaultLink"

@@ -25,6 +25,7 @@ export const ViewTypeValues = [
   'DefaultIconButton',
   'DefaultImage',
   'DefaultInput',
+  'DefaultInteractiveSvg',
   'DefaultLabel',
   'DefaultLine',
   'DefaultLink',
@@ -424,6 +425,9 @@ export type SvgProps = {
   selected: string;
   /** Double-resolution rows for the terminal map viewport. */
   detail: string[];
+  /** InteractiveSvg labels in layer order. Empty entries are decoration. */
+  parts: string[];
+  active: string[];
 };
 
 /** A container's layout beyond `UINode`'s direction, gap, align and justify. */

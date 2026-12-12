@@ -5,7 +5,7 @@ use TermUnknown from "./components/terminal/Unknown.contract"
 use TermChrome, framed, inRow, columnGap, rowGap, termTab, termOpen from "./components/terminal/Box.contract"
 use TermDefaultDividerView, TermDefaultSpacerView from "./components/terminal/Box.contract"
 use TermDefaultChartView, TermDefaultTableView, TermFixturesTableView from "./components/terminal/Data.contract"
-use TermDefaultSvgView from "./components/terminal/Drawing.contract"
+use TermDefaultInteractiveSvgView, TermDefaultSvgView from "./components/terminal/Drawing.contract"
 use TermDefaultButtonView, TermDefaultCheckboxView, TermDefaultDatePickerView, TermDefaultIconButtonView, TermDefaultInputView, TermDefaultRadioGroupView, TermDefaultSegmentedControlView, TermDefaultSelectView, TermDefaultTextAreaView, TermFixturesButtonView from "./components/terminal/Forms.contract"
 use TermDefaultMapView from "./components/terminal/Map.contract"
 use TermDefaultBadgeView, TermDefaultCaptionView, TermDefaultLabelView, TermDefaultMarkdownView, TermDefaultTextView, TermDefaultTitleView, TermFixturesMetricView, TermFixturesTagView, TermFixturesTextView from "./components/terminal/Text.contract"
@@ -99,6 +99,8 @@ component TermLevel0
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
@@ -253,6 +255,8 @@ component TermLevel1
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
@@ -407,6 +411,8 @@ component TermLevel2
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
@@ -561,6 +567,8 @@ component TermLevel3
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
@@ -715,6 +723,8 @@ component TermLevel4
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
@@ -869,6 +879,8 @@ component TermLevel5
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
@@ -1023,6 +1035,8 @@ component TermLevel6
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
@@ -1177,6 +1191,8 @@ component TermLevel7
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
@@ -1331,6 +1347,8 @@ component TermLevel8
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
@@ -1485,6 +1503,8 @@ component TermLevel9
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
@@ -1639,6 +1659,8 @@ component TermLevel10
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
@@ -1782,6 +1804,8 @@ component TermLevel11
           TermUnknown(n=n)
         case "DefaultInput"
           TermDefaultInputView(n=n, ui=ui, edit=edit)
+        case "DefaultInteractiveSvg"
+          TermDefaultInteractiveSvgView(n=n, ui=ui, edit=edit)
         case "DefaultLabel"
           TermDefaultLabelView(n=n)
         case "DefaultLine"
