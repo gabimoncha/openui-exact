@@ -3,6 +3,7 @@
 // streamed so far and answers the snapshot Contract renders; `act` runs a press
 // or an edit and the consumer's mutation then refreshes the view.
 import {
+  createParser,
   createStreamingParser,
   evaluate,
   evaluateElementProps,
@@ -162,9 +163,7 @@ export type OpenUIBridge = {
 };
 
 type Session = {
-  parser: StreamParser;
-  /** The parser reads the library's own schema, not the streaming one. */
-  strict: boolean;
+  parser: StreamParser | null;
   framer: Framer;
   guard: NestingGuard;
   /** The last parse result; set with the first snapshot. */
@@ -276,9 +275,7 @@ export function streamingSchema(library: OpenUILibrary): OpenUILibrary['spec']['
 export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
   const { library } = options;
   let lenient: OpenUILibrary['spec']['schema'] | undefined;
-  /** A parser for a message that is still streaming (lenient) or has ended (strict). */
-  const parser = (strict: boolean) =>
-    createStreamingParser(strict ? library.spec.schema : (lenient ??= streamingSchema(library)), library.spec.root);
+  let complete: ReturnType<typeof createParser> | undefined;
   // The library's spec is read at the first view, never here: an app makes its
   // bridge while its data module loads, and a library extended with zod
   // components makes its spec on first read (library.ts `extendLibrary`).
@@ -337,8 +334,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     let s = sessions.get(message);
     if (!s) {
       s = {
-        parser: parser(false),
-        strict: false,
+        parser: null,
         framer: new Framer(),
         guard: new NestingGuard(),
         result: null,
@@ -663,19 +659,12 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       const saved = s.runtime.exportState();
       s.runtime = createRuntime(library, { tools: makeTools(message) });
       s.runtime.adopt(saved);
-      s.parser = parser(done);
-      s.strict = done;
+      s.parser = null;
       s.chunks = 0;
     }
     if (content === s.content && done === s.done && s.snapshot && s.result) {
       // A query result or a mutation that settled since changes the page.
       return s.rendered === s.runtime.version ? s.snapshot : render(message, s, s.result, 0);
-    }
-    if (done && !s.strict) {
-      // The finished message parses once more against the library's own schema,
-      // so a prop the streaming schema let wait is required again.
-      s.parser = parser(true);
-      s.strict = true;
     }
     if (content !== s.content) s.chunks += 1;
     s.content = content;
@@ -689,13 +678,24 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
   function parse(s: Session, content: string, done: boolean): ParseResult {
     const program = s.guard.program(content);
     s.guardErrors = s.guard.errors();
+    // At the end, validate against the original schema. The batch parser counts
+    // each statement ID once even if the stream redefined it.
+    const read = (text: string) => {
+      if (done) {
+        s.parser = null;
+        complete ??= createParser(library.spec.schema, library.spec.root);
+        return complete.parse(text);
+      }
+      s.parser ??= createStreamingParser((lenient ??= streamingSchema(library)), library.spec.root);
+      return s.parser.set(text, false);
+    };
     try {
-      return s.parser.set(program, done);
+      return read(program);
     } catch (error) {
       if (!(error instanceof RangeError)) throw error;
-      s.parser = parser(s.strict);
+      s.parser = null;
       s.guardErrors.push(guardError('too-deep', 'parsing the program overflowed the stack; nothing is drawn'));
-      return s.parser.set('', done);
+      return read('');
     }
   }
 

@@ -1,14 +1,14 @@
 {
   "name": "openui-exact",
-  "version": "0.1.0",
-  "description": "Streams OpenUI Lang into native UI on every Expo Exact host",
+  "version": "0.1.1",
+  "description": "Render streaming OpenUI Lang in expo/exact apps on the web, iOS, macOS, Android and the terminal",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/gabimoncha/openui-exact.git",
     "directory": "packages/openui-exact"
   },
-  "homepage": "https://github.com/gabimoncha/openui-exact#readme",
+  "homepage": "https://gabimoncha.github.io/openui-exact/",
   "bugs": {
     "url": "https://github.com/gabimoncha/openui-exact/issues"
   },

@@ -1,49 +1,20 @@
-# openui-exact
+# OpenUI for expo/exact
 
-An [OpenUI Lang](https://www.openui.com/docs/openui-lang/syntax) renderer for [Expo Exact](https://github.com/expo/exact). It parses OpenUI Lang while a model streams it and draws the reply as native UI on every Exact host: the DOM on the web, UIKit on iOS and iPadOS, AppKit on macOS, Material 3 on Android, and the terminal.
+Stream [OpenUI Lang](https://www.openui.com/docs/openui-lang/syntax) into an [expo/exact](https://github.com/expo/exact) app. The TypeScript bridge reads each chunk. Contract views render the reply on the web, iOS, iPadOS, macOS, Android and the terminal.
 
-Expo Exact is not React Native. Its apps describe their UI in Contract, a typed language compiled ahead of time, and native Rust hosts draw it. This package holds Contract views (`index.contract`, `terminal.contract`) and a TypeScript bridge over [`@openuidev/lang-core`](https://www.npmjs.com/package/@openuidev/lang-core) for the app's data module. It imports no React and no DOM.
+[Try the playground](https://gabimoncha.github.io/openui-exact/) without an API key. Choose **Airport**, switch to **Train** and pick **Jamaica** to see the transfer.
 
-## Use it
+## Install
 
-See the [integration guide](https://github.com/gabimoncha/openui-exact/blob/main/docs/exact.md) for examples of interactive drawings and keyboard controls.
+Run this in your Exact app.
 
-An app holds a resource that streams the text, a resource the bridge answers with the page, and a queued mutation for presses and edits. `app.contract`:
-
-```text
-use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact"
-
-component Reply
-  resource program = openuiStream("http://127.0.0.1:4350/stream?name=dashboard", 1) as shape OpenUIStream
-  resource ui = openuiView("m1", program.text, program.done, "") as shape OpenUIView
-  mutation acted as shape OpenUIAck queue refreshes ui
-  action press(id: string)
-    send acted = openuiAct("m1", id, kind("press"), "")
-  action edit(id: string, value: string)
-    send acted = openuiAct("m1", id, kind("edit"), value)
-  view
-    OpenUIRenderer(ui=ui, press=press, edit=edit)
+```sh
+bun add https://gabimoncha.github.io/openui-exact/openui-exact-0.1.1.tgz
 ```
 
-`app.ts` answers those sources with a bridge over a library:
+Follow the [integration guide](https://gabimoncha.github.io/openui-exact/exact.html#connect-your-app) for the complete Contract and TypeScript example. Use the same [component library](https://gabimoncha.github.io/openui-exact/components.html) when you [generate the system prompt](https://gabimoncha.github.io/openui-exact/prompting.html) on your server.
 
-```ts
-import { createOpenUIBridge, defaultLibrary } from 'openui-exact';
-import type { Answer, Sources } from './app.contract.d.ts';
-
-export const grants = 'net.fetch http://127.0.0.1:4350';
-export const turnBudgets = { openuiView: 400, openuiAct: 400 } as const;
-
-const bridge = createOpenUIBridge({ library: defaultLibrary });
-const sources: Sources = { ...bridge.sources };
-export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native);
-```
-
-- `defaultLibrary` is OpenUI's Intelligent UI catalog; `fixturesLibrary` is the spec's 12 conformance components. `extendLibrary` adds your own.
-- `generatePrompt(library)` writes the system prompt for a model.
-- A chat that draws several replies in a `for` uses `OpenUIReply` and runs the clock in its root.
-
-The [repository](https://github.com/gabimoncha/openui-exact) has the demo app, the full guide, and the conformance suite.
+The [repository](https://github.com/gabimoncha/openui-exact) includes the demo apps, [compatibility results](https://github.com/gabimoncha/openui-exact#conformance) and [known gaps](https://github.com/gabimoncha/openui-exact#known-gaps).
 
 ## License
 
