@@ -1,0 +1,26 @@
+{
+  "entry": ["packages/openui-exact/src/cli/prompt.ts", "apps/demo/app.ts", "apps/terminal/worker.ts"],
+  "supportEntry": [
+    "docs/playground/app.ts",
+    "docs/site/site.js",
+    "docs/site/site.css",
+    "packages/openui-exact/build.ts",
+    "packages/openui-exact/bench/*.ts",
+    "packages/conformance/src/report.ts",
+    "apps/demo/frames/*.fixture.mts",
+    "apps/demo/tools/seam-types.ts",
+    "apps/demo/e2e/*.ts",
+    "apps/terminal/checks.ts",
+    "e2e.config.ts",
+    "tools/*.ts",
+    "**/*.test.ts"
+  ],
+  "ignorePatterns": ["vendor/**", "packages/openui-exact/vendor/**", "**/dist/**", "apps/demo/exact.mjs"],
+  "ignoreBinaries": ["spock"],
+  "ignoreDependencies": ["typescript-beta"],
+  "ignoreExportsUsedInFile": true,
+  "rules": {
+    "unused-dependencies": "warn",
+    "unlisted-dependencies": "warn"
+  }
+}

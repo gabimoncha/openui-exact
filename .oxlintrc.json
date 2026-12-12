@@ -1,0 +1,58 @@
+{
+  "plugins": ["typescript", "unicorn", "oxc", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "error"
+  },
+  "rules": {
+    "unicorn/no-array-sort": "off",
+    "typescript/no-explicit-any": "error",
+    "import/no-cycle": "error",
+    "import/no-duplicates": "error",
+    "no-var": "error",
+    "prefer-const": "error"
+  },
+  "overrides": [
+    {
+      "files": ["packages/openui-exact/src/**"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "name": "structuredClone",
+            "message": "Hermes lacks structuredClone; clone plain data explicitly or via JSON."
+          },
+          {
+            "name": "window",
+            "message": "openui-exact must stay host-agnostic and never touch DOM globals."
+          },
+          {
+            "name": "document",
+            "message": "openui-exact must stay host-agnostic and never touch DOM globals."
+          }
+        ],
+        "no-restricted-properties": [
+          "error",
+          {
+            "object": "globalThis",
+            "property": "structuredClone",
+            "message": "Hermes lacks structuredClone; clone plain data explicitly or via JSON."
+          }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              { "name": "react", "message": "openui-exact renders through Contract, never React." },
+              { "name": "react-dom", "message": "openui-exact renders through Contract, never React." }
+            ],
+            "patterns": [
+              { "group": ["react/*", "react-dom/*"], "message": "openui-exact renders through Contract, never React." }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "ignorePatterns": ["vendor/**", "packages/openui-exact/vendor/**", "**/dist/**", "apps/demo/exact.mjs", "fixtures/**"]
+}

@@ -1,0 +1,25 @@
+{
+  "base": "/openui-exact/playground/",
+  "routes": [
+    {
+      "name": "home",
+      "pattern": "/",
+      "render": "client",
+      "notfound": false
+    }
+  ],
+  "files": {
+    "markdown.wasm": "markdown-BC7TO35r.wasm",
+    "style.css": "style-5U8o-iyW.css",
+    "app.js": "app-CdMSQ1gd.js",
+    "atoms-yl3Ujgcx.js": "atoms-yl3Ujgcx.js",
+    "canvas-capture-CXrtwFo2.js": "canvas-capture-CXrtwFo2.js",
+    "fragment-vi7n53Ie.js": "fragment-vi7n53Ie.js",
+    "input-glue-2x70V0Ei.js": "input-glue-2x70V0Ei.js",
+    "runtime-BeLzjnxD.js": "runtime-BeLzjnxD.js",
+    "storage-environment-HUc1Labp.js": "storage-environment-HUc1Labp.js",
+    "symbol-roles-t-avUqIW.js": "symbol-roles-t-avUqIW.js",
+    "ts-body-from-BGX8bDgX.js": "ts-body-from-BGX8bDgX.js",
+    "ts-stream-CuYbK8RG.js": "ts-stream-CuYbK8RG.js"
+  }
+}

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Integration · OpenUI for expo/exact</title>
+    <meta
+      name="description"
+      content="Try streaming OpenUI Lang in an expo/exact app. Install the renderer and connect it to your own model."
+    />
+    <link rel="icon" href="mark.svg" />
+    <link rel="stylesheet" href="site.css" />
+    <script defer src="site.js"></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="./"><img src="mark.svg" alt="" width="34" height="34" />openui-exact</a>
+      <nav aria-label="Documentation">
+        <a href="./" >Playground</a>
+        <a href="exact.html" aria-current="page">Integration</a>
+        <a href="components.html">Components</a>
+        <a href="prompting.html">Prompting</a>
+      </nav>
+      <a class="repo" href="https://github.com/gabimoncha/openui-exact">GitHub ↗</a>
+    </header>
+    <main class="guide"><aside><nav aria-label="On this page"><a href="#try-it">Try it</a><a href="#install">Install</a><a href="#library">Library</a><a href="#render-a-streamed-message">Render a streamed message</a><a href="#connect-your-app">Connect your app</a><a href="#actions-and-forms">Actions and forms</a><a href="#map">Map</a><a href="#interactive-svg">Interactive SVG</a><a href="#motion">Motion</a><a href="#terminal">Terminal</a><a href="#tools-and-errors">Tools and errors</a></nav></aside><article><h1 id="openui-for-expoexact">OpenUI for expo/exact</h1>
+<p>Use <a href="https://www.openui.com/docs/openui-lang/renderer">OpenUI Lang</a> in an <a href="https://github.com/expo/exact">Expo Exact</a> app. The TypeScript bridge parses the reply as it arrives. Contract views draw it with the browser DOM, UIKit, AppKit, Android Canvas or terminal cells.</p>
+<h2 id="try-it">Try it</h2>
+<p>Open the <a href="./">playground</a> and choose <strong>Airport</strong>. Select <strong>Train</strong> and pick <strong>Jamaica</strong>. The map shows the rail route, the arrival changes to 5:50 pm and the stop shows the transfer. The <a href="https://github.com/gabimoncha/openui-exact/blob/main/fixtures/streams/airport.jsonl">recording</a> uses sample data. It needs no model key.</p>
+<h2 id="install">Install</h2>
+<p>Run this in your Exact app. The package includes TypeScript declarations and both Contract entry points.</p>
+<pre><code class="language-sh">bun add https://gabimoncha.github.io/openui-exact/openui-exact-0.1.0.tgz
+</code></pre>
+<p>For the local replay server, clone the <a href="https://github.com/gabimoncha/openui-exact">repository</a>, run <code>bun run setup:web</code> once, then <code>bun run dev</code>. You need Bun, Git and rustup. The <a href="https://github.com/gabimoncha/openui-exact/blob/main/docs/playground/app.ts">playground source</a> shows how to use recorded chunks without a server.</p>
+<h2 id="library">Library</h2>
+<p>Use the same library to generate the model prompt and to create the bridge. Generate the prompt on your server. Keep one bridge in the app's TypeScript data module.</p>
+<pre><code class="language-ts">import { createOpenUIBridge, defaultLibrary, generatePrompt } from 'openui-exact';
+
+const system = generatePrompt(defaultLibrary);
+const bridge = createOpenUIBridge({ library: defaultLibrary });
+</code></pre>
+<p>The <a href="components.html">component reference</a> lists the positional arguments. Use <a href="prompting.html">the prompt guide</a> to check a model response. To add your own component, use <code>extendLibrary</code> and map it to a Contract view. The <a href="https://github.com/gabimoncha/openui-exact/blob/main/apps/demo/app.ts">demo data module</a> adds a component to the fixtures library.</p>
+<h2 id="render-a-streamed-message">Render a streamed message</h2>
+<p>Give each reply a unique ID. Pass the entire text received so far on each update and set the third argument to <code>true</code> when the response ends.</p>
+<pre><code class="language-ts">const partial = bridge.view('trip', 'root = Col([Title(&quot;Harbor&quot;)', false);
+const ready = bridge.view('trip', 'root = Col([Title(&quot;Harbor&quot;)])', true);
+</code></pre>
+<p>For server-sent events, <a href="#connect-your-app">wire the TypeScript sources to Contract</a>. The complete example declares the network grant, reads <code>openuiStream</code>, refreshes <code>openuiView</code> after actions and passes the snapshot to <code>OpenUIRenderer</code>. Replace the recording URL with your endpoint. Send JSON objects with a <code>t</code> string and finish with an <code>end</code> event.</p>
+<h2 id="connect-your-app">Connect your app</h2>
+<p>In <code>app.contract</code>, read the stream, pass the text to the bridge and send control events back to it. The example uses the local replay server from <code>bun run dev</code>.</p>
+<pre><code class="language-text">// `kind` types the action's kind, so app.ts sees &quot;press&quot; | &quot;edit&quot; rather than a string.
+use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, kind from &quot;openui-exact&quot;
+
+routes nav
+  home &quot;/&quot;
+
+component App
+  // The reply as it streams: server-sent events whose data is {&quot;t&quot;: &quot;&lt;chunk&gt;&quot;}.
+  resource program = openuiStream(&quot;http://127.0.0.1:4350/stream?name=dashboard&quot;, 1) as shape OpenUIStream
+  // The page the bridge draws from the text so far.
+  resource ui = openuiView(&quot;m1&quot;, program.text, program.done, &quot;&quot;) as shape OpenUIView
+  mutation acted as shape OpenUIAck queue refreshes ui
+  action press(id: string)
+    send acted = openuiAct(&quot;m1&quot;, id, kind(&quot;press&quot;), &quot;&quot;)
+  action edit(id: string, value: string)
+    send acted = openuiAct(&quot;m1&quot;, id, kind(&quot;edit&quot;), value)
+  view
+    OpenUIRenderer(ui=ui, press=press, edit=edit)
+</code></pre>
+<p>In <code>app.ts</code>, create one bridge and expose its sources to Contract.</p>
+<pre><code class="language-ts">import { createOpenUIBridge, defaultLibrary } from 'openui-exact';
+import type { Answer, Sources } from './app.contract.d.ts';
+
+export const grants = 'net.fetch http://127.0.0.1:4350';
+// Exact refuses a native data-module turn over 100 ms; a long reply on a slow phone may need more.
+export const turnBudgets = { openuiView: 400, openuiAct: 400 } as const;
+
+const bridge = createOpenUIBridge({ library: defaultLibrary, now: () =&gt; performance.now() });
+const sources: Sources = { ...bridge.sources };
+export const answer: Answer = (source, args, store, storage, native) =&gt; sources[source](args, store, storage, native);
+</code></pre>
+<p>This pair compiles with <code>bun exact.mjs contract build app.contract</code> against the packed package.</p>
+<p>A resource keeps its last answer while a new request is in flight, so an app that starts a new stream (a new <code>run</code>) reads the old one's text until the new one answers. Guard it with <code>current(program)</code>, as <code>apps/demo/app.contract</code> does: <code>derive stream = current(program) ? program : OpenUIStream(text=&quot;&quot;, done=false, chunks=0, error=&quot;&quot;)</code>. The URL plays the demo's Dashboard recording from the replay server that <code>bun run dev</code> starts; point it at your own server of OpenUI Lang chunks.</p>
+<p><code>OpenUIRenderer</code> draws one reply and runs its clock (Timers, refreshing queries). A chat that draws several replies in a <code>for</code> uses <code>OpenUIReply</code> instead, since Exact refuses a task under a <code>for</code>, and runs the clock in its root: every 1000 ms while <code>ui.ticking</code>, <code>edit(&quot;&quot;, &quot;tick&quot;)</code>; every 100 ms while <code>ui.loading</code>, <code>edit(&quot;&quot;, &quot;refresh&quot;)</code>. <code>apps/demo/app.contract</code> does this.</p>
+<h2 id="actions-and-forms">Actions and forms</h2>
+<p>Controls become active when the reply finishes. A selection updates a bound variable locally. The bridge evaluates dependent expressions and returns the new snapshot. A button can run <code>@Set</code>, ask the assistant a question with <code>@ToAssistant</code>, or call a tool with <code>@Run</code>. Handle outgoing requests in <code>ui.events</code>. A named form checks its fields before it sends values.</p>
+<h3 id="map">Map</h3>
+<pre><code class="language-text">root = Col([trip, Text($stop)])
+$stop = &quot;Pier&quot;
+trip = Map($stop, route, [{label:&quot;Pier&quot;, x:40, y:80}, {label:&quot;Park&quot;, x:250, y:50}])
+route = Svg([Line(40,80,250,50,&quot;chart1&quot;,5)], &quot;0 0 300 130&quot;, &quot;Harbor route&quot;)
+</code></pre>
+<p>The drawing supplies the map, including any roads or routes. Use the same coordinates as the SVG viewBox for each marker. Give each a unique label and bind the first argument to a string variable. A tap on Park sets <code>$stop</code> to <code>&quot;Park&quot;</code>. The renderer accepts up to 64 markers. It makes no tile or routing requests.</p>
+<p>Pinch or use the zoom buttons to magnify the map up to 4×. Pan inside the enlarged view. Press the percentage to fit the full map again. Zoom stays local to the view. A route can change independently when a control changes its bound variable.</p>
+<h3 id="interactive-svg">Interactive SVG</h3>
+<p>Choose <strong>Orbit</strong> in the demo or run the terminal with <code>/orbit</code>. Pick the radio dish and press <strong>+5 W</strong>. The <a href="https://github.com/gabimoncha/openui-exact/blob/main/fixtures/streams/orbit.jsonl">spacecraft</a> now assigns 30 W to the radio and keeps 15 W in reserve.</p>
+<pre><code class="language-text">root = Col([panel, Text($note)])
+$part = &quot;Cabin&quot;
+$note = &quot;Pick a system&quot;
+panel = InteractiveSvg($part, station, [&quot;Cabin&quot;, &quot;Radio&quot;], @Set($note, &quot;Inspecting &quot; + $part))
+station = Svg([Rect(25,30,100,60,&quot;chart1&quot;), G([Circle(215,60,30,&quot;chart2&quot;), Circle(215,60,12,&quot;ink&quot;)])], &quot;0 0 300 120&quot;, &quot;Station&quot;)
+</code></pre>
+<p>Give each top-level shape or group one label in drawing order. Use an empty string for a background. The first occurrence of each nonempty label becomes a choice, up to 64 choices. Selecting the group writes <code>&quot;Radio&quot;</code> to <code>$part</code> and then runs the optional action. It reads the new value, so the text changes to <strong>Inspecting Radio</strong>. Without an action, the selection stays local. Use the same labels as buttons for keyboard input.</p>
+<p>For independent toggles, pass the active labels as a fifth argument. This keeps the pressed states separate from the last shape you picked. The <a href="https://github.com/gabimoncha/openui-exact/blob/main/fixtures/streams/festival.jsonl">Festival recording</a> adds or removes a set from a schedule. Add Ember to see the conflict with Aster. Pick Aster to resolve it. A table follows the same selections.</p>
+<h3 id="motion">Motion</h3>
+<p>Choose <strong>Race</strong> or run <code>/race</code> in the terminal. <strong>Pit now</strong> shortens the orange car's lap from 4.9 to 3.7 seconds. The <a href="https://github.com/gabimoncha/openui-exact/blob/main/fixtures/streams/race.jsonl">example</a> uses sample projections. <strong>Pause</strong> and <strong>Resume</strong> control playback.</p>
+<pre><code class="language-text">root = Col([wheel, toggle])
+$run = true
+wheel = Motion(face, [{layer:1, effect:&quot;orbit&quot;, durationMs:3000}], $run)
+face = Svg([Circle(90,90,70,&quot;none&quot;,&quot;muted&quot;,2), Circle(90,20,9,&quot;chart1&quot;)], &quot;0 0 180 180&quot;, &quot;Orbit&quot;, 180)
+toggle = Button($run ? &quot;Pause&quot; : &quot;Resume&quot;, @Set($run, $run == false))
+</code></pre>
+<p>Track numbers start at zero and follow the order of the top-level SVG shapes and groups. The first circle stays still. The second circles the center of the viewBox every three seconds. Use <code>pulse</code> to fade out and back in. The renderer accepts up to 32 tracks and clamps each cycle to 400–60,000 ms.</p>
+<p>Exact plays keyframes on the graphical host after streaming finishes. The host pauses them for reduced motion. If you change a cycle time, pass <code>now: () =&gt; performance.now()</code> to <code>createOpenUIBridge</code> so the layer keeps its position. The terminal samples the drawing every 100 ms while it plays. Neither path sends another model request.</p>
+<h2 id="terminal">Terminal</h2>
+<p>Run <code>mise run build:terminal</code> and then <code>apps/terminal/target/host-dev/openui-terminal /airport</code>. Tab moves focus. Enter activates the focused control. Choose <strong>Zoom</strong> to inspect a 2× raster, move with <strong>Left</strong>, <strong>Right</strong>, <strong>Up</strong> and <strong>Down</strong>, then choose <strong>Fit</strong>. The marker buttons write the same values as the graphical pins.</p>
+<p>For a custom host, import <code>OpenUITerminalRenderer</code> from <code>openui-exact/terminal</code>. The <a href="https://github.com/gabimoncha/openui-exact/blob/main/apps/terminal/terminal.contract">terminal app</a> sends presses and edits to a <a href="https://github.com/gabimoncha/openui-exact/blob/main/apps/terminal/worker.ts">Bun worker</a> that returns updated snapshots. It uses the same OpenUI program as the GUI.</p>
+<h2 id="tools-and-errors">Tools and errors</h2>
+<p>Pass a <code>tools</code> function to <code>createOpenUIBridge</code> to answer queries and mutations. The <a href="https://github.com/gabimoncha/openui-exact/blob/main/apps/demo/app.ts">demo</a> forwards them to its server. Check <code>ui.loading</code> for pending queries, <code>ui.errors</code> for parse and tool errors, and the action acknowledgment's <code>ok</code> and <code>error</code> fields for failed actions. Call <code>bridge.forget(id)</code> when the app discards a reply.</p>
+</article></main>
+    <footer>
+      <a href="https://github.com/gabimoncha/openui-exact#conformance">Conformance results</a>
+      <a href="https://www.openui.com/docs/openui-lang/syntax">OpenUI Lang</a>
+      <a href="https://github.com/expo/exact">expo/exact</a>
+    </footer>
+  </body>
+</html>
