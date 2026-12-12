@@ -1,0 +1,61 @@
+use OpenUIRenderer, OpenUIView, OpenUIAck, kind from "openui-exact"
+
+routes nav
+  home "/"
+
+shape Sample
+  prompt: string
+  program: string
+  count: number
+  ui: OpenUIView
+
+component App
+  state example = "Airport"
+  state run = 1
+  state step = 1
+  state source = false
+  resource sample = playback(example, run, step) as shape Sample
+  mutation acted as shape OpenUIAck queue refreshes sample
+  action play(name: string)
+    example = name
+    step = 1
+    run = run + 1
+  action advance
+    step = step + 1
+  task replay when sample.ui.streaming
+    every(80, advance)
+  action press(id: string)
+    send acted = openuiAct(sample.ui.message, id, kind("press"), "")
+  action edit(id: string, value: string)
+    send acted = openuiAct(sample.ui.message, id, kind("edit"), value)
+  action toggle
+    source = !source
+  view
+    main width="100%"
+      column gap=16 padding=16
+        row gap=6 flex-wrap="wrap" align-items="center"
+          for name in ["Airport", "Race", "Orbit", "Festival"] key=name
+            button press=play(name)
+              aria-pressed=(example == name)
+              min-height=36
+              buttonStyle=(example == name ? "filled" : "gray")
+              text name
+          button press=play(example) min-height=36
+            text "Replay"
+        text sample.prompt align-self="flex-end"
+          max-width="92%"
+          padding="11px 16px"
+          border-radius="18px 18px 4px 18px"
+          accent-color="light-dark(#194fc1, #265bd2)"
+          background-color="AccentColor"
+          color="AccentColorText"
+        row align-items="center" gap=8
+          text `${sample.count} ${sample.count == 1 ? "chunk" : "chunks"} · ${sample.ui.streaming ? "Streaming" : "Ready"}` flex=1
+            font="-exact-footnote"
+            color="-exact-secondary-label"
+          button press=toggle min-height=34
+            text (source ? "Show UI" : "View OpenUI Lang")
+        if source
+          text sample.program white-space="pre-wrap" overflow-wrap="anywhere"
+        else
+          OpenUIRenderer(ui=sample.ui, press=press, edit=edit)

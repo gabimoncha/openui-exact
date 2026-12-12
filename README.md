@@ -1,4 +1,8 @@
-# openui-exact
+# OpenUI for expo/exact
+
+[Try the renderer](https://gabimoncha.github.io/openui-exact/) · [Integration guide](https://gabimoncha.github.io/openui-exact/exact.html) · [Component reference](https://gabimoncha.github.io/openui-exact/components.html)
+
+Open **Airport** and switch from **Taxi** to **Train**. The map changes and the arrival moves from 6:08 pm to 5:50 pm. Choose **View OpenUI Lang** and **Replay** to watch the program arrive in chunks. The playground runs the renderer in your browser with recorded examples. You need no account, API key or local build.
 
 An [OpenUI Lang](https://www.openui.com/docs/openui-lang/syntax) renderer for [Expo Exact](https://github.com/expo/exact). It parses OpenUI Lang while a model streams it and draws the reply as native UI on all five Exact hosts: the DOM on the web, UIKit on iOS and iPadOS, AppKit on macOS, Material 3 on Android, and cells in a terminal (Exact's Rust terminal host).
 
@@ -34,15 +38,19 @@ That is about 7.5 minutes from clone to the first stream. Most of it is a one-ti
 
 Without a warm `~/.cargo`, `setup:web` also installs Exact's pinned Rust toolchain and downloads its crates; Exact publishes no prebuilt tools to skip that.
 
-### Check conformance in 30 seconds, with no Rust
+### Check conformance with Bun alone
 
 The bridge's conformance suite needs only Bun: no Exact clone and no Rust build.
 
 ```sh
-bun install && bun test packages/conformance/
+bun install --frozen-lockfile && bun test packages/conformance/
 ```
 
 It ends with the pass table under [Conformance](#conformance).
+
+### Build the static docs and playground
+
+After `bun run setup:web`, run `bun run pages:build`. Serve `dist` with a static file server and open `/openui-exact/`. GitHub Pages serves the contents of `dist/openui-exact` at that path. The [playground](docs/playground) uses the same package as the download. It replays one recorded chunk every 80 ms and handles actions locally.
 
 ## What to try in the demo
 
@@ -124,14 +132,22 @@ $ openui-terminal /order --print --columns 60
 
 Follow the [Expo Exact renderer guide](docs/exact.md) for interactive drawings, actions and the terminal. The complete app wiring is below.
 
-openui-exact is not on npm yet. Install it from this repo's packed package:
+In your Exact app, install the package from GitHub Pages.
+
+```sh
+bun add https://gabimoncha.github.io/openui-exact/openui-exact-0.1.0.tgz
+```
+
+To pack it yourself from this checkout instead, run these commands.
 
 ```sh
 cd packages/openui-exact && bun pm pack         # writes openui-exact-0.1.0.tgz
 cd <your app> && bun add <path to>/openui-exact-0.1.0.tgz
 ```
 
-An app holds three things for one reply: a resource that streams the text, a resource the bridge answers with the page, and a queued mutation for presses and edits. `app.contract`:
+### Connect your app
+
+In `app.contract`, read the stream, pass the text to the bridge and send control events back to it. The example uses the local replay server from `bun run dev`.
 
 ```text
 // `kind` types the action's kind, so app.ts sees "press" | "edit" rather than a string.
@@ -140,7 +156,7 @@ use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact
 routes nav
   home "/"
 
-component Reply
+component App
   // The reply as it streams: server-sent events whose data is {"t": "<chunk>"}.
   resource program = openuiStream("http://127.0.0.1:4350/stream?name=dashboard", 1) as shape OpenUIStream
   // The page the bridge draws from the text so far.
@@ -154,7 +170,7 @@ component Reply
     OpenUIRenderer(ui=ui, press=press, edit=edit)
 ```
 
-`app.ts` answers those sources with a bridge over a library:
+In `app.ts`, create one bridge and expose its sources to Contract.
 
 ```ts
 import { createOpenUIBridge, defaultLibrary } from 'openui-exact';
@@ -164,7 +180,7 @@ export const grants = 'net.fetch http://127.0.0.1:4350';
 // Exact refuses a native data-module turn over 100 ms; a long reply on a slow phone may need more.
 export const turnBudgets = { openuiView: 400, openuiAct: 400 } as const;
 
-const bridge = createOpenUIBridge({ library: defaultLibrary });
+const bridge = createOpenUIBridge({ library: defaultLibrary, now: () => performance.now() });
 const sources: Sources = { ...bridge.sources };
 export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native);
 ```
@@ -174,6 +190,8 @@ This pair compiles with `bun exact.mjs contract build app.contract` against the 
 A resource keeps its last answer while a new request is in flight, so an app that starts a new stream (a new `run`) reads the old one's text until the new one answers. Guard it with `current(program)`, as `apps/demo/app.contract` does: `derive stream = current(program) ? program : OpenUIStream(text="", done=false, chunks=0, error="")`. The URL plays the demo's Dashboard recording from the replay server that `bun run dev` starts; point it at your own server of OpenUI Lang chunks.
 
 `OpenUIRenderer` draws one reply and runs its clock (Timers, refreshing queries). A chat that draws several replies in a `for` uses `OpenUIReply` instead, since Exact refuses a task under a `for`, and runs the clock in its root: every 1000 ms while `ui.ticking`, `edit("", "tick")`; every 100 ms while `ui.loading`, `edit("", "refresh")`. `apps/demo/app.contract` does this.
+
+### Extend the library
 
 To add components, `extendLibrary(defaultLibrary, { id, components: { add: [...] } })` takes lang-core `defineComponent`s or JSON specs, each with an adapter. `apps/demo/app.ts` extends the fixtures library with a `Note` component.
 
@@ -208,16 +226,16 @@ Each chunk runs the bridge once. It returns a flat table of nodes, keyed by a st
 | `level1`                 | 59   | 0      | 0      |
 | `level2`                 | 12   | 0      | 0      |
 | `message` (protocol)     | 20   | 0      | 0      |
-| `oracle-fixtures`        | 75   | 1      | 0      |
+| `oracle-fixtures`        | 89   | 1      | 0      |
 | `oracle-kotlin`          | 29   | 0      | 0      |
 | `iui-examples`           | 66   | 0      | 0      |
 | `iui-replay`             | 59   | 0      | 0      |
 | `iui-prompt`, `iui-spec` | 10   | 0      | 0      |
 | `prompt`                 | 9    | 0      | 0      |
-| `sse`                    | 18   | 0      | 0      |
+| `sse`                    | 32   | 0      | 0      |
 | `wenod-spec_1_1`         | 12   | 0      | 0      |
 | `wenod-hostile`          | 8    | 0      | 0      |
-| Total                    | 377  | 1      | 0      |
+| Total                    | 405  | 1      | 0      |
 
 - **Level 1 and Level 2**: every program, validation and interaction fixture of `spec/fixtures/1.0`.
 - **Differential oracle**: at every chunk boundary of every fixture and recording, the streamed snapshot equals a fresh parse of the same prefix, and the bridge's parse equals lang-core's. One case is a known upstream failure: `oracle-fixtures:evaluation/004-duplicate-later-wins`, where lang-core 1.3.0's streaming parser counts a redefined statement twice (`packages/conformance/expected-failures.json`).

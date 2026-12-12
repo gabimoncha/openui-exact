@@ -1,14 +1,20 @@
-# Expo Exact renderer
+# OpenUI for expo/exact
 
 Use [OpenUI Lang](https://www.openui.com/docs/openui-lang/renderer) in an [Expo Exact](https://github.com/expo/exact) app. The TypeScript bridge parses the reply as it arrives. Contract views draw it with the browser DOM, UIKit, AppKit, Android Canvas or terminal cells.
 
 ## Try it
 
-Run `mise run setup` once in this repository, then `mise run dev`. Open the printed URL and choose **Airport**. Select **Train** and pick **Jamaica**. The map shows the rail route, the arrival changes to 5:50 pm and the stop shows the transfer. The [recording](../fixtures/streams/airport.jsonl) uses sample data. It needs no model key.
+Open the [playground](https://gabimoncha.github.io/openui-exact/) and choose **Airport**. Select **Train** and pick **Jamaica**. The map shows the rail route, the arrival changes to 5:50 pm and the stop shows the transfer. The [recording](../fixtures/streams/airport.jsonl) uses sample data. It needs no model key.
 
 ## Install
 
-Build a tarball from this checkout with `cd packages/openui-exact && bun pm pack`. In your Exact app, run `bun add` with the path to the resulting `openui-exact-0.1.0.tgz`. The package includes TypeScript declarations and both Contract entry points.
+Run this in your Exact app. The package includes TypeScript declarations and both Contract entry points.
+
+```sh
+bun add https://gabimoncha.github.io/openui-exact/openui-exact-0.1.0.tgz
+```
+
+For the local replay server, clone the [repository](https://github.com/gabimoncha/openui-exact), run `bun run setup:web` once, then `bun run dev`. You need Bun, Git and rustup. The [playground source](playground/app.ts) shows how to use recorded chunks without a server.
 
 ## Library
 

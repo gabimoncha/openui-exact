@@ -14,6 +14,7 @@
     "setup:android": "bun tools/setup.ts android",
     "hooks": "poly hooks install",
     "dev": "bun tools/dev.ts",
+    "pages:build": "bun run heavy -- bun tools/pages.ts",
     "test": "bun tools/test.ts",
     "test:fast": "bun tools/test.ts --fast",
     "test:e2e": "E2E_TELEMETRY_DISABLED=1 e2e run",

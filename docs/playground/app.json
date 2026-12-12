@@ -1,0 +1,5 @@
+{
+  "name": "OpenUI playground",
+  "app": { "id": "dev.openui.playground", "name": "OpenUI playground" },
+  "host": { "web": { "base": "/openui-exact/playground/" } }
+}

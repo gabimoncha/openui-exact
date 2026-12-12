@@ -36,6 +36,10 @@ run = "bun tools/setup.ts android"
 description = "Install the git hooks of poly.toml (setup runs it too)"
 run = "poly hooks install"
 
+[tasks."pages:build"]
+description = "Build the docs, Exact playground and downloadable renderer for GitHub Pages"
+run = "bun run pages:build"
+
 [tasks.dev]
 description = "Serve the demo on the web with the replay server; prints `openui-exact dev ready: <url>`"
 run = "bun tools/dev.ts"
