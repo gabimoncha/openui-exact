@@ -73,6 +73,6 @@ The linter reads the finished program. The oracle checks the stream: at every ch
    oracle-fixtures      2         0        0       0
    ```
 
-3. Stream it: the replay server that `bun run dev` starts plays every recording in `fixtures/streams/` as server-sent events at `http://127.0.0.1:<replay port>/stream?name=<name>`. The demo's buttons play its eight scenarios.
+3. Run `bun run dev` to start the replay server. It plays any recording in `fixtures/streams/` as server-sent events at `http://127.0.0.1:<replay port>/stream?name=<name>`.
 
 `bun run check` lints every recording in `fixtures/streams/` and checks each against the recording schema.

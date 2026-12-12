@@ -9,15 +9,14 @@ const app = resolve(ROOT, 'target/pages-app');
 const site = resolve(ROOT, 'dist/openui-exact');
 const archive = `openui-exact-${version}.tgz`;
 const exact = ensureExact();
-rmSync(site, { recursive: true, force: true });
-mkdirSync(site, { recursive: true });
-run([process.execPath, 'pm', 'pack', '--destination', site, '--quiet'], { cwd: PACKAGE });
+mkdirSync(app, { recursive: true });
+run([process.execPath, 'pm', 'pack', '--destination', app, '--quiet'], { cwd: PACKAGE });
 
 // Compile against the package visitors install, including its Contract exports.
 const library = resolve(app, 'node_modules/openui-exact');
 rmSync(library, { recursive: true, force: true });
 mkdirSync(library, { recursive: true });
-run(['tar', '-xzf', resolve(site, archive), '--strip-components=1', '-C', library]);
+run(['tar', '-xzf', resolve(app, archive), '--strip-components=1', '-C', library]);
 cpSync(resolve(DEMO, 'exact.mjs'), resolve(app, 'exact.mjs'));
 cpSync(resolve(ROOT, 'docs/playground'), app, { recursive: true });
 const recordings: Record<string, { prompt: string; chunks: string[] }> = {};
@@ -34,6 +33,9 @@ writeFileSync(
   `export default ${JSON.stringify(recordings)} as Record<string, {prompt: string, chunks: string[]}>;`,
 );
 run([process.execPath, 'exact.mjs', 'web-build', '--out', 'dist'], { cwd: app, env: { EXACT: exact } });
+rmSync(site, { recursive: true, force: true });
+mkdirSync(site, { recursive: true });
+cpSync(resolve(app, archive), resolve(site, archive));
 cpSync(resolve(app, 'dist'), resolve(site, 'playground'), {
   recursive: true,
   filter: (path) => !path.endsWith('/.exact-build.json') && !path.endsWith('/.exact-web-output'),
@@ -56,6 +58,8 @@ for (const [page, title] of Object.entries({
   if (page === 'exact')
     markdown = markdown.replace('## Actions and forms', () => `## Connect your app\n${wiring}\n## Actions and forms`);
   if (page === 'components') {
+    // The catalog demonstrates Markdown link syntax with a placeholder URL.
+    markdown = markdown.replaceAll('[links](https://…)', '`[links](https://…)`');
     const fixtures = markdown.indexOf('## `fixtures`');
     const standard = markdown.indexOf('## `default`');
     markdown = markdown.slice(0, fixtures) + markdown.slice(standard) + '\n' + markdown.slice(fixtures, standard);
