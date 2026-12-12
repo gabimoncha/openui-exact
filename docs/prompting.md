@@ -1,17 +1,27 @@
-# Generate OpenUI Lang for this library
+# Prompt a model to write OpenUI Lang
 
-A model writes OpenUI Lang well when its system prompt names the library's components. This guide gets that prompt, then checks what the model wrote: first with the linter, then with the streaming oracle.
+## In your app
 
-## Print the system prompt
+Generate the system prompt on your server from the library your app uses. It gives the model the [component signatures](components.md) and the rules for writing a reply.
 
-`bun run prompt` prints a library's system prompt, as lang-core's `generateSystemPrompt` writes it:
+```ts
+import { defaultLibrary, generatePrompt } from 'openui-exact';
+
+const system = generatePrompt(defaultLibrary);
+```
+
+Pass `system` to your model as its system message. Send the response to the app [as a stream](exact.md#stream-your-own-replies). If you added components with `extendLibrary`, call `generatePrompt(yourLibrary)` instead. For follow-up edits, pass `{ editMode: true }` as the second argument.
+
+## In a repository clone
+
+The commands below run from the root of [openui-exact](https://github.com/gabimoncha/openui-exact) after `bun install --frozen-lockfile`. They use the libraries registered in the repository. Specify `default` for the app library. Omitting the name selects the smaller test library.
 
 ```sh
 bun run --silent prompt default > system-prompt.txt   # the default library
 bun run --silent prompt fixtures                      # the spec's fixtures library, 12 components
 ```
 
-`--silent` keeps Bun's `$ bun …` echo out of the file. With no library name, `prompt` prints the fixtures library. An unknown name exits 2 and lists the libraries (`fixtures`, `default`).
+`--silent` keeps the command itself out of the prompt file.
 
 | Flag                  | Adds to the prompt                                                                                               |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------- |
@@ -23,16 +33,6 @@ bun run --silent prompt fixtures                      # the spec's fixtures libr
 echo '["get_weather"]' > tools.json
 bun run prompt default --tools tools.json
 ```
-
-In code, `generatePrompt(library, options)` returns the same text. Its options are lang-core's `SystemPromptOptions`:
-
-```ts
-import { defaultLibrary, generatePrompt } from 'openui-exact';
-
-const system = generatePrompt(defaultLibrary, { editMode: true });
-```
-
-A library made with `extendLibrary` adds its components to the prompt. Register it in `packages/openui-exact/src/library/libraries.ts` to reach it from `bun run prompt <name>` and `bun run oui:lint --library <name>`. [components.md](components.md) lists every component with its signature.
 
 ## Lint what the model wrote
 
@@ -54,9 +54,9 @@ reply.oui:1:1 [openui-unknown-component] Bogus: Unknown component "Bogus" — no
 
 The file must be complete, as a finished reply is: a statement the file ends inside is an error.
 
-## Check a recording with the streaming oracle
+## Check a recording as it streams
 
-The linter reads the finished program. The oracle checks the stream: at every chunk boundary, and at every character, the bridge's snapshot must equal a fresh parse of the same prefix. A failure there means the page flickers or shows a stale node while the reply streams.
+The linter checks the complete reply. The streaming test also checks each chunk and each character. At every step it compares the result with a fresh parse of the text received so far. A difference can affect the visible UI or just the parser metadata.
 
 1. Put the recording in `fixtures/streams/<name>.jsonl`. `bun tools/record-stream.ts <scenario>` records one of the demo's scenarios with Codex CLI.
 

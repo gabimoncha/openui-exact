@@ -1,44 +1,100 @@
-# OpenUI for expo/exact
+# Add OpenUI to an expo/exact app
 
-Use [OpenUI Lang](https://www.openui.com/docs/openui-lang/renderer) in an [Expo Exact](https://github.com/expo/exact) app. The TypeScript bridge parses the reply as it arrives. Contract views draw it with the browser DOM, UIKit, AppKit, Android Canvas or terminal cells.
+[OpenUI Lang](https://www.openui.com/docs/openui-lang/renderer) describes the interface a model wants to display. The TypeScript bridge reads each chunk of the reply. The Contract renderer updates the controls on screen. When someone taps a control, the bridge updates local state and sends the new values back to the renderer.
 
 ## Try it
 
-Open the [playground](https://gabimoncha.github.io/openui-exact/) and choose **Airport**. Select **Train** and pick **Jamaica**. The map shows the rail route, the arrival changes to 5:50 pm and the stop shows the transfer. The [recording](../fixtures/streams/airport.jsonl) uses sample data. It needs no model key.
+In the [playground](https://gabimoncha.github.io/openui-exact/), choose **Airport**, switch to **Train**, then select **Jamaica**. The arrival moves from 6:08 pm to 5:50 pm and the stop shows the AirTrain transfer. Choose **View OpenUI Lang** and **Replay** to see the [recorded reply](../fixtures/streams/airport.jsonl) arrive in chunks.
 
 ## Install
 
-Run this in your Exact app. The package includes TypeScript declarations and both Contract entry points.
+Start with an [Exact app](https://github.com/expo/exact#quick-start). We tested this package with [Exact `37fa099`](https://github.com/expo/exact/commit/37fa099e4671f36d36feae791e67a189c08c5390). Exact compiles your Contract files and the package's views together.
+
+Run this in your app directory.
 
 ```sh
-bun add https://gabimoncha.github.io/openui-exact/openui-exact-0.1.0.tgz
+bun add https://gabimoncha.github.io/openui-exact/openui-exact-0.1.1.tgz
 ```
 
-For the local replay server, clone the [repository](https://github.com/gabimoncha/openui-exact), run `bun run setup:web` once, then `bun run dev`. You need Bun, Git and rustup. The [playground source](playground/app.ts) shows how to use recorded chunks without a server.
+## Connect your app
 
-## Library
+The example uses a recorded dashboard. To run its replay server on your computer, follow the [local demo instructions](../README.md#run-the-demo-locally). If you already have a server, change the stream URL in `app.contract` and the origin in `grants` in `app.ts`.
 
-Use the same library to generate the model prompt and to create the bridge. Generate the prompt on your server. Keep one bridge in the app's TypeScript data module.
+In `app.contract`, read the stream, pass the text to the bridge and send control events back to it.
+
+```text
+use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact"
+
+routes nav
+  home "/"
+
+component App
+  resource program = openuiStream("http://127.0.0.1:4350/stream?name=dashboard", 1) as shape OpenUIStream
+  // The page the bridge draws from the text so far.
+  resource ui = openuiView("m1", program.text, program.done, "") as shape OpenUIView
+  mutation acted as shape OpenUIAck queue refreshes ui
+  action press(id: string)
+    send acted = openuiAct("m1", id, kind("press"), "")
+  action edit(id: string, value: string)
+    send acted = openuiAct("m1", id, kind("edit"), value)
+  view
+    OpenUIRenderer(ui=ui, press=press, edit=edit)
+```
+
+In `app.ts`, create one bridge and expose its sources to Contract.
 
 ```ts
-import { createOpenUIBridge, defaultLibrary, generatePrompt } from 'openui-exact';
+import { createOpenUIBridge, defaultLibrary } from 'openui-exact';
+import type { Answer, Sources } from './app.contract.d.ts';
 
-const system = generatePrompt(defaultLibrary);
-const bridge = createOpenUIBridge({ library: defaultLibrary });
+export const grants = 'net.fetch http://127.0.0.1:4350';
+// Allow up to 400 ms for long replies on slower native devices.
+export const turnBudgets = { openuiView: 400, openuiAct: 400 } as const;
+
+const bridge = createOpenUIBridge({ library: defaultLibrary, now: () => performance.now() });
+const sources: Sources = { ...bridge.sources };
+export const answer: Answer = (source, args, store, storage, native) => sources[source](args, store, storage, native);
 ```
 
-The [component reference](components.md) lists the positional arguments. Use [the prompt guide](prompting.md) to check a model response. To add your own component, use `extendLibrary` and map it to a Contract view. The [demo data module](../apps/demo/app.ts) adds a component to the fixtures library.
+Exact creates `exact.mjs` when you create an app. Leave the replay server running. In your app directory, build the web version and serve it on a separate port.
 
-## Render a streamed message
+```sh
+bun exact.mjs web-build --out dist
+bun exact.mjs serve dist --port 3000
+```
 
-Give each reply a unique ID. Pass the entire text received so far on each update and set the third argument to `true` when the response ends.
+## Stream your own replies
+
+Use the [same library](components.md) on your server and in the app. On the server, pass the result of `generatePrompt(defaultLibrary)` as the model's system prompt. See the [prompt guide](prompting.md).
+
+Send the reply as `text/event-stream`. Each message carries one JSON object with the next piece of text in `t`. End each event with a blank line. The final `end` event enables the controls.
+
+```text
+data: {"t":"root = Col(["}
+
+data: {"t":"Title(\"Harbor\")])"}
+
+event: end
+data:
+
+```
+
+`openuiStream(url, run)` adds `run` to the URL. Change it to start a new stream. A value of zero skips the request. If the connection closes before `end`, check `program.error`.
+
+Give each reply a unique ID. Use the same ID in `openuiView` and `openuiAct`. When you switch replies, a resource can briefly hold the previous reply. The [demo](../apps/demo/app.contract) uses `current(program)` to check that the text belongs to the new request.
+
+### Without a server
+
+The [playground](playground/app.ts) feeds recorded chunks directly to the bridge. Pass the accumulated text on each call. Set the last argument to `true` when the stream ends.
 
 ```ts
 const partial = bridge.view('trip', 'root = Col([Title("Harbor")', false);
 const ready = bridge.view('trip', 'root = Col([Title("Harbor")])', true);
 ```
 
-For server-sent events, [wire the TypeScript sources to Contract](../README.md#use-it-in-your-own-exact-app). The complete example declares the network grant, reads `openuiStream`, refreshes `openuiView` after actions and passes the snapshot to `OpenUIRenderer`. Replace the recording URL with your endpoint. Send JSON objects with a `t` string and finish with an `end` event.
+### Multiple replies
+
+`OpenUIRenderer` runs the clock for one reply. In a Contract `for` loop, use `OpenUIReply` and run the clock in the parent. Call `edit("", "tick")` every second while `ui.ticking` and `edit("", "refresh")` every 100 ms while `ui.loading`. The [demo](../apps/demo/app.contract) shows both tasks.
 
 ## Actions and forms
 
@@ -71,7 +127,7 @@ station = Svg([Rect(25,30,100,60,"chart1"), G([Circle(215,60,30,"chart2"), Circl
 
 Give each top-level shape or group one label in drawing order. Use an empty string for a background. The first occurrence of each nonempty label becomes a choice, up to 64 choices. Selecting the group writes `"Radio"` to `$part` and then runs the optional action. It reads the new value, so the text changes to **Inspecting Radio**. Without an action, the selection stays local. Use the same labels as buttons for keyboard input.
 
-For independent toggles, pass the active labels as a fifth argument. This keeps the pressed states separate from the last shape you picked. The [Festival recording](../fixtures/streams/festival.jsonl) adds or removes a set from a schedule. Add Ember to see the conflict with Aster. Pick Aster to resolve it. A table follows the same selections.
+For independent toggles, pass the active labels as a fifth argument. This keeps the pressed states separate from the last shape you picked. The [Festival recording](../fixtures/streams/festival.jsonl) adds or removes a set from a schedule. Add Ember to see the conflict with Aster. Remove Aster to clear the clash. A table follows the same selections.
 
 ### Motion
 
@@ -91,10 +147,16 @@ Exact plays keyframes on the graphical host after streaming finishes. The host p
 
 ## Terminal
 
-Run `mise run build:terminal` and then `apps/terminal/target/host-dev/openui-terminal /airport`. Tab moves focus. Enter activates the focused control. Choose **Zoom** to inspect a 2× raster, move with **Left**, **Right**, **Up** and **Down**, then choose **Fit**. The marker buttons write the same values as the graphical pins.
+In a clone of this repo, run `bun run build:terminal` and then `apps/terminal/target/host-dev/openui-terminal /airport`. Tab moves focus. Enter activates the focused control. Choose **Zoom** to inspect a 2× raster, move with **Left**, **Right**, **Up** and **Down**, then choose **Fit**. The marker buttons write the same values as the graphical pins.
 
 For a custom host, import `OpenUITerminalRenderer` from `openui-exact/terminal`. The [terminal app](../apps/terminal/terminal.contract) sends presses and edits to a [Bun worker](../apps/terminal/worker.ts) that returns updated snapshots. It uses the same OpenUI program as the GUI.
+
+## Custom components
+
+`extendLibrary` adds components to the model's vocabulary. A new container can use the built-in container view. A new leaf needs a Contract view in the renderer and a regenerated view list. Without that view, the renderer shows a placeholder. See the [demo's Note adapter](../apps/demo/app.ts) and the [component guide](../docs/agents/architecture.md).
 
 ## Tools and errors
 
 Pass a `tools` function to `createOpenUIBridge` to answer queries and mutations. The [demo](../apps/demo/app.ts) forwards them to its server. Check `ui.loading` for pending queries, `ui.errors` for parse and tool errors, and the action acknowledgment's `ok` and `error` fields for failed actions. Call `bridge.forget(id)` when the app discards a reply.
+
+See [known gaps and upstream fixes](../README.md#known-gaps) for platform limits.

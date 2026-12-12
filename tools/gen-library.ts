@@ -264,26 +264,27 @@ function viewsOutput(outputs: Map<string, string>): void {
 const cell = (s: string) => s.replace(/\|/g, '\\|').replace(/\n/g, ' ');
 
 function docsOutput(outputs: Map<string, string>): void {
-  const sections = Object.entries(libraries as Record<string, OpenUILibrary>).map(([name, library]) => {
-    const { spec } = library;
-    const groups = spec.componentGroups?.length
-      ? spec.componentGroups
-      : [{ name: 'Components', components: Object.keys(spec.components) }];
-    const grouped = new Set(groups.flatMap((g) => g.components));
-    const rest = Object.keys(spec.components).filter((c) => !grouped.has(c));
-    const all = rest.length ? [...groups, { name: 'Other', components: rest }] : groups;
-    const tables = all.map((group) => {
-      const rows = group.components
-        .filter((c) => spec.components[c])
-        .map((c) => {
-          const kind = library.adapters[c]?.container ? 'container' : 'leaf';
-          return `| \`${cell(spec.components[c]!.signature)}\` | ${kind} | ${cell(spec.components[c]!.description ?? '')} |`;
-        });
-      return `### ${group.name}\n\n| Signature | View | Description |\n| --- | --- | --- |\n${rows.join('\n')}`;
+  const sections = Object.entries(libraries)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([name, library]) => {
+      const { spec } = library;
+      const groups = spec.componentGroups?.length
+        ? spec.componentGroups
+        : [{ name: 'Components', components: Object.keys(spec.components) }];
+      const grouped = new Set(groups.flatMap((g) => g.components));
+      const rest = Object.keys(spec.components).filter((c) => !grouped.has(c));
+      const all = rest.length ? [...groups, { name: 'Other', components: rest }] : groups;
+      const tables = all.map((group) => {
+        const rows = group.components
+          .filter((c) => spec.components[c])
+          .map((c) => {
+            return `| \`${cell(spec.components[c]!.signature)}\` | ${cell(spec.components[c]!.description ?? '').replaceAll('[links](https://…)', '`[links](https://…)`')} |`;
+          });
+        return `### ${group.name}\n\n| Signature | Description |\n| --- | --- |\n${rows.join('\n')}`;
+      });
+      return `## \`${name}\` (root \`${spec.root}\`, ${Object.keys(spec.components).length} components)\n\nIn a repository clone, run \`bun run prompt ${name}\` to print the system prompt.\n\n${tables.join('\n\n')}`;
     });
-    return `## \`${name}\` (root \`${spec.root}\`, ${Object.keys(spec.components).length} components)\n\nSource: \`${SOURCES[name]}\`. Prompt: \`bun run prompt ${name}\`.\n\n${tables.join('\n\n')}`;
-  });
-  const text = `<!-- ${header('gen-library.ts', "each library's spec", '').trim()} -->\n\n# Components\n\nEach library's components, as its LibrarySpec declares them. A container is drawn by the generic container of each level; a leaf by its own view in \`packages/openui-exact/components/<group>/\`, or by the placeholder until one exists.\n\n${sections.join('\n\n')}\n`;
+  const text = `<!-- ${header('gen-library.ts', "each library's spec", '').trim()} -->\n\n# Components\n\nUse \`default\` in your app. The smaller \`fixtures\` library is for compatibility tests. Arguments follow the order shown. You can omit arguments followed by a question mark. The descriptions come from the system prompt the model reads.\n\n${sections.join('\n\n')}\n`;
   outputs.set(DOCS, text);
 }
 
