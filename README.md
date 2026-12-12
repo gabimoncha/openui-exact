@@ -4,6 +4,8 @@
 
 [Try the playground](https://gabimoncha.github.io/openui-exact/) · [Integration guide](docs/exact.md) · [Component reference](docs/components.md) · [Prompt guide](docs/prompting.md)
 
+[![Watch the 74-second OpenUI for expo/exact demo on YouTube. One stream renders on the web, iPad, iPhone, Android, Mac and terminal.](docs/demo.webp)](https://youtu.be/kzJoftVHXJM)
+
 ## Try it in your browser
 
 The playground replays recorded replies through the real renderer. You need no account, API key or build. Choose **View OpenUI Lang** and **Replay** to watch the source arrive in chunks.
