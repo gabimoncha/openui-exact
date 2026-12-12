@@ -1,0 +1,16 @@
+{
+  "name": "openui-exact-guides",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "fumadocs-core": "16.20.1",
+    "fumadocs-ui": "16.20.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0"
+  }
+}

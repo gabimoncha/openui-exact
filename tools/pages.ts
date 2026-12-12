@@ -11,13 +11,15 @@ const site = resolve(ROOT, 'dist/openui-exact');
 const archive = `openui-exact-${version}.tgz`;
 const exact = ensureExact();
 mkdirSync(app, { recursive: true });
-run([process.execPath, 'pm', 'pack', '--destination', app, '--quiet'], { cwd: PACKAGE });
+// During a docs-only deployment build the playground against the released tarball.
+const downloads = process.argv[2] ? resolve(process.argv[2]) : undefined;
+if (!downloads) run([process.execPath, 'pm', 'pack', '--destination', app, '--quiet'], { cwd: PACKAGE });
 
 // Compile against the package visitors install, including its Contract exports.
 const library = resolve(app, 'node_modules/openui-exact');
 rmSync(library, { recursive: true, force: true });
 mkdirSync(library, { recursive: true });
-run(['tar', '-xzf', resolve(app, archive), '--strip-components=1', '-C', library]);
+run(['tar', '-xzf', resolve(downloads ?? app, archive), '--strip-components=1', '-C', library]);
 cpSync(resolve(DEMO, 'exact.mjs'), resolve(app, 'exact.mjs'));
 writeFileSync(
   resolve(app, 'package.json'),
@@ -37,10 +39,17 @@ writeFileSync(
   resolve(app, 'recordings.ts'),
   `export default ${JSON.stringify(recordings)} as Record<string, {prompt: string, chunks: string[]}>;`,
 );
+// Exact normally retains hashed files from previous builds for open tabs.
+rmSync(resolve(app, 'dist'), { recursive: true, force: true });
 run([process.execPath, 'exact.mjs', 'web-build', '--out', 'dist'], { cwd: app, env: { EXACT: exact } });
 rmSync(site, { recursive: true, force: true });
 mkdirSync(site, { recursive: true });
-cpSync(resolve(app, archive), resolve(site, archive));
+if (downloads) {
+  for (const file of new Bun.Glob('openui-exact-*.tgz').scanSync(downloads)) {
+    if (!/^openui-exact-\d+\.\d+\.\d+\.tgz$/.test(file)) continue;
+    cpSync(resolve(downloads, file), resolve(site, file));
+  }
+} else cpSync(resolve(app, archive), resolve(site, archive));
 cpSync(resolve(app, 'dist'), resolve(site, 'playground'), {
   recursive: true,
   filter: (path) => !path.endsWith('/.exact-build.json') && !path.endsWith('/.exact-web-output'),
@@ -48,38 +57,13 @@ cpSync(resolve(app, 'dist'), resolve(site, 'playground'), {
 writeFileSync(resolve(site, '.nojekyll'), '');
 cpSync(resolve(ROOT, 'docs/site'), site, { recursive: true });
 
-const repo = 'https://github.com/gabimoncha/openui-exact';
-const read = (file: string) => readFileSync(resolve(ROOT, file), 'utf8');
-const template = read('docs/site/index.html');
-for (const [page, title] of Object.entries({
-  exact: 'Integration',
-  components: 'Components',
-  prompting: 'Prompting',
-})) {
-  const markdown = read(`docs/${page}.md`);
-  if (page === 'exact' && !markdown.includes(archive)) throw new Error('Update the guide to install ' + archive);
-  const content = Bun.markdown
-    .html(markdown, { headings: { ids: true } })
-    .replaceAll('href="https://gabimoncha.github.io/openui-exact/"', 'href="./"')
-    .replaceAll('href="../README.md#', `href="${repo}#`)
-    .replaceAll('href="playground/app.ts"', `href="${repo}/blob/main/docs/playground/app.ts"`)
-    .replaceAll('href="../', `href="${repo}/blob/main/`)
-    .replace(/href="(components|prompting|exact)\.md(?=["#])/g, 'href="$1.html');
-  const toc = Array.from(
-    content.matchAll(/<h[23] id="([^"]+)">(.+?)<\/h[23]>/g),
-    ([, id, label]) => `<a href="#${id}">${label}</a>`,
-  ).join('');
-  const html = template
-    .replace('<title>', `<title>${title} · `)
-    .replace('aria-current="page"', '')
-    .replace(`href="${page}.html"`, `href="${page}.html" aria-current="page"`)
-    .replace(
-      /<main[\s\S]*<\/main>/,
-      () =>
-        `<main class="guide"><aside><nav aria-label="On this page">${toc}</nav></aside><details class="contents"><summary>On this page</summary><nav aria-label="Sections">${toc}</nav></details><article>${content}</article></main>`,
-    );
-  writeFileSync(resolve(site, `${page}.html`), html);
+const reader = resolve(ROOT, 'docs/reader');
+run([process.execPath, 'install', '--frozen-lockfile'], { cwd: reader });
+run([process.execPath, 'build.tsx'], { cwd: reader, env: { NODE_ENV: 'production' } });
+if (!readFileSync(resolve(site, 'exact.html'), 'utf8').includes(archive)) {
+  throw new Error('Update the guide to install ' + archive);
 }
+const template = readFileSync(resolve(site, 'index.html'), 'utf8');
 writeFileSync(
   resolve(site, 'index.html'),
   template.replaceAll('PACKAGE_FILE', archive).replaceAll('PACKAGE_VERSION', version),

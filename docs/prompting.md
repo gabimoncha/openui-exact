@@ -1,20 +1,37 @@
 # Prompt a model to write OpenUI Lang
 
+Generate the system prompt from the library your app renders, then check what the model wrote before you ship it.
+
 ## In your app
 
-Generate the system prompt on your server from the library your app uses. It gives the model the [component signatures](components.md) and the rules for writing a reply.
+Generate the prompt on your server from the same library you pass to `createOpenUIBridge`. It lists the [component signatures](components.md) and the rules for writing a reply.
 
 ```ts
 import { defaultLibrary, generatePrompt } from 'openui-exact';
 
-const system = generatePrompt(defaultLibrary);
+const system = generatePrompt(defaultLibrary, { bindings: true });
 ```
 
-Pass `system` to your model as its system message. Send the response to the app [as a stream](exact.md#stream-your-own-replies). If you added components with `extendLibrary`, call `generatePrompt(yourLibrary)` instead. For follow-up edits, pass `{ editMode: true }` as the second argument.
+Pass `system` to your model as its system message, and send the reply to the app [as a stream](exact.md#stream-your-own-replies). If you added components with `extendLibrary`, pass your extended library instead.
+
+The second argument takes lang-core's prompt options:
+
+| Option                                        | Adds to the prompt                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `bindings: true`                              | `$variable` declarations, expressions, `@Set`, `@Reset`, `@Each` and the data functions. Use it for interactive UI. |
+| `editMode: true`                              | Edit mode: the model answers with a patch to the page it wrote before.                                              |
+| `inlineMode: true`                            | Inline mode: the model may answer in prose, with OpenUI Lang only inside fenced `openui-lang` blocks.               |
+| `tools`                                       | `Query`, `Mutation` and `@Run` for the tools you list, as names or lang-core `ToolSpec`s. Turns on `bindings` too.  |
+| `additionalRules`, `examples`, `toolExamples` | Your own rules and example programs. `toolExamples` replace `examples` when tools are listed.                       |
+| `preamble`                                    | Replaces the prompt's opening line, which describes the assistant's role.                                           |
+
+Without `bindings` or `tools`, the prompt still describes `$binding` props on inputs, but leaves out the section on declaring `$variables` and the `@Set` and `@Reset` steps.
+
+To send an edit, generate the prompt with `editMode: true`, include the earlier reply as an assistant message, and pass the earlier reply's ID as the last argument of `openuiView`. The bridge shows the earlier page while the patch streams and the merged page when it ends.
 
 ## In a repository clone
 
-The commands below run from the root of [openui-exact](https://github.com/gabimoncha/openui-exact) after `bun install --frozen-lockfile`. They use the libraries registered in the repository. Specify `default` for the app library. Omitting the name selects the smaller test library.
+From the root of [openui-exact](https://github.com/gabimoncha/openui-exact), after `bun install --frozen-lockfile`, print a registered library's prompt. Name `default` for the app library. Without a name, the command prints the smaller `fixtures` library used by the compatibility tests.
 
 ```sh
 bun run --silent prompt default > system-prompt.txt   # the default library
@@ -23,16 +40,18 @@ bun run --silent prompt fixtures                      # the spec's fixtures libr
 
 `--silent` keeps the command itself out of the prompt file.
 
-| Flag                  | Adds to the prompt                                                                                               |
-| --------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `--edit`              | Edit mode: the model answers with a patch to the page it wrote before. The demo's Edit scenario uses it.         |
-| `--inline`            | Inline mode: the model may answer in prose, with OpenUI Lang only inside fenced `openui-lang` blocks.            |
-| `--tools <file.json>` | `Query`, `Mutation` and bindings, for the tools that the JSON list names (tool names, or lang-core `ToolSpec`s). |
+| Flag                  | Adds to the prompt                                                                                    |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `--edit`              | `editMode`. The demo's Edit scenario uses it.                                                         |
+| `--inline`            | `inlineMode`.                                                                                         |
+| `--tools <file.json>` | `tools`, read from a JSON list of tool names or lang-core `ToolSpec`s. It also turns on the bindings. |
 
 ```sh
 echo '["get_weather"]' > tools.json
 bun run prompt default --tools tools.json
 ```
+
+The command has no flag for `bindings` alone.
 
 ## Lint what the model wrote
 

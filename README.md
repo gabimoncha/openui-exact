@@ -137,6 +137,17 @@ Then ready the host, run the demo, and run its tests. `setup` and `test` take th
 
 `dev` starts the replay server and Exact's native dev loop, which reloads the app in place on each save. `test android` builds and installs the APK first, then drives the device `ANDROID_SERIAL` names, or the one attached.
 
+### Windows and Linux
+
+From a clone of `main`, install Bun and Rust with rustup. See the [desktop workflow](.github/workflows/desktop.yml) for Linux system packages. On Windows x64, use the MSVC Rust toolchain, Visual Studio C++ Build Tools and the Windows SDK.
+
+```sh
+bun run setup:desktop
+bun run test -- linux --only-host app.test.contract tests/map.test.contract
+```
+
+Replace `linux` with `windows` on Windows. The [manual GitHub Actions run](https://github.com/gabimoncha/openui-exact/actions/workflows/desktop.yml) also checks SVG interaction, motion, charts and tables. Exact runs the tests headlessly. A Mac can run the Linux drawing code, but only a Linux machine tests the Linux build.
+
 ### Terminal
 
 Exact's terminal host draws the same reply in cells. The terminal demo is a Rust binary that plays one recording as it streams. It runs the bridge in a Bun worker, so it needs Bun on `PATH` when it runs. The first build takes about 2 minutes.
@@ -171,6 +182,8 @@ $ openui-terminal /order --print --columns 60
 ```
 
 ## Known gaps
+
+- **Windows and Linux.** Headless tests leave window management and OS accessibility unverified. The source build draws a route diagram with selectable stops and zoom controls. These hosts lack street tiles, and the diagram is absent from version 0.2.0.
 
 - **Android.** Exact ships prebuilt Hermes bundles for `arm64-v8a` and `x86_64`. A 32-bit-only phone or TV cannot install the TypeScript demo. [exact#4038](https://github.com/expo/exact/issues/4038) remains open. Exact [fixed ARMv7 detection](https://github.com/expo/exact/commit/754005f9553450698364ee303ff2b475ac11a944), but the prebuilt bundle is still missing.
 - **Large text.** Segmented control labels can overflow at the largest text size. On iOS, popover text can clip. The badge fix below covers a different control.
@@ -240,3 +253,5 @@ The web host has no live frame reading.
 ### Build the static docs and playground
 
 After `bun run setup:web`, run `bun run pages:build`. Serve `dist` with a static file server and open `/openui-exact/`. GitHub Pages serves `dist/openui-exact` at that path. The [playground](docs/playground) uses the package visitors download. It replays one recorded chunk every 80 ms and handles actions locally.
+
+The [Fumadocs reader](docs/reader) builds static HTML and a local search index from the Markdown guides. Its dependencies install separately. For a docs-only update, pass a directory of released archives to `bun run pages:build <directory>` to keep those downloads and build the playground against the current release.

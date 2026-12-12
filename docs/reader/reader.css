@@ -1,0 +1,101 @@
+:root {
+  --color-fd-primary: #204edb;
+  --color-fd-background: #fff;
+  --color-fd-foreground: #101c36;
+  --color-fd-secondary: #f1f5ff;
+}
+.dark {
+  --color-fd-primary: #94b5ff;
+  --color-fd-background: #11151e;
+  --color-fd-foreground: #f3f6ff;
+  --color-fd-secondary: #1c2537;
+}
+body {
+  background: var(--color-fd-background);
+  color: var(--color-fd-foreground);
+}
+#guide {
+  overflow-wrap: anywhere;
+}
+#guide :is(h2, h3) {
+  scroll-margin-top: 7rem;
+  letter-spacing: -0.02em;
+}
+#guide a {
+  color: var(--color-fd-primary);
+  text-underline-offset: 3px;
+}
+#guide pre {
+  display: grid;
+  padding: 1rem;
+  background: #111d36;
+  color: #e2edff;
+  border-radius: 12px;
+  gap: 0.6rem;
+}
+#guide pre code {
+  white-space: pre-wrap;
+  min-width: 0;
+  line-height: 1.65;
+  font-size: 0.875rem;
+}
+#guide pre button {
+  justify-self: end;
+  font:
+    600 0.8125rem system-ui,
+    sans-serif;
+  border: 1px solid #53688e;
+  background: #203359;
+  color: white;
+  border-radius: 6px;
+  padding: 6px 12px;
+  cursor: pointer;
+}
+#guide table {
+  width: 100%;
+  table-layout: fixed;
+}
+#guide tr[id] {
+  scroll-margin-top: 7rem;
+}
+#guide tr:target {
+  background: var(--color-fd-secondary);
+  box-shadow: inset 3px 0 var(--color-fd-primary);
+}
+#guide :is(td, th) {
+  vertical-align: top;
+  padding: 0.75rem;
+}
+#guide td code {
+  white-space: normal;
+}
+#guide tr[id] td:first-child code {
+  display: block;
+  border: none;
+  padding: 0;
+  background: none;
+  color: var(--color-fd-primary);
+  line-height: 1.65;
+}
+@media (max-width: 640px) {
+  #guide :is(table, tbody, td) {
+    display: block;
+  }
+  #guide thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #guide tr {
+    display: grid;
+    gap: 0.35rem;
+    padding: 0.9rem 0.75rem;
+    border-bottom: 1px solid var(--color-fd-border);
+  }
+  #guide td {
+    border: 0;
+    padding: 0;
+  }
+}

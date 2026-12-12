@@ -3,6 +3,9 @@
   "supportEntry": [
     "packages/openui-exact/web/index.js",
     "docs/playground/app.ts",
+    "docs/reader/build.tsx",
+    "docs/reader/client.tsx",
+    "docs/reader/reader.css",
     "docs/site/site.js",
     "docs/site/site.css",
     "packages/openui-exact/build.ts",
