@@ -5,7 +5,7 @@
 //   bun run test                                  unit + conformance + web
 //   bun run test -- --fast                        fast unit + non-char-fuzz conformance only
 //   bun run test -- web --only-host [file...]     web Exact tests only (optional file filter)
-//   bun run test -- macos|ios|android [--only-host]
+//   bun run test -- macos|ios|android|linux|windows [--only-host]
 //   bun run test -- terminal [--only-host]        builds and drives apps/terminal headless
 import { resolve } from 'node:path';
 import { DEMO, ROOT, TERMINAL, exactRustChannel, run } from './exact.ts';
@@ -16,7 +16,7 @@ const rawArgs = process.argv.slice(2);
 const fast = rawArgs.includes('--fast');
 const onlyHost = rawArgs.includes('--only-host');
 const positional = rawArgs.filter((a) => a !== '--fast' && a !== '--only-host');
-const HOSTS = ['web', 'macos', 'ios', 'android', 'terminal'] as const;
+const HOSTS = ['web', 'macos', 'ios', 'android', 'linux', 'windows', 'terminal'] as const;
 const firstIsHost = positional[0] !== undefined && (HOSTS as readonly string[]).includes(positional[0]);
 const host = firstIsHost ? positional[0]! : 'web';
 const filterFiles = firstIsHost ? positional.slice(1) : positional;
@@ -135,8 +135,9 @@ const files = filterFiles.length
       a === 'app.test.contract' ? -1 : b === 'app.test.contract' ? 1 : a.localeCompare(b),
     );
 const demo = resolve(DEMO, 'exact.mjs');
-if (host === 'android') {
-  const built = await runHeld('exact android (build and install the APK)', [process.execPath, demo, 'android'], {
+// The Linux driver launches the last binary on disk. Windows builds a stale app itself.
+if (host === 'android' || host === 'linux') {
+  const built = await runHeld(`exact ${host} build`, [process.execPath, demo, host], {
     cwd: DEMO,
     env,
   });

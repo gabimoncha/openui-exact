@@ -1,0 +1,48 @@
+name: Desktop renderer
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  renderer:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            host: linux
+          - os: windows-2025
+            host: windows
+    name: Exact on ${{ matrix.host }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      OPENUI_TELEMETRY_DISABLED: '1'
+      CARGO_BUILD_JOBS: '3'
+      CARGO_PROFILE_DEV_DEBUG: '0'
+      CARGO_PROFILE_HOST_DEV_DEBUG: '0'
+      CARGO_INCREMENTAL: '0'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Install Linux host libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config clang lld libudev-dev libinput-dev libdrm-dev libgbm-dev \
+            libxkbcommon-dev libfontconfig1-dev libfreetype-dev libwayland-dev
+      - name: Prepare pinned Exact and Hermes
+        run: bun run setup:desktop
+      - name: Test streamed replies, actions and drawings
+        run: >-
+          bun run test -- ${{ matrix.host }} --only-host app.test.contract
+          tests/interactive-svg.test.contract tests/motion.test.contract
+          tests/map.test.contract tests/w5-data-drawing.test.contract

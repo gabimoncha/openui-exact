@@ -4,18 +4,20 @@
 //   bun tools/heavy-lock.ts [--no-wait] [--] <command...>
 //   bun tools/heavy-lock.ts --status
 //
-// The lock is a file created exclusively at /tmp/openui-exact-heavy.lock that
+// The lock is a file created exclusively in /tmp (the temp directory on Windows) that
 // holds the owner's pid, command and folder. A lock whose pid is gone is stale
 // and is taken over. A waiting run prints the holder once and retries. Ctrl-C
 // goes to the command's whole process group, and the lock goes back once the
 // command has exited.
 import { spawn } from 'node:child_process';
 import { closeSync, openSync, readFileSync, rmSync, writeSync } from 'node:fs';
-import { constants } from 'node:os';
+import { constants, tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const osSignals = constants.signals as Record<string, number>;
 
-export const LOCK = process.env.OPENUI_EXACT_HEAVY_LOCK ?? '/tmp/openui-exact-heavy.lock';
+const windows = process.platform === 'win32';
+export const LOCK = process.env.OPENUI_EXACT_HEAVY_LOCK ?? join(windows ? tmpdir() : '/tmp', 'openui-exact-heavy.lock');
 const RETRY_MS = 250;
 
 type Holder = { pid: number; command: string; cwd: string; since: string };
@@ -102,7 +104,7 @@ export function spawnGroup(
     env: options.env ?? process.env,
     // Its own group is not the terminal's foreground group, so it reads no terminal input.
     stdio: ['ignore', options.stdout ?? 'inherit', 'inherit'],
-    detached: true,
+    detached: !windows,
   });
   const exited = new Promise<number>((done) =>
     child.on('exit', (code, signal) => done(code ?? (signal ? 128 + (osSignals[signal] ?? 0) : 1))),
@@ -114,7 +116,8 @@ export function spawnGroup(
     stdout: child.stdout,
     stop(signal = 'SIGTERM') {
       try {
-        process.kill(-pid, signal);
+        if (windows) child.kill(signal);
+        else process.kill(-pid, signal);
       } catch {}
       return exited;
     },

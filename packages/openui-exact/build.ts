@@ -23,9 +23,10 @@ for (const file of ['maplibre-gl.mjs', 'maplibre-gl-worker.mjs', 'maplibre-gl.cs
   copyFileSync(resolve(maps, file), resolve(dir, 'dist', file));
 copyFileSync(resolve(maps, '../LICENSE.txt'), resolve(dir, 'dist/maplibre-LICENSE.txt'));
 
-const tsc = Bun.spawnSync([resolve(dir, '../../node_modules/.bin/tsc'), '-p', resolve(dir, 'tsconfig.build.json')], {
-  stdio: ['inherit', 'inherit', 'inherit'],
-});
+const tsc = Bun.spawnSync(
+  [process.execPath, resolve(dir, '../../node_modules/typescript/bin/tsc'), '-p', resolve(dir, 'tsconfig.build.json')],
+  { stdio: ['inherit', 'inherit', 'inherit'] },
+);
 if (tsc.exitCode !== 0) process.exit(tsc.exitCode ?? 1);
 // tsc declares every file the sources import, the vendored Intelligent UI
 // ones too; no public declaration refers to them, so they do not ship.

@@ -4,6 +4,7 @@
 //   bun run setup:web [--browser]   the web demo; --browser also readies tests
 //   bun run setup:macos             adds the macOS host
 //   bun run setup:ios               adds the iOS simulator host
+//   bun run setup:desktop           headless Linux or Windows, without the web toolchain
 //   bun run setup:android           adds the Android host (Exact names the SDK
 //                                   packages it lacks; it installs none)
 //
@@ -32,8 +33,8 @@ const NO_BROWSER = '/nonexistent/openui-exact-no-test-browser';
 
 const platform = process.argv[2] ?? 'web';
 const browser = process.argv.includes('--browser');
-if (!['web', 'macos', 'ios', 'android'].includes(platform)) {
-  console.error('usage: bun tools/setup.ts web|macos|ios|android [--browser]');
+if (!['web', 'macos', 'ios', 'android', 'desktop'].includes(platform)) {
+  console.error('usage: bun tools/setup.ts web|macos|ios|android|desktop [--browser]');
   process.exit(2);
 }
 const started = performance.now();
@@ -49,12 +50,12 @@ if (!existsSync(renderer)) {
   symlinkSync(resolve(ROOT, 'packages/openui-exact'), renderer, 'junction');
 }
 
-step("poly's engine components and the git hooks");
-// The poly package downloads its signed engine components into the user cache
-// on first use; sync them now, then install the hooks of poly.toml.
-const poly = resolve(ROOT, 'node_modules/.bin/poly');
-run([poly, 'components', 'sync', '.']);
-run([poly, 'hooks', 'install']);
+if (!process.env.GITHUB_ACTIONS) {
+  step("poly's engine components and the git hooks");
+  const poly = resolve(ROOT, 'node_modules/@polylint/polylint/bin/poly.js');
+  run([process.execPath, poly, 'components', 'sync', '.']);
+  run([process.execPath, poly, 'hooks', 'install']);
+}
 
 step('Exact at the pinned commit');
 const exact = ensureExact();
@@ -66,7 +67,22 @@ const env = { EXACT: exact, EXACT_APP_DIR: DEMO };
 const mapper = resolve(ROOT, 'node_modules/@exact/contract-content-mapper');
 rmSync(mapper, { force: true });
 mkdirSync(dirname(mapper), { recursive: true });
-symlinkSync(resolve(exact, 'editors/content-mapper'), mapper);
+symlinkSync(resolve(exact, 'editors/content-mapper'), mapper, process.platform === 'win32' ? 'junction' : 'dir');
+
+if (platform === 'desktop') {
+  // The Hermes installer always includes the host. No web or mobile SDK is needed.
+  step('desktop prerequisites');
+  const installer = 'vendor/ibex/crates/hermes-lean-sys-installer/Cargo.toml';
+  for (const args of [
+    ['run', '--manifest-path', installer],
+    ['fetch', '--locked'],
+  ]) {
+    const status = await runHeld('desktop prerequisites', ['cargo', ...args], { cwd: exact });
+    if (status !== 0) process.exit(status);
+  }
+  step(`done: bun run test -- ${process.platform === 'win32' ? 'windows' : 'linux'} --only-host app.test.contract`);
+  process.exit(0);
+}
 
 step('openui-exact dist');
 run([process.execPath, 'run', 'build']);

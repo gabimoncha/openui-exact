@@ -105,7 +105,7 @@ test "a point is picked by pointer or by the Previous and Next buttons, and the 
 // The native hosts draw an svg's shapes inside the svg's own view, with no box
 // of their own, so the drive presses the plot where March's column is, as a
 // finger does.
-test "a point is picked by a press on the plot or by the Previous and Next buttons" on ios, android, macos
+test "a point is picked by a press on the plot or by the Previous and Next buttons" on ios, android, macos, linux, windows
   tap "demo-library-default"
   clock +700
   expect text "default-1:sales/readout" == " "

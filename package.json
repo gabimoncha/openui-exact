@@ -12,6 +12,7 @@
     "setup:macos": "bun tools/setup.ts macos",
     "setup:ios": "bun tools/setup.ts ios",
     "setup:android": "bun tools/setup.ts android",
+    "setup:desktop": "bun tools/setup.ts desktop",
     "hooks": "poly hooks install",
     "dev": "bun tools/dev.ts",
     "pages:build": "bun run heavy -- bun tools/pages.ts",
