@@ -493,6 +493,8 @@ trip = Map($stop, [{label:"Pier", lon:-73.99, lat:40.73}, {label:"Park", lon:-73
     expect((await bridge.act('m', id, 'edit', 'Park')).ok).toBe(true);
     const selected = view().svg[0]!;
     expect(selected.selected).toBe('Park');
+    const points = selected.targets.map(({ u, v }) => `${Math.round(u * 540)},${Math.round(v * 300)}`);
+    expect(selected.shapes[0]?.points).toBe(points.join(' '));
     expect(selected.ascii.join('')).toContain('●Park');
     expect(selected.detail.join('')).toContain('●Park');
   });
@@ -511,6 +513,7 @@ trip = Map($stop, [{label:"Pier",lat:2,lon:179.9},{label:"Pier",lat:5,lon:0},{la
       mode: 'rail',
     });
     expect(row.targets[1]!.x).toBeCloseTo(0.2);
+    expect(row.shapes).toEqual([]);
   });
 
   test('a single stop stays centered without a route', () => {

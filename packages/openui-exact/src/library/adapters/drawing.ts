@@ -481,7 +481,7 @@ const map: Adapter<DefaultProps['Map']> = {
     if (!result.family || !markers.length) return result;
     const row = result.family.row;
     row.geography = JSON.stringify({ markers, route, mode });
-    // The terminal has no tile surface. Project the same coordinates into its cell grid.
+    // The terminal and painted hosts share one fitted projection without street tiles.
     const origin = markers[0]!.lon;
     const project = (lon: number, lat: number) => ({
       x: ((lon - origin + 540) % 360) - 180,
@@ -516,6 +516,10 @@ const map: Adapter<DefaultProps['Map']> = {
     const cells = (scale: 1 | 2) => diagramOf(box, groups, groups, shapes, scale, row.targets, selected);
     row.ascii = cells(1);
     row.detail = cells(2);
+    if (line.length) {
+      const pixels = line.map((p) => Math.round(((p.x - x) / w) * 540) + ',' + Math.round(((p.y - y) / h) * 300));
+      row.shapes = [{ ...blank('route', 'polyline'), points: pixels.join(' ') }];
+    }
     return result;
   },
 };

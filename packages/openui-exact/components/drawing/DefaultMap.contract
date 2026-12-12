@@ -1,30 +1,74 @@
 use UINode, OpenUIView from "../../shapes.contract"
+use TargetPage from "../core/target.contract"
 
 component DefaultMapView
   props
     n: UINode
     ui: OpenUIView
     edit: action
+  resource page = exactPage() as shape TargetPage
+  derive diagram = page.platform == "linux" or page.platform == "windows"
+  state zoom = 1
   state move = 0
   state command = ""
   action select(label: string)
     if !n.disabled and label != ""
       edit(n.id, label)
   action camera(op: string)
+    if diagram
+      zoom = op == "fit" ? 1 : op == "in" ? min(4, zoom * 2) : max(1, zoom / 2)
     let next = move + 1
     move = next
     command = `${op}:${next}`
+  action zoomed(x: number, y: number, e: ScrollEvent)
+    zoom = e.scrollZoom
   view
     match ui.svg.at(n.props)
       case some(s)
         column testId=n.testId width="100%" gap=8
           column width="100%"
-            height=320
+            height=(diagram ? 260 : 320)
             border-radius=16
             overflow="hidden"
             background-color="-exact-secondary-background"
             if ui.streaming or s.geography == ""
               text (ui.streaming ? "Loading route…" : "No valid map coordinates") padding=16
+            else if diagram
+              text `Route · ${round(zoom * 100)}%` testId=`${n.testId}/zoom`
+                padding=8
+                font="-exact-footnote"
+              scroll testId=`${n.testId}/viewport`
+                width="100%"
+                flex=1
+                -exact-max-zoom=4
+                scrollZoom=zoom
+                scroll=zoomed
+                svg testId=`${n.testId}/route`
+                  width="100%"
+                  height="100%"
+                  viewBox="0 0 540 300"
+                  aria-label="Route diagram"
+                  for line in s.shapes key=line.id
+                    polyline points=line.points
+                      fill="none"
+                      stroke="AccentColor"
+                      stroke-width=6
+                      stroke-linejoin="round"
+                  for m in s.targets key=m.label
+                    g press=select(m.label)
+                      circle cx=(m.u * 540)
+                        cy=(m.v * 300)
+                        r=(m.label == s.selected ? 14 : 9)
+                        fill=(m.label == s.selected ? "AccentColor" : "-exact-background")
+                        stroke="-exact-label"
+                        stroke-width=3
+                      if s.targets.length <= 6 and m.label.length <= 18
+                        text m.label
+                          x=(m.u * 540 - (m.u > 0.75 ? 22 : 0))
+                          y=(m.v * 300 + (m.u > 0.75 ? 8 : m.v < 0.5 ? 43 : -24))
+                          text-anchor=(m.u < 0.25 ? "start" : m.u > 0.75 ? "end" : "middle")
+                          fill="-exact-label"
+                          font-size=22 // no-tells: size in the route's 540 by 300 viewBox
             else
               openui-map testId=`${n.testId}/viewport`
                 width="100%"

@@ -21,3 +21,18 @@ test "map pins update the binding after the stream ends and zoom keeps the selec
 
   expect tree has "default-1:trip/viewport"
   expect state ui.svg.0.selected == "Park"
+
+test "desktop hosts draw the route without a native map view" on linux, windows
+  tap "demo-library-default"
+  clock +300
+  expect tree has "default-1:trip/route"
+  expect text "default-1:trip/zoom" == "Route · 100%"
+  tap "default-1:trip/in"
+  clock +500
+  expect text "default-1:trip/zoom" == "Route · 200%"
+  tap "default-1:trip/marker-1"
+  clock data
+  expect state ui.svg.0.selected == "Park"
+  tap "default-1:trip/fit"
+  clock +500
+  expect text "default-1:trip/zoom" == "Route · 100%"

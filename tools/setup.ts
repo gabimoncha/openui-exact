@@ -33,6 +33,10 @@ const NO_BROWSER = '/nonexistent/openui-exact-no-test-browser';
 
 const platform = process.argv[2] ?? 'web';
 const browser = process.argv.includes('--browser');
+// Exact 37fa099 predates the move of the pinned Hermes release to expo/ibex2.
+const hermes = {
+  HERMES_LEAN_SYS_MIRROR: process.env.HERMES_LEAN_SYS_MIRROR ?? 'https://github.com/expo/ibex2/releases/download',
+};
 if (!['web', 'macos', 'ios', 'android', 'desktop'].includes(platform)) {
   console.error('usage: bun tools/setup.ts web|macos|ios|android|desktop [--browser]');
   process.exit(2);
@@ -77,7 +81,10 @@ if (platform === 'desktop') {
     ['run', '--manifest-path', installer],
     ['fetch', '--locked'],
   ]) {
-    const status = await runHeld('desktop prerequisites', ['cargo', ...args], { cwd: exact });
+    const status = await runHeld('desktop prerequisites', ['cargo', ...args], {
+      cwd: exact,
+      env: { ...process.env, ...hermes },
+    });
     if (status !== 0) process.exit(status);
   }
   step(`done: bun run test -- ${process.platform === 'win32' ? 'windows' : 'linux'} --only-host app.test.contract`);
@@ -112,7 +119,7 @@ if (lacking.length > 0) {
   const code = await runHeld(
     `exact setup --platform ${platform}`,
     [process.execPath, cli, 'setup', ...(platform === 'web' ? ['--platform', 'web'] : [])],
-    { cwd: DEMO, env: { ...process.env, ...env, ...(noBrowser ? { CHROME: NO_BROWSER } : {}) } },
+    { cwd: DEMO, env: { ...process.env, ...env, ...hermes, ...(noBrowser ? { CHROME: NO_BROWSER } : {}) } },
   );
   reinstallExact(exact);
   const still = missing();
