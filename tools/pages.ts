@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { version } from '../packages/openui-exact/package.json';
 import { parseRecording } from '../packages/openui-exact/src/wire/recording.ts';
 import { DEMO, PACKAGE, ROOT, run } from './exact.ts';
+import { preparePublicFiles } from './pages-public.ts';
 import { ensureExact } from './pin-exact.ts';
 
 const app = resolve(ROOT, 'target/pages-app');
@@ -83,3 +84,4 @@ writeFileSync(
   resolve(site, 'index.html'),
   template.replaceAll('PACKAGE_FILE', archive).replaceAll('PACKAGE_VERSION', version),
 );
+preparePublicFiles(site);
