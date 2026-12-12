@@ -125,7 +125,7 @@
 <tr><td><code>Tabs(tabs: TabItem[])</code></td><td>Native tabs; one TabItem shows at a time, the first at the start.</td></tr>
 <tr><td><code>AccordionItem(title: string, children: Node[], open?: boolean)</code></td><td>One section of Accordion: a title that opens and closes it.</td></tr>
 <tr><td><code>Accordion(items: AccordionItem[])</code></td><td>Native disclosure sections, each opened on its own.</td></tr>
-<tr><td><code>Map(selected: $binding&lt;string&gt;, drawing: Svg, markers: {label: string, x: number, y: number}[])</code></td><td>Zoomable vector map. Place unique named markers in Svg viewBox coordinates. Picking one writes its label to selected.</td></tr>
+<tr><td><code>Map(selected: $binding&lt;string&gt;, markers: {label: string, lat: number, lon: number}[], route?: number[][], mode?: &quot;road&quot; | &quot;rail&quot;)</code></td><td>Geographic map. Use unique labels and real latitude/longitude. Selecting a pin writes its label to selected. Optional route is a list of [longitude, latitude] pairs from a routing tool. Omit unknown routes.</td></tr>
 <tr><td><code>InteractiveSvg(selected: $binding&lt;string&gt;, drawing: Svg, labels: string[], action?: ActionExpression, active?: string[])</code></td><td>One label per top-level shape or G in the Svg. Use &quot;&quot; for decoration. Picking a shape sets selected before running action. For toggles, supply all active labels.</td></tr>
 <tr><td><code>Motion(drawing: Svg, tracks: {layer: number, effect: &quot;orbit&quot; | &quot;pulse&quot;, durationMs: number}[], playing?: boolean)</code></td><td>Loop a top-level shape or G by zero-based layer. Orbit rotates around the viewBox center. Pulse fades out and back. Set playing to false to pause.</td></tr>
 </tbody>

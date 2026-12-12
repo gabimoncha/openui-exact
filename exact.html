@@ -30,12 +30,14 @@
 <h2 id="install">Install</h2>
 <p>Start with an <a href="https://github.com/expo/exact#quick-start">Exact app</a>. We tested this package with <a href="https://github.com/expo/exact/commit/37fa099e4671f36d36feae791e67a189c08c5390">Exact <code>37fa099</code></a>. Exact compiles your Contract files and the package's views together.</p>
 <p>Run this in your app directory.</p>
-<pre><code class="language-sh">bun add https://gabimoncha.github.io/openui-exact/openui-exact-0.1.1.tgz
+<pre><code class="language-sh">bun add openui-exact@0.2.0
 </code></pre>
+<p>You can also install the <a href="https://gabimoncha.github.io/openui-exact/openui-exact-0.2.0.tgz">same package archive</a> with <code>bun add</code> and its URL.</p>
+<p>Upgrading from 0.1.x? Change both app imports to <code>openui-exact/renderer</code>. Keep <code>openui-exact</code> as a direct dependency so Exact can load its map views. Server code can still import <code>openui-exact</code>. Rebuild native apps after installing. For Android, run <code>bun exact.mjs android --write-locks --no-install</code> once and review the Gradle dependency changes.</p>
 <h2 id="connect-your-app">Connect your app</h2>
 <p>The example uses a recorded dashboard. To run its replay server on your computer, follow the <a href="https://github.com/gabimoncha/openui-exact#run-the-demo-locally">local demo instructions</a>. If you already have a server, change the stream URL in <code>app.contract</code> and the origin in <code>grants</code> in <code>app.ts</code>.</p>
 <p>In <code>app.contract</code>, read the stream, pass the text to the bridge and send control events back to it.</p>
-<pre><code class="language-text">use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, kind from &quot;openui-exact&quot;
+<pre><code class="language-text">use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, kind from &quot;openui-exact/renderer&quot;
 
 routes nav
   home &quot;/&quot;
@@ -53,7 +55,7 @@ component App
     OpenUIRenderer(ui=ui, press=press, edit=edit)
 </code></pre>
 <p>In <code>app.ts</code>, create one bridge and expose its sources to Contract.</p>
-<pre><code class="language-ts">import { createOpenUIBridge, defaultLibrary } from 'openui-exact';
+<pre><code class="language-ts">import { createOpenUIBridge, defaultLibrary } from 'openui-exact/renderer';
 import type { Answer, Sources } from './app.contract.d.ts';
 
 export const grants = 'net.fetch http://127.0.0.1:4350';
@@ -91,13 +93,15 @@ const ready = bridge.view('trip', 'root = Col([Title(&quot;Harbor&quot;)])', tru
 <h2 id="actions-and-forms">Actions and forms</h2>
 <p>Controls become active when the reply finishes. A selection updates a bound variable locally. The bridge evaluates dependent expressions and returns the new snapshot. A button can run <code>@Set</code>, ask the assistant a question with <code>@ToAssistant</code>, or call a tool with <code>@Run</code>. Handle outgoing requests in <code>ui.events</code>. A named form checks its fields before it sends values.</p>
 <h3 id="map">Map</h3>
+<p>Choose <strong>Airport</strong> in the <a href="./">playground</a>. Switch to <strong>Train</strong> to replace the orange road route with the blue rail route. Select <strong>Jamaica</strong> on the map or below it to see the AirTrain transfer. Drag to pan, pinch or press <strong>+</strong> to zoom, and press <strong>Fit</strong> to see the whole trip.</p>
 <pre><code class="language-text">root = Col([trip, Text($stop)])
-$stop = &quot;Pier&quot;
-trip = Map($stop, route, [{label:&quot;Pier&quot;, x:40, y:80}, {label:&quot;Park&quot;, x:250, y:50}])
-route = Svg([Line(40,80,250,50,&quot;chart1&quot;,5)], &quot;0 0 300 130&quot;, &quot;Harbor route&quot;)
+$stop = &quot;Penn&quot;
+trip = Map($stop, [{label:&quot;Penn&quot;,lat:40.7506,lon:-73.9935},{label:&quot;JFK&quot;,lat:40.6447,lon:-73.7822}])
 </code></pre>
-<p>The drawing supplies the map, including any roads or routes. Use the same coordinates as the SVG viewBox for each marker. Give each a unique label and bind the first argument to a string variable. A tap on Park sets <code>$stop</code> to <code>&quot;Park&quot;</code>. The renderer accepts up to 64 markers. It makes no tile or routing requests.</p>
-<p>Pinch or use the zoom buttons to magnify the map up to 4×. Pan inside the enlarged view. Press the percentage to fit the full map again. Zoom stays local to the view. A route can change independently when a control changes its bound variable.</p>
+<p>A tap on JFK sets <code>$stop</code> to <code>&quot;JFK&quot;</code>. Supply up to 64 unique stop labels and coordinates in decimal degrees. For a line, pass a third argument with 2 to 2,048 <strong>[longitude, latitude]</strong> pairs and a fourth argument of <code>&quot;road&quot;</code> or <code>&quot;rail&quot;</code>. Use a routing service to supply the points. The component draws the path you supply. It skips invalid markers and omits the whole line if any point is invalid.</p>
+<p>Version 0.2 replaces the SVG and pixel coordinates in <code>Map</code> with geographic coordinates. For diagrams, use <code>InteractiveSvg</code>. The terminal projects the route and stops onto a text grid. Use Tab and Enter to select a stop, zoom, pan or fit.</p>
+<p>Apple devices use MapKit. Web and Android use MapLibre with <a href="https://openfreemap.org/">OpenFreeMap</a>, <a href="https://openmaptiles.org/">OpenMapTiles</a> and <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>. Map providers receive network requests for the visible area. The map does not read the user's location. The web view requires WebGL 2, local scripts, styles and a worker from your site, and HTTPS access to <code>tiles.openfreemap.org</code>. Keep the provider credits visible.</p>
+<p>The <a href="https://github.com/gabimoncha/openui-exact/blob/main/fixtures/streams/airport.jsonl">Airport recording</a> uses a sample <a href="https://project-osrm.org/">OSRM</a> road route based on OpenStreetMap data. The rail path, times and fares illustrate the interaction. They are unsuitable for navigation.</p>
 <h3 id="interactive-svg">Interactive SVG</h3>
 <p>Choose <strong>Orbit</strong> in the demo or run the terminal with <code>/orbit</code>. Pick the radio dish and press <strong>+5 W</strong>. The <a href="https://github.com/gabimoncha/openui-exact/blob/main/fixtures/streams/orbit.jsonl">spacecraft</a> now assigns 30 W to the radio and keeps 15 W in reserve.</p>
 <pre><code class="language-text">root = Col([panel, Text($note)])
