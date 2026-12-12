@@ -298,13 +298,30 @@ td:first-child {
   }
   .contents {
     display: block;
+    position: sticky;
+    z-index: 1;
+    top: 0;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
     margin-bottom: 24px;
     color: var(--muted);
   }
   .contents summary {
+    padding: 12px 0;
     cursor: pointer;
     color: var(--blue);
     font-weight: 600;
+  }
+  .contents nav {
+    position: absolute;
+    width: 100%;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+    max-height: 65dvh;
+    overflow: auto;
+  }
+  article :is(h2, h3) {
+    scroll-margin-top: 68px;
   }
   .contents a {
     display: block;

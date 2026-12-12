@@ -284,7 +284,7 @@ function docsOutput(outputs: Map<string, string>): void {
       });
       return `## \`${name}\` (root \`${spec.root}\`, ${Object.keys(spec.components).length} components)\n\nIn a repository clone, run \`bun run prompt ${name}\` to print the system prompt.\n\n${tables.join('\n\n')}`;
     });
-  const text = `<!-- ${header('gen-library.ts', "each library's spec", '').trim()} -->\n\n# Components\n\nUse \`default\` in your app. The smaller \`fixtures\` library is for compatibility tests. Arguments follow the order shown. You can omit arguments followed by a question mark. The descriptions come from the system prompt the model reads.\n\n${sections.join('\n\n')}\n`;
+  const text = `<!-- ${header('gen-library.ts', "each library's spec", '').trim()} -->\n\n# Components\n\nUse \`default\` in your app. The smaller \`fixtures\` library is for compatibility tests. Arguments follow the order shown. You can omit arguments followed by a question mark. The descriptions come from the system prompt the model reads. See [how to stream a reply](exact.md#stream-your-own-replies) with these components.\n\n${sections.join('\n\n')}\n`;
   outputs.set(DOCS, text);
 }
 
