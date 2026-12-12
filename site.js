@@ -20,6 +20,11 @@ frame?.addEventListener('load', () => {
   watch.observe(doc.body, { childList: true, subtree: true });
 });
 
+const contents = document.querySelector('.contents');
+contents?.addEventListener('click', (event) => {
+  if (event.target.closest('a')) contents.open = false;
+});
+
 for (const block of document.querySelectorAll('pre')) {
   const button = document.createElement('button');
   button.textContent = 'Copy';

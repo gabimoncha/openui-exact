@@ -23,14 +23,20 @@
       </nav>
       <a class="repo" href="https://github.com/gabimoncha/openui-exact">GitHub ↗</a>
     </header>
-    <main class="guide"><aside><nav aria-label="On this page"><a href="#print-the-system-prompt">Print the system prompt</a><a href="#lint-what-the-model-wrote">Lint what the model wrote</a><a href="#check-a-recording-with-the-streaming-oracle">Check a recording with the streaming oracle</a></nav></aside><article><h1 id="generate-openui-lang-for-this-library">Generate OpenUI Lang for this library</h1>
-<p>A model writes OpenUI Lang well when its system prompt names the library's components. This guide gets that prompt, then checks what the model wrote: first with the linter, then with the streaming oracle.</p>
-<h2 id="print-the-system-prompt">Print the system prompt</h2>
-<p><code>bun run prompt</code> prints a library's system prompt, as lang-core's <code>generateSystemPrompt</code> writes it:</p>
+    <main class="guide"><aside><nav aria-label="On this page"><a href="#in-your-app">In your app</a><a href="#in-a-repository-clone">In a repository clone</a><a href="#lint-what-the-model-wrote">Lint what the model wrote</a><a href="#check-a-recording-as-it-streams">Check a recording as it streams</a></nav></aside><details class="contents"><summary>On this page</summary><nav aria-label="Sections"><a href="#in-your-app">In your app</a><a href="#in-a-repository-clone">In a repository clone</a><a href="#lint-what-the-model-wrote">Lint what the model wrote</a><a href="#check-a-recording-as-it-streams">Check a recording as it streams</a></nav></details><article><h1 id="prompt-a-model-to-write-openui-lang">Prompt a model to write OpenUI Lang</h1>
+<h2 id="in-your-app">In your app</h2>
+<p>Generate the system prompt on your server from the library your app uses. It gives the model the <a href="components.html">component signatures</a> and the rules for writing a reply.</p>
+<pre><code class="language-ts">import { defaultLibrary, generatePrompt } from 'openui-exact';
+
+const system = generatePrompt(defaultLibrary);
+</code></pre>
+<p>Pass <code>system</code> to your model as its system message. Send the response to the app <a href="exact.html#stream-your-own-replies">as a stream</a>. If you added components with <code>extendLibrary</code>, call <code>generatePrompt(yourLibrary)</code> instead. For follow-up edits, pass <code>{ editMode: true }</code> as the second argument.</p>
+<h2 id="in-a-repository-clone">In a repository clone</h2>
+<p>The commands below run from the root of <a href="https://github.com/gabimoncha/openui-exact">openui-exact</a> after <code>bun install --frozen-lockfile</code>. They use the libraries registered in the repository. Specify <code>default</code> for the app library. Omitting the name selects the smaller test library.</p>
 <pre><code class="language-sh">bun run --silent prompt default &gt; system-prompt.txt   # the default library
 bun run --silent prompt fixtures                      # the spec's fixtures library, 12 components
 </code></pre>
-<p><code>--silent</code> keeps Bun's <code>$ bun …</code> echo out of the file. With no library name, <code>prompt</code> prints the fixtures library. An unknown name exits 2 and lists the libraries (<code>fixtures</code>, <code>default</code>).</p>
+<p><code>--silent</code> keeps the command itself out of the prompt file.</p>
 <table>
 <thead>
 <tr><th>Flag</th><th>Adds to the prompt</th></tr>
@@ -44,12 +50,6 @@ bun run --silent prompt fixtures                      # the spec's fixtures libr
 <pre><code class="language-sh">echo '[&quot;get_weather&quot;]' &gt; tools.json
 bun run prompt default --tools tools.json
 </code></pre>
-<p>In code, <code>generatePrompt(library, options)</code> returns the same text. Its options are lang-core's <code>SystemPromptOptions</code>:</p>
-<pre><code class="language-ts">import { defaultLibrary, generatePrompt } from 'openui-exact';
-
-const system = generatePrompt(defaultLibrary, { editMode: true });
-</code></pre>
-<p>A library made with <code>extendLibrary</code> adds its components to the prompt. Register it in <code>packages/openui-exact/src/library/libraries.ts</code> to reach it from <code>bun run prompt &lt;name&gt;</code> and <code>bun run oui:lint --library &lt;name&gt;</code>. <a href="components.html">components.md</a> lists every component with its signature.</p>
 <h2 id="lint-what-the-model-wrote">Lint what the model wrote</h2>
 <p><code>bun run oui:lint</code> parses a program offline against a library and prints each problem as <code>file:line:col [openui-&lt;code&gt;] message</code>. It exits 1 when any problem is an error.</p>
 <pre><code class="language-sh">bun run oui:lint --library default reply.oui
@@ -63,8 +63,8 @@ const system = generatePrompt(defaultLibrary, { editMode: true });
 <li><code>--json</code> prints the problems as an array shaped like <code>contract build --json</code>.</li>
 </ul>
 <p>The file must be complete, as a finished reply is: a statement the file ends inside is an error.</p>
-<h2 id="check-a-recording-with-the-streaming-oracle">Check a recording with the streaming oracle</h2>
-<p>The linter reads the finished program. The oracle checks the stream: at every chunk boundary, and at every character, the bridge's snapshot must equal a fresh parse of the same prefix. A failure there means the page flickers or shows a stale node while the reply streams.</p>
+<h2 id="check-a-recording-as-it-streams">Check a recording as it streams</h2>
+<p>The linter checks the complete reply. The streaming test also checks each chunk and each character. At every step it compares the result with a fresh parse of the text received so far. A difference can affect the visible UI or just the parser metadata.</p>
 <ol>
 <li>
 <p>Put the recording in <code>fixtures/streams/&lt;name&gt;.jsonl</code>. <code>bun tools/record-stream.ts &lt;scenario&gt;</code> records one of the demo's scenarios with Codex CLI.</p>
@@ -86,6 +86,7 @@ oracle-fixtures      2         0        0       0
 </article></main>
     <footer>
       <a href="https://github.com/gabimoncha/openui-exact#conformance">Conformance results</a>
+      <a href="https://github.com/gabimoncha/openui-exact#known-gaps">Known gaps</a>
       <a href="https://www.openui.com/docs/openui-lang/syntax">OpenUI Lang</a>
       <a href="https://github.com/expo/exact">expo/exact</a>
     </footer>
