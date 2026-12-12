@@ -30,7 +30,7 @@ component ChartLegend
   props
     c: ChartProps
   view
-    row flex-wrap="wrap" column-gap=12 row-gap=4 aria-hidden=true
+    row flex-wrap="wrap" column-gap=12 row-gap=4 aria-hidden=true justify-content="center"
       for s in c.series key=s.key
         row align-items="center" gap=6
           column width=10 height=10 border-radius=3 background-color=s.color flex-shrink=0
@@ -113,7 +113,7 @@ component ChartBody
           min-height=tapTarget(page.platform)
           text "Data"
       if c.kind == "pie" or c.kind == "donut"
-        row flex-wrap="wrap" align-items="center" gap=16
+        row flex-wrap="wrap" align-items="center" justify-content="center" gap=16
           svg testId=`${n.testId}/plot`
             width=160
             height=160
@@ -130,7 +130,8 @@ component ChartBody
                 opacity=(active < 0 or active == s.point ? 1 : 0.5)
                 hover=peek(s.point)
                 press=pick(s.point)
-          ChartLegend(c=c)
+          column flex-grow=1 flex-basis="10rem" min-width=0
+            ChartLegend(c=c)
       else
         row height=grow(c.height) gap=6
           svg width=grow(40) height="100%" flex-shrink=0 overflow="visible" aria-hidden=true

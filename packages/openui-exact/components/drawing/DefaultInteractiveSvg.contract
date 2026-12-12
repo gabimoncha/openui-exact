@@ -35,12 +35,19 @@ component DefaultInteractiveSvgView
                           DrawnShape(sh=sh)
                 case none
                   g
-          row gap=8 flex-wrap="wrap"
-            for label in s.parts.filter(p => p != "") key=label
-              button testId=`${n.testId}/part-${s.parts.indexOf(label)}`
-                disabled=n.disabled
-                aria-pressed=s.active.includes(label)
-                press=pick(label)
-                text label
+          row gap=8 flex-wrap="wrap" justify-content="center"
+            for layer, i in s.layers key=layer.id
+              match s.parts.at(i)
+                case some(label)
+                  if label != ""
+                    button testId=`${n.testId}/part-${i}`
+                      disabled=n.disabled
+                      min-height=48
+                      buttonStyle=(s.active.includes(label) ? "filled" : "bordered")
+                      aria-pressed=s.active.includes(label)
+                      press=pick(label)
+                      text label
+                case none
+                  view
       case none
         text n.label testId=n.testId

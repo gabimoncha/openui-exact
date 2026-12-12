@@ -1,39 +1,39 @@
-{"name":"showcase-npm","source":"authored; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"OpenUI in numbers on Dec 10, 2026: GitHub stars, weekly npm downloads, components and hosts as KPI cards, weekly @openuidev/lang-core downloads as a bar chart, and a second chart that switches between the components by group and the downloads trend."}
-{"t":53,"text":"root = Col([header, kpis, downloadsCard, mixCard"}
-{"t":105,"text":"], 4)\n$mix = \"Components\"\nheader = Col([Title(\"O"}
-{"t":158,"text":"penUI in numbers\", \"xl\"), Caption(\"thesysdev/ope"}
-{"t":211,"text":"nui · @openuidev/lang-core · Dec 10, 2026\")], 1)"}
-{"t":263,"text":"\nkpis = Grid([starsKpi, npmKpi, compsKpi, hostsK"}
-{"t":316,"text":"pi], 4, 150, 3)\nstarsKpi = Card([Caption(\"GitHub"}
-{"t":368,"text":" stars\"), Title(\"22,627\", \"2xl\"), Caption(\"thesy"}
-{"t":421,"text":"sdev/openui\")], \"soft\", 1, 4)\nnpmKpi = Card([Cap"}
-{"t":474,"text":"tion(\"Weekly npm\"), Title(\"1.69M\", \"2xl\"), Capti"}
-{"t":526,"text":"on(\"@openuidev/lang-core\")], \"soft\", 1, 4)\ncomps"}
-{"t":579,"text":"Kpi = Card([Caption(\"Components\"), Title(\"51\", \""}
-{"t":632,"text":"2xl\"), Caption(\"0 React · 0 WebViews\")], \"soft\","}
-{"t":684,"text":" 1, 4)\nhostsKpi = Card([Caption(\"Native hosts\"),"}
-{"t":737,"text":" Title(\"6\", \"2xl\"), Caption(\"DOM · UIKit · AppKi"}
-{"t":789,"text":"t · HWUI · TUI\")], \"soft\", 1, 4)\ndownloadsCard ="}
-{"t":842,"text":" Card([Title(\"Weekly npm downloads\", \"md\"), Capt"}
-{"t":895,"text":"ion(\"@openuidev/lang-core · millions\"), download"}
-{"t":947,"text":"sChart], \"outline\", 2, 4)\ndownloadsChart = Chart"}
-{"t":1000,"text":"(\"bar\", downloads, \"week\", [\"Downloads (M)\"], \"n"}
-{"t":1053,"text":"umber\", false, 200)\ndownloads = [{week: \"Nov 11\""}
-{"t":1105,"text":", \"Downloads (M)\": 1.28}, {week: \"Nov 18\", \"Down"}
-{"t":1158,"text":"loads (M)\": 1.51}, {week: \"Nov 25\", \"Downloads ("}
-{"t":1211,"text":"M)\": 1.43}, {week: \"Dec 2\", \"Downloads (M)\": 1.6"}
-{"t":1263,"text":"3}, {week: \"Dec 10\", \"Downloads (M)\": 1.69}]\nmix"}
-{"t":1316,"text":"Card = Card([Row([Title($mix == \"Components\" ? \""}
-{"t":1368,"text":"Default library by group\" : \"Downloads trend\", \""}
-{"t":1421,"text":"md\"), SegmentedControl($mix, [\"Components\", \"Tre"}
-{"t":1474,"text":"nd\"])], 3, \"center\", \"between\", true), $mix == \""}
-{"t":1526,"text":"Components\" ? mixChart : trendChart], \"outline\","}
-{"t":1579,"text":" 2, 4)\nmixChart = Chart(\"donut\", groups, \"group\""}
-{"t":1632,"text":", [\"Components\"], \"number\", false, 200)\ngroups ="}
-{"t":1684,"text":" [{group: \"Inputs\", Components: 13}, {group: \"Te"}
-{"t":1737,"text":"xt\", Components: 11}, {group: \"Drawing\", Compone"}
-{"t":1789,"text":"nts: 10}, {group: \"Layout\", Components: 9}, {gro"}
-{"t":1842,"text":"up: \"Media & data\", Components: 4}, {group: \"Oth"}
-{"t":1895,"text":"er\", Components: 4}]\ntrendChart = Chart(\"area\", "}
-{"t":1947,"text":"downloads, \"week\", [\"Downloads (M)\"], \"number\", "}
-{"t":2000,"text":"false, 200)\n"}
+{"name":"showcase-npm","source":"authored; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"Show me OpenUI’s stats and let me switch from component groups to the download trend."}
+{"t":53,"text":"root = Col([header, kpis, Grid([mixCard, downlo"}
+{"t":105,"text":"adsCard], 2, 312, 4)], 4)\n$mix = \"Components\"\nhe"}
+{"t":158,"text":"ader = Col([Title(\"OpenUI in numbers\", \"xl\"), C"}
+{"t":211,"text":"aption(\"thesysdev/openui · @openuidev/lang-core "}
+{"t":263,"text":"· Dec 10, 2026\")], 1)\nkpis = Grid([starsKpi, np"}
+{"t":316,"text":"mKpi, compsKpi, hostsKpi], 4, 128, 2)\nstarsKpi ="}
+{"t":368,"text":" Card([Caption(\"GitHub stars\"), Title(\"22,627\","}
+{"t":421,"text":" \"2xl\"), Caption(\"thesysdev/openui\")], \"soft\", "}
+{"t":474,"text":"1, 2)\nnpmKpi = Card([Caption(\"Weekly npm\"), Titl"}
+{"t":526,"text":"e(\"1.69M\", \"2xl\"), Caption(\"@openuidev/lang-cor"}
+{"t":579,"text":"e\")], \"soft\", 1, 2)\ncompsKpi = Card([Caption(\"Co"}
+{"t":632,"text":"mponents\"), Title(\"51\", \"2xl\"), Caption(\"0 Reac"}
+{"t":684,"text":"t · 0 WebViews\")], \"soft\", 1, 2)\nhostsKpi = Car"}
+{"t":737,"text":"d([Caption(\"Native hosts\"), Title(\"6\", \"2xl\"), C"}
+{"t":789,"text":"aption(\"DOM · UIKit · AppKit · HWUI · TUI\")], \""}
+{"t":842,"text":"soft\", 1, 2)\ndownloadsCard = Card([Title(\"Weekly"}
+{"t":895,"text":" npm downloads\", \"md\"), Caption(\"@openuidev/lan"}
+{"t":947,"text":"g-core · millions\"), downloadsChart], \"outline\","}
+{"t":1000,"text":" 2, 3)\ndownloadsChart = Chart(\"bar\", downloads,"}
+{"t":1053,"text":" \"week\", [\"Downloads (M)\"], \"number\", false, 20"}
+{"t":1105,"text":"0)\ndownloads = [{week: \"Nov 11\", \"Downloads (M)\""}
+{"t":1158,"text":": 1.28}, {week: \"Nov 18\", \"Downloads (M)\": 1.51"}
+{"t":1211,"text":"}, {week: \"Nov 25\", \"Downloads (M)\": 1.43}, {wee"}
+{"t":1263,"text":"k: \"Dec 2\", \"Downloads (M)\": 1.63}, {week: \"Dec"}
+{"t":1316,"text":" 10\", \"Downloads (M)\": 1.69}]\nmixCard = Card([Ro"}
+{"t":1368,"text":"w([Title($mix == \"Components\" ? \"Components by "}
+{"t":1421,"text":"group\" : \"Downloads trend\", \"md\"), SegmentedCon"}
+{"t":1474,"text":"trol($mix, [\"Components\", \"Trend\"])], 3, \"center"}
+{"t":1526,"text":"\", \"between\", true), $mix == \"Components\" ? mix"}
+{"t":1579,"text":"Chart : trendChart], \"outline\", 2, 3)\nmixChart ="}
+{"t":1632,"text":" Chart(\"donut\", groups, \"group\", [\"Components\"]"}
+{"t":1684,"text":", \"number\", false, 200)\ngroups = [{group: \"Inpu"}
+{"t":1737,"text":"ts\", Components: 13}, {group: \"Text\", Components"}
+{"t":1789,"text":": 11}, {group: \"Drawing\", Components: 10}, {gro"}
+{"t":1842,"text":"up: \"Layout\", Components: 9}, {group: \"Media & d"}
+{"t":1895,"text":"ata\", Components: 4}, {group: \"Other\", Componen"}
+{"t":1947,"text":"ts: 4}]\ntrendChart = Chart(\"area\", downloads, \"w"}
+{"t":2000,"text":"eek\", [\"Downloads (M)\"], \"number\", false, 200)\n"}

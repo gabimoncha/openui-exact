@@ -1,62 +1,62 @@
 {"name":"orbit","source":"authored; synthetic chunk timing","library":"openui-exact@0.1.0","prompt":"Show the spacecraft and let me split 100 watts between its systems."}
-{"t":32,"text":"root = Col([Title(\"Kepler 7\", \"xl\"), Caption(\"Pick a subsyst"}
-{"t":64,"text":"em to redirect power.\"), panel, summary, controls], 3)\n$part"}
-{"t":96,"text":" = \"Cabin\"\n$cabin = 35\n$radio = 25\n$drive = 20\n$note = \"Life"}
-{"t":128,"text":" support\"\npanel = InteractiveSvg($part, craft, [\"\", \"Drive\","}
-{"t":160,"text":" \"Cabin\", \"Radio\"], @Set($note, $part == \"Drive\" ? \"Ion thru"}
-{"t":192,"text":"ster\" : $part == \"Radio\" ? \"Deep space link\" : \"Life support"}
-{"t":224,"text":"\"))\ncraft = Svg([sky, drive, cabin, radio], \"0 0 640 256\", \""}
-{"t":256,"text":"Kepler 7 in orbit\")\nsky = G([Rect(0,0,640,256,\"#0C1830\",\"non"}
-{"t":288,"text":"e\",0,1,16), Path(\"M0 225 Q240 160 640 213 L640 256 L0 256 Z\""}
-{"t":320,"text":",\"#264C7E\"),Path(\"M0 226 Q240 161 640 214\",\"none\",\"#65BBDF\","}
-{"t":352,"text":"3),Path(\"M30 256 Q200 174 415 256Z\",\"#335989\"),Circle(19,14,"}
-{"t":384,"text":"1.8,\"#ACCBE7\"),Circle(156,85,1,\"#ACCBE7\"),Circle(293,156,1,\""}
-{"t":416,"text":"#ACCBE7\"),Circle(430,42,1,\"#ACCBE7\"),Circle(567,113,1,\"#ACCB"}
-{"t":448,"text":"E7\"),Circle(102,184,1.8,\"#ACCBE7\"),Circle(239,70,1,\"#ACCBE7\""}
-{"t":480,"text":"),Circle(376,141,1,\"#ACCBE7\"),Circle(513,27,1,\"#ACCBE7\"),Cir"}
-{"t":512,"text":"cle(48,98,1,\"#ACCBE7\"),Circle(185,169,1.8,\"#ACCBE7\"),Circle("}
-{"t":544,"text":"322,55,1,\"#ACCBE7\"),Circle(459,126,1,\"#ACCBE7\"),Circle(596,1"}
-{"t":576,"text":"97,1,\"#ACCBE7\"),Circle(131,83,1,\"#ACCBE7\"),Circle(268,154,1."}
-{"t":608,"text":"8,\"#ACCBE7\"),Circle(405,40,1,\"#ACCBE7\"),Circle(542,111,1,\"#A"}
-{"t":640,"text":"CCBE7\"),Circle(77,182,1,\"#ACCBE7\"),Circle(214,68,1,\"#ACCBE7\""}
-{"t":672,"text":"),Circle(351,139,1.8,\"#ACCBE7\"),Circle(488,25,1,\"#ACCBE7\"),C"}
-{"t":704,"text":"ircle(23,96,1,\"#ACCBE7\"),Circle(160,167,1,\"#ACCBE7\"),Circle("}
-{"t":736,"text":"297,53,1,\"#ACCBE7\"),Circle(434,124,1.8,\"#ACCBE7\"),Line(300,2"}
-{"t":768,"text":"5,300,230,\"#879CBC\",9),Rect(228,22,144,42,\"#214583\",\"#66B4E6"}
-{"t":800,"text":"\",2),Rect(228,192,144,42,\"#214583\",\"#66B4E6\",2),Path(\"M228 4"}
-{"t":832,"text":"3H372 M228 213H372 M246 22V64 M246 192V234 M264 22V64 M264 1"}
-{"t":864,"text":"92V234 M282 22V64 M282 192V234 M300 22V64 M300 192V234 M318 "}
-{"t":896,"text":"22V64 M318 192V234 M336 22V64 M336 192V234 M354 22V64 M354 1"}
-{"t":928,"text":"92V234\",\"none\",\"#71A7E9\",1)])\ndrive = G([Path(\"M52 128L164 1"}
-{"t":960,"text":"01V155Z\",\"#68DFFA\",\"none\",0,$drive / 100),Path(\"M105 128L157"}
-{"t":992,"text":" 115V141Z\",\"#BFFBFF\"),Path(\"M148 95L195 107V149L148 161Z\",\"#"}
-{"t":1024,"text":"899CB7\",\"#DCEBFA\",3),Rect(192,97,46,62,\"#586D8C\",\"#B4C7E6\",3"}
-{"t":1056,"text":",1,7),Line(207,100,207,156,\"#B9D2F2\",4),SvgText(\"Drive\",141,"}
-{"t":1088,"text":"78,19,\"#E7F5FF\",\"middle\",\"semibold\")],\"\",$part == \"Drive\" ? "}
-{"t":1120,"text":"1 : 0.64)\ncabin = G([Rect(232,82,160,92,\"#EDF4FC\",\"#B4D3EE\","}
-{"t":1152,"text":"3,1,20),Rect(240,149,144,15,\"#B4CEE6\",\"none\",0,1,6),Rect(259"}
-{"t":1184,"text":",82,12,92,\"#EDA34A\"),Rect(353,82,12,92,\"#EDA34A\"),Circle(312"}
-{"t":1216,"text":",126,29,\"#183051\",\"#95AFCF\",6),Circle(312,126,19,\"#347DA7\"),"}
-{"t":1248,"text":"Path(\"M298 128Q300 111 319 113\",\"none\",\"#B7EFFF\",4),SvgText("}
-{"t":1280,"text":"\"Cabin\",312,133,16,\"#FFFFFF\",\"middle\",\"semibold\")],\"\",$part "}
-{"t":1312,"text":"== \"Cabin\" ? 1 : 0.64)\nradio = G([Rect(392,103,50,50,\"#88A3C"}
-{"t":1344,"text":"1\",\"#D5EBFF\",3,1,6),Line(442,128,473,128,\"#BDD0E3\",10),Path("}
-{"t":1376,"text":"\"M505 72 Q421 128 505 184Z\",\"#DDEAFF\",\"#95B5D9\",3),Line(470,"}
-{"t":1408,"text":"128,536,128,\"#EBA24B\",5),Circle(536,128,8,\"#FFBC66\"),Path(\"M"}
-{"t":1440,"text":"550 109Q572 128 550 147 M564 94Q603 128 564 162 M580 80Q634 "}
-{"t":1472,"text":"128 580 176\",\"none\",\"#69DAF4\",4,$radio / 100),SvgText(\"Radio"}
-{"t":1504,"text":"\",496,53,19,\"#E7F5FF\",\"middle\",\"semibold\")],\"\",$part == \"Rad"}
-{"t":1536,"text":"io\" ? 1 : 0.64)\nwatts = $part == \"Cabin\" ? $cabin : $part =="}
-{"t":1568,"text":" \"Radio\" ? $radio : $drive\nreserve = 100 - $drive - $radio -"}
-{"t":1600,"text":" $cabin\nsummary = Row([Title($note + \" · \" + watts + \" W\", \""}
-{"t":1632,"text":"lg\"), Badge(reserve + \" W spare\", reserve == 0 ? \"warning\" :"}
-{"t":1664,"text":" \"success\")], 3, \"center\", \"between\", true)\ncontrols = Row(["}
-{"t":1696,"text":"Button(\"−5 W\", Action([@Set($cabin, $part == \"Cabin\" ? @Clam"}
-{"t":1728,"text":"p($cabin - 5,0,100) : $cabin), @Set($drive, $part == \"Drive\""}
-{"t":1760,"text":" ? @Clamp($drive - 5,0,100) : $drive), @Set($radio, $part =="}
-{"t":1792,"text":" \"Radio\" ? @Clamp($radio - 5,0,100) : $radio)]), \"outline\"),"}
-{"t":1824,"text":" Button(\"+5 W\", Action([@Set($cabin, $part == \"Cabin\" && res"}
-{"t":1856,"text":"erve >= 5 ? $cabin + 5 : $cabin), @Set($drive, $part == \"Dri"}
-{"t":1888,"text":"ve\" && reserve >= 5 ? $drive + 5 : $drive), @Set($radio, $pa"}
-{"t":1920,"text":"rt == \"Radio\" && reserve >= 5 ? $radio + 5 : $radio)]))], 2)"}
-{"t":1952,"text":"\n"}
+{"t":32,"text":"root = Col([Row([Title(\"Kepler 7\", \"xl\"), Text(\"100 W budget\", \"md\", \""}
+{"t":64,"text":"muted\")], 2, \"center\", \"between\", true), panel, Grid([Col([summary, co"}
+{"t":96,"text":"ntrols], 3), budget], 2, 310, 4)], 4)\n$part = \"Cabin\"\n$cabin = 35\n$radi"}
+{"t":128,"text":"o = 25\n$drive = 20\n$note = \"Life support\"\npanel = InteractiveSvg($part"}
+{"t":160,"text":", craft, [\"\", \"Drive\", \"Cabin\", \"Radio\"], @Set($note, $part == \"Drive\""}
+{"t":192,"text":" ? \"Ion thruster\" : $part == \"Radio\" ? \"Deep space link\" : \"Life suppo"}
+{"t":224,"text":"rt\"))\ncraft = Svg([sky, drive, cabin, radio], \"0 0 640 256\", \"Kepler 7"}
+{"t":256,"text":" in orbit\")\nsky = G([Rect(0,0,640,256,\"#0C1830\",\"none\",0,1,16), Path(\""}
+{"t":288,"text":"M0 225 Q240 160 640 213 L640 256 L0 256 Z\",\"#264C7E\",\"none\",0),Path(\"M0"}
+{"t":320,"text":" 226 Q240 161 640 214\",\"none\",\"#65BBDF\",3),Path(\"M30 256 Q200 174 415 "}
+{"t":352,"text":"256Z\",\"#335989\",\"none\",0),Path(\"M0 235Q160 198 258 211T505 214L527 230"}
+{"t":384,"text":"L510 245L416 233L380 240L292 227L241 239L197 231L147 256H0Z\",\"#4075A1\""}
+{"t":416,"text":",\"none\",0),Path(\"M8 239Q88 217 162 215 M407 207L539 218 M482 237L590 2"}
+{"t":448,"text":"48\",\"none\",\"#9ED7EB\",4,0.64),Circle(19,14,1.8,\"#ACCBE7\"),Circle(156,85,"}
+{"t":480,"text":"1,\"#ACCBE7\"),Circle(293,156,1,\"#ACCBE7\"),Circle(430,42,1,\"#ACCBE7\"),Ci"}
+{"t":512,"text":"rcle(567,113,1,\"#ACCBE7\"),Circle(102,184,1.8,\"#ACCBE7\"),Circle(239,70,"}
+{"t":544,"text":"1,\"#ACCBE7\"),Circle(376,141,1,\"#ACCBE7\"),Circle(513,27,1,\"#ACCBE7\"),Ci"}
+{"t":576,"text":"rcle(48,98,1,\"#ACCBE7\"),Circle(185,169,1.8,\"#ACCBE7\"),Circle(322,55,1,"}
+{"t":608,"text":"\"#ACCBE7\"),Circle(459,126,1,\"#ACCBE7\"),Circle(596,197,1,\"#ACCBE7\"),Cir"}
+{"t":640,"text":"cle(131,83,1,\"#ACCBE7\"),Circle(268,154,1.8,\"#ACCBE7\"),Circle(405,40,1,\""}
+{"t":672,"text":"#ACCBE7\"),Circle(542,111,1,\"#ACCBE7\"),Circle(77,182,1,\"#ACCBE7\"),Circl"}
+{"t":704,"text":"e(214,68,1,\"#ACCBE7\"),Circle(351,139,1.8,\"#ACCBE7\"),Circle(488,25,1,\"#"}
+{"t":736,"text":"ACCBE7\"),Circle(23,96,1,\"#ACCBE7\"),Circle(160,167,1,\"#ACCBE7\"),Circle("}
+{"t":768,"text":"297,53,1,\"#ACCBE7\"),Circle(434,124,1.8,\"#ACCBE7\"),Line(300,25,300,230,"}
+{"t":800,"text":"\"#879CBC\",9),Rect(228,22,144,42,\"#214583\",\"#66B4E6\",2),Rect(228,192,144"}
+{"t":832,"text":",42,\"#214583\",\"#66B4E6\",2),Path(\"M228 43H372 M228 213H372 M246 22V64 M"}
+{"t":864,"text":"246 192V234 M264 22V64 M264 192V234 M282 22V64 M282 192V234 M300 22V64"}
+{"t":896,"text":" M300 192V234 M318 22V64 M318 192V234 M336 22V64 M336 192V234 M354 22V"}
+{"t":928,"text":"64 M354 192V234\",\"none\",\"#71A7E9\",1)])\ndrive = G([Path(\"M52 128L164 10"}
+{"t":960,"text":"1V155Z\",\"#68DFFA\",\"none\",0,$drive / 100),Path(\"M105 128L157 115V141Z\","}
+{"t":992,"text":"\"#BFFBFF\",\"none\",0),Path(\"M148 95L195 107V149L148 161Z\",\"#899CB7\",\"#DCE"}
+{"t":1024,"text":"BFA\",3),Rect(192,97,46,62,\"#586D8C\",\"#B4C7E6\",3,1,7),Line(207,100,207,"}
+{"t":1056,"text":"156,\"#B9D2F2\",4),SvgText(\"Drive\",141,78,19,\"#E7F5FF\",\"middle\",\"semibol"}
+{"t":1088,"text":"d\")],\"\",$part == \"Drive\" ? 1 : 0.64)\ncabin = G([Rect(232,82,160,92,\"#E"}
+{"t":1120,"text":"DF4FC\",\"#B4D3EE\",3,1,20),Rect(240,149,144,15,\"#B4CEE6\",\"none\",0,1,6),R"}
+{"t":1152,"text":"ect(259,82,12,92,\"#EDA34A\"),Rect(353,82,12,92,\"#EDA34A\"),Circle(312,12"}
+{"t":1184,"text":"6,29,\"#183051\",\"#95AFCF\",6),Circle(312,126,19,\"#347DA7\"),Path(\"M298 128"}
+{"t":1216,"text":"Q300 111 319 113\",\"none\",\"#B7EFFF\",4),SvgText(\"Cabin\",312,133,16,\"#FFF"}
+{"t":1248,"text":"FFF\",\"middle\",\"semibold\")],\"\",$part == \"Cabin\" ? 1 : 0.64)\nradio = G(["}
+{"t":1280,"text":"Rect(392,103,50,50,\"#88A3C1\",\"#D5EBFF\",3,1,6),Line(442,128,473,128,\"#B"}
+{"t":1312,"text":"DD0E3\",10),Path(\"M505 72 Q421 128 505 184Z\",\"#DDEAFF\",\"#95B5D9\",3),Lin"}
+{"t":1344,"text":"e(470,128,536,128,\"#EBA24B\",5),Circle(536,128,8,\"#FFBC66\"),Path(\"M550 1"}
+{"t":1376,"text":"09Q572 128 550 147 M564 94Q603 128 564 162 M580 80Q634 128 580 176\",\"n"}
+{"t":1408,"text":"one\",\"#69DAF4\",5,@Clamp($radio / 40,0,1)),SvgText(\"Radio\",496,53,19,\"#"}
+{"t":1440,"text":"E7F5FF\",\"middle\",\"semibold\")],\"\",$part == \"Radio\" ? 1 : 0.64)\nwatts = "}
+{"t":1472,"text":"$part == \"Cabin\" ? $cabin : $part == \"Radio\" ? $radio : $drive\nreserve"}
+{"t":1504,"text":" = 100 - $drive - $radio - $cabin\nbudget = Col([meter, Row([Text(\"Driv"}
+{"t":1536,"text":"e \" + $drive + \" W\",\"sm\"), Text(\"Cabin \" + $cabin + \" W\",\"sm\"), Text(\"R"}
+{"t":1568,"text":"adio \" + $radio + \" W\",\"sm\")],2,\"center\",\"between\",true)], 2)\nmeter = "}
+{"t":1600,"text":"Svg([Rect(0,0,400,16,\"#899DB4\",\"none\",0,0.25,4),Rect(0,0,$drive * 4,16"}
+{"t":1632,"text":",\"#3686DC\"),Rect($drive * 4,0,$cabin * 4,16,\"#24A89B\"),Rect(($drive + "}
+{"t":1664,"text":"$cabin) * 4,0,$radio * 4,16,\"#E69C35\")],\"0 0 400 16\",\"Power allocation"}
+{"t":1696,"text":"\")\nsummary = Row([Title($note + \" · \" + watts + \" W\", \"lg\"), Text(reser"}
+{"t":1728,"text":"ve + \" W spare\", \"md\", \"muted\")], 3, \"center\", \"between\", true)\ncontro"}
+{"t":1760,"text":"ls = Row([Button(\"−5 W\", Action([@Set($cabin, $part == \"Cabin\" ? @Clam"}
+{"t":1792,"text":"p($cabin - 5,0,100) : $cabin), @Set($drive, $part == \"Drive\" ? @Clamp("}
+{"t":1824,"text":"$drive - 5,0,100) : $drive), @Set($radio, $part == \"Radio\" ? @Clamp($r"}
+{"t":1856,"text":"adio - 5,0,100) : $radio)]), \"outline\"), Button(\"+5 W\", Action([@Set($"}
+{"t":1888,"text":"cabin, $part == \"Cabin\" && reserve >= 5 ? $cabin + 5 : $cabin), @Set($d"}
+{"t":1920,"text":"rive, $part == \"Drive\" && reserve >= 5 ? $drive + 5 : $drive), @Set($r"}
+{"t":1952,"text":"adio, $part == \"Radio\" && reserve >= 5 ? $radio + 5 : $radio)]))], 2)\n"}
