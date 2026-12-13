@@ -79,7 +79,7 @@ test "each mark of the streamed charts has real geometry" on web
   expect layout "default-1:tickets/s-3" width >= 5
 
 // The web and painted hosts can hit the named SVG column at any window width.
-test "a point is picked by pointer or by the Previous and Next buttons, and the Data button shows every value" on web, linux, windows
+test "a point is picked by pointer or by the Previous and Next buttons, and the Data button shows every value" on web, android, linux, windows
   tap "demo-library-default"
   clock +700
   expect text "default-1:sales/readout" == " "
@@ -103,9 +103,10 @@ test "a point is picked by pointer or by the Previous and Next buttons, and the 
   expect tree has "default-1:sales/data"
   expect text "default-1:sales/data" == "monthsalescostJan3022Feb4530Mar3828Apr5235May6140"
 
-// Apple and Android draw the shapes inside a single SVG view, so press the
-// plot at the position of March's column on these hosts.
-test "a point is picked by a press on the plot or by the Previous and Next buttons" on ios, android, macos
+// Apple draws the shapes in a single SVG view. Fix the viewport so the
+// tap lands in March's column on any Mac or iOS simulator.
+test "a point is picked by a press on the plot or by the Previous and Next buttons" on ios, macos
+  size 420x900
   tap "demo-library-default"
   clock +700
   expect text "default-1:sales/readout" == " "
