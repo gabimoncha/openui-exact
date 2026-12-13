@@ -1,0 +1,2 @@
+User-agent: *
+Allow: /openui-exact/movie-night/

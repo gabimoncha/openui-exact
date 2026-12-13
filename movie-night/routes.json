@@ -1,0 +1,28 @@
+{
+  "base": "/openui-exact/movie-night/",
+  "routes": [
+    {
+      "name": "home",
+      "pattern": "/",
+      "render": "client",
+      "notfound": false
+    }
+  ],
+  "files": {
+    "markdown.wasm": "markdown-BC7TO35r.wasm",
+    "picker-glue.js": "picker-glue-mSASrLRI.js",
+    "style.css": "style-WIeWBY2p.css",
+    "app.js": "app-BCQywsN4.js",
+    "atoms-yl3Ujgcx.js": "atoms-yl3Ujgcx.js",
+    "canvas-capture-DLxT5UtT.js": "canvas-capture-DLxT5UtT.js",
+    "ext-openui-exact-CdOdXePL.js": "ext-openui-exact-CdOdXePL.js",
+    "fragment-B0uGIYIl.js": "fragment-B0uGIYIl.js",
+    "input-glue-C83OT8Df.js": "input-glue-C83OT8Df.js",
+    "native-B26pZuC9.js": "native-B26pZuC9.js",
+    "runtime-D2GxRPbV.js": "runtime-D2GxRPbV.js",
+    "storage-environment-HUc1Labp.js": "storage-environment-HUc1Labp.js",
+    "symbol-roles-t-avUqIW.js": "symbol-roles-t-avUqIW.js",
+    "ts-body-from-COXtGJEi.js": "ts-body-from-COXtGJEi.js",
+    "ts-stream-CnrTWLTu.js": "ts-stream-CnrTWLTu.js"
+  }
+}
