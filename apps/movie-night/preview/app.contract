@@ -1,0 +1,250 @@
+use OpenUIView, OpenUIAck, kind from "openui-exact/renderer"
+use Choice, prompt, Moods, SeatPlan from "./picker.contract"
+use Poster from "./poster.contract"
+use Ticket from "./ticket.contract"
+
+routes nav
+  home "/"
+
+shape Viewport
+  width: number
+
+shape Showing
+  title: string
+  date: string
+  screen: string
+  time: string
+  total: string
+  ui: OpenUIView
+
+shape Pass
+  reference: string
+
+component App
+  resource device = exactViewport() as shape Viewport
+  derive wide = device.width >= 880
+  state mood = ""
+  state run = 0
+  state step = 0
+  state review = ""
+  state notice = ""
+  // Only a confirmed preview survives reload. Closing a tab clears its pass.
+  state savedMood = "" persist window
+  state savedSeats = "" persist window
+  state reference = "" persist window
+  derive booked = reference != ""
+  derive checkout = review != "" or booked
+  derive message = `show-${run}`
+  resource show = playback(booked ? savedMood : mood, run, booked ? 0 : step) as shape Showing
+  mutation acted as shape OpenUIAck queue refreshes show
+  mutation issued as shape Pass then save
+  derive ready = current(show) and !show.ui.streaming and show.ui.errors.length == 0
+  action recommend(choice: string)
+    mood = choice
+    step = choice == "" ? 0 : 1
+    run = run + 1
+    review = ""
+  action advance
+    step = step + 1
+  task replay when mood != "" and !checkout and show.ui.streaming
+    every(65, advance)
+  action press(id: string)
+    send acted = openuiAct(message, id, kind("press"), "")
+  action edit(id: string, value: string)
+    send acted = openuiAct(message, id, kind("edit"), value)
+  action check(seats: string)
+    if ready and !pending(acted)
+      review = seats
+      notice = ""
+  action change
+    review = ""
+  action confirm
+    if review != "" and !pending(issued)
+      send issued = issue(review)
+  action save
+    match issued
+      case some(pass)
+        savedMood = mood
+        savedSeats = review
+        reference = pass.reference
+      case none
+        notice = "Couldn’t create the demo ticket. Try again or change seats."
+  action reset
+    forget savedMood
+    forget savedSeats
+    forget reference
+    recommend("")
+  view
+    main width="100%"
+      height="100%"
+      background-color="night"
+      color-scheme="dark"
+      accent-color="marquee"
+      scroll width="100%" height="100%"
+        column width="100%" min-height="100%" align-items="center"
+          row width="100%"
+            max-width="76rem"
+            align-items="center"
+            justify-content="space-between"
+            padding=(wide ? "16px 48px" : "4px 16px")
+            box-sizing="border-box"
+            gap=8
+            flex-wrap="wrap"
+            link href="https://gabimoncha.github.io/openui-exact/"
+              testId="playground"
+              padding="12px 0"
+              text "← Playground" color="iris" font="-exact-subheadline"
+            link href="https://github.com/gabimoncha/openui-exact/tree/main/apps/movie-night"
+              padding="12px 0"
+              target="_blank"
+              text "Run on devices ↗" color="iris" font="-exact-subheadline"
+          column flex-grow=1
+            justify-content="center"
+            width="100%"
+            max-width=(wide ? checkout ? "64rem" : "76rem" : checkout ? "29rem" : "36rem")
+            padding=(wide ? "24px 48px 64px" : mood != "" and !checkout ? "12px 12px 24px" : "12px 16px 24px")
+            box-sizing="border-box"
+            if checkout
+              column gap=(wide ? 60 : 20)
+                flex-direction=(wide ? "row" : "column")
+                align-items=(wide ? "center" : "stretch")
+                column gap=16 flex-grow=1 flex-shrink=1 min-width=0
+                  text (booked ? "Your demo ticket" : "Check your seats") color="paper"
+                    font="type.heading"
+                    testId="stage"
+                    role="status"
+                  Ticket(
+                    title=show.title,
+                    date=show.date,
+                    time=show.time,
+                    screen=show.screen,
+                    seats=(booked ? savedSeats : review),
+                    stub=(booked ? `PASS  ${reference}` : `TOTAL  ${show.total}`)
+                  )
+                column width=(wide ? "43%" : "100%") gap=16
+                  if booked
+                    WatchPreview(show=show, seats=savedSeats, reference=reference)
+                    button press=reset testId="again" class=Choice appearance="none"
+                      text "Start over" font="type.choice" color="paper"
+                  else
+                    text "Moon Ticket · Phone preview" color="marquee" font="type.choice"
+                    text "Confirm to see the Watch preview. The ticket stays in this tab and there’s no charge." color="faint"
+                      font="type.detail"
+                    if notice != ""
+                      text notice color="fruit" role="alert"
+                    button press=confirm
+                      testId="confirm"
+                      disabled=pending(issued)
+                      appearance="none"
+                      background-color="marquee"
+                      min-height="control"
+                      padding=14
+                      border-radius=16
+                      box-sizing="border-box"
+                      text "Confirm demo booking" color="ink" font="type.choice"
+                    button press=change
+                      testId="edit"
+                      disabled=pending(issued)
+                      class=Choice
+                      appearance="none"
+                      text "Change seats" color="paper" font="type.choice"
+            else
+              column flex-direction=(wide ? "row" : "column")
+                align-items=(wide ? "center" : "stretch")
+                gap=(wide ? 48 : 16)
+                column width=(wide ? "38%" : "100%") flex-shrink=0 min-width=0 gap=(wide ? 22 : 14)
+                  if wide or mood == ""
+                    row align-items="center" gap=10
+                      view width=16 height=16 background-color="marquee" border-radius=8
+                      text "MOONLIGHT CINEMA" font="type.kicker" color="marquee"
+                    text "Movie Night" role="heading"
+                      aria-level=1
+                      font=(device.width < 355 ? "type.headline" : "type.title")
+                      color="paper"
+                  if mood == ""
+                    Moods(recommend=recommend, sofa=false)
+                  else
+                    column gap=10
+                      flex-direction=(wide ? "column" : "row")
+                      align-items=(wide ? "stretch" : "center")
+                      text prompt(mood) flex-grow=1 flex-shrink=1 font="type.choice" color="iris"
+                      button press=recommend("")
+                        appearance="none"
+                        class=Choice
+                        testId="change"
+                        padding=(wide ? "15px 20px" : "8px 12px")
+                        min-height=(wide ? 56 : 44)
+                        text (wide ? "Choose another film" : "Change") color="paper"
+                          font="type.choice"
+                column flex-grow=1
+                  flex-shrink=1
+                  min-width=0
+                  gap=16
+                  font=(wide ? "-exact-body" : device.width < 355 ? "-exact-title3" : "-exact-subheadline")
+                  if mood == ""
+                    Poster()
+                  else if failed(show) or (!show.ui.streaming and show.ui.errors.length > 0)
+                    text "Couldn’t load the seats. Choose another film to try again." color="fruit"
+                      role="alert"
+                  else if show.ui.message == message
+                    SeatPlan(
+                      ui=show.ui,
+                      ready=ready,
+                      busy=pending(acted),
+                      preview=true,
+                      press=press,
+                      edit=edit,
+                      reserve=check
+                    )
+
+component WatchPreview
+  props
+    show: Showing
+    seats: string
+    reference: string
+  view
+    column align-items="center"
+      text "Apple Watch preview" color="iris" font="type.choice" margin-bottom=8
+      view width="8rem"
+        max-width="60%"
+        height=16
+        background-color="velvet"
+        border-radius="10px 10px 0 0"
+      column width="12.75rem"
+        max-width="94%"
+        min-height="13rem"
+        padding="22px 18px"
+        position="relative"
+        box-sizing="border-box"
+        background-color="-exact-background"
+        border-width=6
+        border-style="solid"
+        border-color="faint"
+        border-radius="3rem"
+        justify-content="center"
+        gap=5
+        testId="watch"
+        view position="absolute"
+          top="23%"
+          right=-12
+          width=7
+          height="2.1rem"
+          background-color="faint"
+          border-radius=4
+        view position="absolute"
+          top="53%"
+          right=-9
+          width=4
+          height="3rem"
+          background-color="faint"
+          border-radius=3
+        text show.title color="marquee" font="-exact-headline"
+        text seats color="paper" font="-exact-large-title"
+        text `${show.screen} · ${show.time}` color="paper" font="-exact-footnote"
+        text show.date color="faint" font="-exact-footnote"
+        text `PASS  ${reference}` color="paper" font="-exact-caption1"
+      view width="8rem"
+        max-width="60%"
+        height=16
+        background-color="velvet"
+        border-radius="0 0 10px 10px"

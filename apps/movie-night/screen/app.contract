@@ -1,5 +1,6 @@
-use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact/renderer"
+use OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact/renderer"
 use Booking, blank from "openui-exact-server/booking"
+use Choice, prompt, Moods, SeatPlan from "./picker.contract"
 use Poster from "./poster.contract"
 
 routes nav
@@ -11,17 +12,6 @@ shape Page
 shape Viewport
   width: number
   pointer: string
-
-fn prompt(mood: string): string = mood == "space" ? "Take me to space" : mood == "comedy" ? "Make me laugh" : "Find me a mystery"
-
-style Choice
-  background-color="lounge" border-radius=16 min-height="control" box-sizing="border-box" padding="15px 20px"
-  :hover
-    background-color="velvet"
-  :focus-visible
-    outline="3px solid var(--marquee)" outline-offset=3
-  :active
-    -exact-press-scale=0.98
 
 component App
   resource page = exactPage() as shape Page
@@ -42,11 +32,6 @@ component App
   mutation acted as shape OpenUIAck queue refreshes ui
   mutation result as shape Booking then receive
   derive ready = stream.done and current(ui) and !ui.streaming and ui.errors.length == 0
-  derive picked = ui.state.filter(s => s.value == "true").map(s => s.name.slice(1))
-  derive seats = picked.join(" ")
-  // The box office offers one adjacent pair per row. It rechecks both seat
-  // numbers against the available pairs when it receives the hold request.
-  derive together = picked.length == 2 and seats.slice(0, 1) == seats.slice(3, 4)
   action recommend(choice: string)
     if !pending(result)
       mood = choice
@@ -58,8 +43,8 @@ component App
   action edit(id: string, value: string)
     if !pending(result)
       send acted = openuiAct(message, id, kind("edit"), value)
-  action reserve
-    if ready and together and !pending(acted) and !pending(result)
+  action reserve(seats: string)
+    if ready and !pending(acted) and !pending(result)
       send result = hold(mood, seats)
   action check
     if held and !pending(result)
@@ -98,20 +83,7 @@ component App
               if wide or mood == ""
                 text "Movie Night" role="heading" aria-level=1 font="type.title" color="paper"
               if mood == ""
-                text "What are you in the mood for?" font="type.detail" color="faint"
-                column gap=(sofa ? 24 : 14) focusGuide="auto"
-                  for choice in ["space", "comedy", "mystery"] key=choice
-                    button press=recommend(choice)
-                      testId=`ask-${choice}`
-                      appearance="none"
-                      class=Choice
-                      row align-items="center" gap=10
-                        text prompt(choice) flex=1
-                          min-width=0
-                          color="paper"
-                          font="type.choice"
-                          text-align="left"
-                        text "→" aria-hidden=true font="type.choice" color="marquee"
+                Moods(recommend=recommend, sofa=sofa)
               else if held or booked
                 text reservation.title font="type.heading" color="paper"
                 column gap=10
@@ -169,24 +141,14 @@ component App
                   text "Try again" color="paper"
               else
                 if ui.message == message
-                  OpenUIRenderer(ui=ui, press=press, edit=edit)
-                if !ready
-                  text "Finding seats…" color="iris" testId="streaming"
-                else if ui.svg.length > 0
-                  if together
-                    button press=reserve
-                      testId="reserve"
-                      appearance="none"
-                      padding=16
-                      border-radius=16
-                      min-height="control"
-                      box-sizing="border-box"
-                      background-color="marquee"
-                      text (pending(result) ? "Holding seats…" : `Hold ${seats} together`) font="type.choice"
-                        color="ink"
-                  else
-                    text (picked.length == 0 ? "Choose two seats together." : picked.length == 1 ? `${seats} selected. Pick the seat beside it.` : "Different rows. Deselect one and pick a neighbour.") color="iris"
-                      font="type.detail"
-                      testId="hint"
+                  SeatPlan(
+                    ui=ui,
+                    ready=ready,
+                    busy=pending(result),
+                    preview=false,
+                    press=press,
+                    edit=edit,
+                    reserve=reserve
+                  )
               if notice != ""
                 text notice color="fruit" testId="notice" role="alert"

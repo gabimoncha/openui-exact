@@ -34,6 +34,8 @@
     "apps/demo/e2e/**/*.ts",
     "apps/movie-night/*.ts",
     "movie.e2e.config.ts",
+    "pages.e2e.config.ts",
+    "docs/*.e2e.ts",
     "apps/demo/frames/**/*.ts",
     "apps/demo/frames/**/*.mts",
     "e2e.config.ts"

@@ -130,6 +130,69 @@ aside {
 .primary:hover {
   background: #1239ae;
 }
+.movie {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.4vw, 20px);
+  margin-top: 28px;
+  padding-left: 14px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #151226;
+  color: #d4c7ff;
+  font-size: 15px;
+  line-height: 1.4;
+  text-decoration: none;
+}
+.movie img {
+  width: clamp(66px, 7vw, 90px);
+  height: auto;
+}
+.movie strong {
+  display: block;
+  color: #fff1d6;
+  font-size: 21px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  margin-bottom: 4px;
+}
+.movie > span:first-of-type {
+  text-wrap: balance;
+  padding: 18px 0;
+  flex: 1;
+}
+.movie .stub {
+  position: relative;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: clamp(42px, 4vw, 56px);
+  border-left: 2px dashed #716493;
+  color: #ffce6b;
+  font-size: 25px;
+}
+.stub::before,
+.stub::after {
+  content: '';
+  position: absolute;
+  left: -9px;
+  width: 16px;
+  height: 16px;
+  background: var(--paper);
+  border-radius: 50%;
+}
+.stub::before {
+  top: -8px;
+}
+.stub::after {
+  bottom: -8px;
+}
+.movie:hover .stub,
+.movie:focus-visible .stub {
+  background: #ffce6b;
+  color: #211a37;
+}
 .demo {
   grid-column: 2;
   grid-row: 1 / 3;
@@ -216,6 +279,13 @@ footer {
   }
 }
 @media (max-width: 520px) {
+  .movie {
+    margin-top: 20px;
+    font-size: 14px;
+  }
+  .movie strong {
+    font-size: 19px;
+  }
   header nav {
     flex-wrap: wrap;
   }

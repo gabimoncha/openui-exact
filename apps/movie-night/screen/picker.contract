@@ -1,0 +1,69 @@
+use OpenUIRenderer, OpenUIView from "openui-exact/renderer"
+
+fn prompt(mood: string): string = mood == "space" ? "Take me to space" : mood == "comedy" ? "Make me laugh" : "Find me a mystery"
+
+style Choice
+  background-color="lounge" border-radius=16 min-height="control" box-sizing="border-box" padding="15px 20px"
+  :hover
+    background-color="velvet"
+  :focus-visible
+    outline="3px solid var(--marquee)" outline-offset=3
+  :active
+    -exact-press-scale=0.98
+
+component Moods
+  props
+    recommend: action
+    sofa: bool
+  view
+    text "What are you in the mood for?" font="type.detail" color="faint"
+    column gap=(sofa ? 24 : 14) focusGuide="auto"
+      for choice in ["space", "comedy", "mystery"] key=choice
+        button press=recommend(choice)
+          testId=`ask-${choice}`
+          appearance="none"
+          class=Choice
+          row align-items="center" gap=10
+            text prompt(choice) flex=1
+              min-width=0
+              color="paper"
+              font="type.choice"
+              text-align="left"
+            text "→" aria-hidden=true font="type.choice" color="marquee"
+
+component SeatPlan
+  props
+    ui: OpenUIView
+    ready: bool
+    busy: bool
+    preview: bool
+    press: action
+    edit: action
+    reserve: action
+  derive picked = ui.state.filter(s => s.value == "true").map(s => s.name.slice(1))
+  derive seats = picked.join(" ")
+  // The box office offers one adjacent pair per row. It rechecks both seat
+  // numbers against the available pairs when it receives the hold request.
+  derive together = picked.length == 2 and seats.slice(0, 1) == seats.slice(3, 4)
+  view
+    OpenUIRenderer(ui=ui, press=press, edit=edit)
+    if !ready
+      text "Finding seats…" color="iris" testId="streaming"
+    else if ui.svg.length > 0
+      if together
+        button press=reserve(seats)
+          disabled=busy
+          testId="reserve"
+          appearance="none"
+          padding=16
+          border-radius=16
+          min-height="control"
+          box-sizing="border-box"
+          background-color="marquee"
+          text (preview ? `Review ${seats}` : busy ? "Holding seats…" : `Hold ${seats} together`) font="type.choice"
+            color="ink"
+      else
+        text (picked.length == 0 ? "Choose two seats together." : picked.length == 1 ? `${seats} selected. Pick the seat beside it.` : "Different rows. Deselect one and pick a neighbour.") color="iris"
+          font="type.detail"
+          testId="hint"
+          role="status"

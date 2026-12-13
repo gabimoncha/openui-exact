@@ -1,0 +1,6 @@
+{
+  "name": "Movie Night · OpenUI for expo/exact",
+  "forma": "../screen/app.forma",
+  "app": { "id": "dev.openui.movienight.preview", "name": "Movie Night" },
+  "host": { "web": { "base": "/openui-exact/movie-night/" } }
+}

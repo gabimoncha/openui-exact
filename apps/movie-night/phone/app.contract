@@ -1,3 +1,4 @@
+use Ticket from "./ticket.contract"
 use Booking, blank from "openui-exact-server/booking"
 
 routes nav
@@ -149,27 +150,3 @@ component App
                   text "Show saved ticket" color="iris"
             if notice != ""
               text notice color="fruit" role="alert" testId="error"
-
-component Ticket
-  props
-    title: string
-    date: string
-    time: string
-    screen: string
-    seats: string
-    stub: string
-  view
-    column background-color="paper" border-radius=24 testId="ticket"
-      column padding=24 gap=10
-        text "MOONLIGHT   /   ADMIT TWO" font="type.kicker" color="shadowInk"
-        text title font="type.headline" role="heading" aria-level=1 color="ink" testId="film"
-        text `${date}  ·  ${time}` font="-exact-headline" color="shadowInk" testId="showtime"
-        text screen color="ink"
-        text seats font="type.seat" color="ink" testId="seats"
-      row align-items="center" gap=6
-        view width=24 height=24 margin-left=-12 background-color="night" border-radius=12
-        for dash in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] key=dash
-          view flex=1 height=2 background-color="faint"
-        view width=24 height=24 margin-right=-12 background-color="night" border-radius=12
-      column padding="12px 24px 24px"
-        text stub font="type.serial" color="ink" testId="stub"

@@ -8,6 +8,8 @@
 
 ## Try it in your browser
 
+[Try Movie Night](https://gabimoncha.github.io/openui-exact/movie-night/). Choose **Take me to space**, tap **B4** and **B5** in the seating plan, then confirm the demo booking. The phone ticket and Apple Watch preview show the same pass in one tab.
+
 The playground replays recorded replies through the real renderer. You need no account, API key or build. Choose **View OpenUI Lang** and **Replay** to watch the source arrive in chunks.
 
 | Example  | Try this                               | What changes                                                                    |
@@ -96,7 +98,7 @@ Without a warm `~/.cargo`, `setup:web` also installs Exact's pinned Rust toolcha
 
 ### Movie Night on TV, phone and Watch
 
-After setup, run `bun run movie` and open [Movie Night](http://127.0.0.1:4360/). Choose **Take me to space**, select **B4** and **B5** in the streamed seating plan, then hold the pair. Open **Moon Ticket** in a second tab, enter the four digits and confirm. The first tab updates when the booking goes through.
+The [browser preview](https://gabimoncha.github.io/openui-exact/movie-night/) runs in one tab. To try the handoff between devices, run `bun run movie` after setup and open [Movie Night](http://127.0.0.1:4360/). Choose a film, select two seats together and hold the pair. Open **Moon Ticket** in a second tab, enter the four digits and confirm. The first tab updates when the booking goes through.
 
 The [Movie Night guide](apps/movie-night/README.md) covers the Apple TV and Google TV remotes, the iPhone app and its offline Apple Watch ticket. The local box office uses three fictional films. It needs no model key or payment.
 
@@ -291,6 +293,6 @@ For quick feedback while editing, run `bun run check:fast` and `bun run test:fas
 
 ### Build the static docs and playground
 
-After `bun run setup:web`, run `bun run pages:build`. Serve `dist` with a static file server and open `/openui-exact/`. GitHub Pages serves `dist/openui-exact` at that path. The [playground](docs/playground) uses the package visitors download. It replays one recorded chunk every 80 ms and handles actions locally.
+After `bun run setup:web`, run `bun run pages:build`. Serve `dist` with a static file server and open `/openui-exact/`. GitHub Pages serves `dist/openui-exact` at that path. Both the [playground](docs/playground) and [Movie Night](apps/movie-night/preview) use the package visitors download. Run `bun run test:pages` to test the built site in a browser.
 
 The [Fumadocs reader](docs/reader) builds static HTML and a local search index from the Markdown guides. Its dependencies install separately. For a docs-only update, pass a directory of released archives to `bun run pages:build <directory>` to keep those downloads and build the playground against the current release.

@@ -2,6 +2,12 @@
 
 Pick a film with a TV remote, choose two seats in an OpenUI reply and confirm on a phone. An iPhone can also send the ticket to a paired Apple Watch.
 
+## Try it in one tab
+
+Open [Movie Night on GitHub Pages](https://gabimoncha.github.io/openui-exact/movie-night/). Choose **Take me to space**, select **B4** and **B5** and review the $48 total. Use **Change seats** to edit the pair or **Confirm demo booking** to preview the ticket on a phone and watch. Reload to see the same pass. **Start over** clears it.
+
+The [preview](preview/app.contract) replays the box office’s OpenUI programs in your browser. Each tab has its own seats. There’s no payment, account or device pairing. Run the local version below for shared seat availability, four-digit codes and real device handoff.
+
 ## Try it in two tabs
 
 Run [setup](../../README.md#run-the-demo-locally) once. Run the following from the repository root.
@@ -30,7 +36,7 @@ bun run movie -- phone ios --watchos --no-install
 - **Google TV** — Install the APK on an ARM64 TV emulator. Forward the emulator's port 4360 to the host with `adb -s <emulator-serial> reverse tcp:4360 tcp:4360`. Use the D-pad and Select.
 - **iPhone and Apple Watch** — Use a paired simulator set. Install Moon Ticket on the iPhone and the nested `Watch/Moon Ticket.app` on the Watch. Open Moon Ticket on the iPhone first, then on the Watch. Enter the TV code on the iPhone, confirm and wait for the same pass reference on the Watch. If the Watch opened before the phone registered its companion, reopen the Watch app once. After syncing, the Watch can reopen the ticket with the phone and server offline.
 
-The browser version saves to browser storage. Only the native iPhone app syncs with Apple Watch.
+Only the native iPhone app syncs with Apple Watch.
 
 ## What runs where
 

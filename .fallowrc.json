@@ -3,6 +3,7 @@
   "supportEntry": [
     "packages/openui-exact/web/index.js",
     "docs/playground/app.ts",
+    "docs/*.e2e.ts",
     "docs/reader/build.tsx",
     "docs/reader/client.tsx",
     "docs/reader/reader.css",
@@ -17,12 +18,14 @@
     "apps/movie-night/*/app.ts",
     "apps/movie-night/*.e2e.ts",
     "movie.e2e.config.ts",
+    "pages.e2e.config.ts",
     "apps/terminal/checks.ts",
     "e2e.config.ts",
     "tools/check-links.ts",
     "tools/check-telemetry.ts",
     "tools/e2e.ts",
     "tools/pages.ts",
+    "tools/serve-pages.ts",
     "**/*.test.ts"
   ],
   "ignorePatterns": ["vendor/**", "packages/openui-exact/vendor/**", "**/dist/**", "apps/demo/exact.mjs"],

@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 90 82">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#503489" />
+      <stop offset=".54" stop-color="#ff8579" />
+      <stop offset="1" stop-color="#ffce6b" />
+    </linearGradient>
+    <linearGradient id="plush" x2="0" y2="1">
+      <stop stop-color="#ff9274" />
+      <stop offset=".2" stop-color="#cd4b62" />
+      <stop offset="1" stop-color="#63234a" />
+    </linearGradient>
+  </defs>
+  <path d="M1 8Q45 -3 89 8V62Q45 55 1 62Z" fill="url(#sky)" />
+  <circle cx="48" cy="31" r="15" fill="#ffde91" />
+  <path d="M34 35h28m-26 4h24m-20 4h16" stroke="#ff996d" stroke-width="1.5" />
+  <path d="M1 33L16 29L44 45L61 40L74 33L89 34V50H1Z" fill="#674697" />
+  <path d="M1 44H89V62Q45 55 1 62Z" fill="#ff9e7a" />
+  <path d="M38 46h19m-13 3h7m-12 3h9m-3 3h8" stroke="#ffedb9" stroke-linecap="round" />
+  <path d="M1 36L24 45L32 51L19 51L35 59L1 62ZM89 33L62 47L77 48L58 59L89 62Z" fill="#322352" />
+  <path d="M17 11l1 4 4 1-4 1-1 4-1-4-4-1 4-1zM72 18l1 3 3 1-3 1-1 3-1-3-3-1 3-1zM58 15l16-7-15 8z" fill="#fff1d6" />
+  <path d="M1 65Q45 58 89 65" stroke="#bc98f7" fill="none" />
+  <g stroke="#151226" stroke-width="2">
+    <rect x="2" y="65" width="21" height="16" rx="5" fill="#473462" />
+    <rect x="67" y="65" width="21" height="16" rx="5" fill="#473462" />
+    <rect x="21" y="60" width="24" height="21" rx="6" fill="url(#plush)" />
+    <rect x="45" y="60" width="24" height="21" rx="6" fill="url(#plush)" />
+  </g>
+  <path d="M26 65Q27 63 35 63M50 65Q51 63 59 63" stroke="#ffc79c" stroke-linecap="round" fill="none" />
+</svg>
