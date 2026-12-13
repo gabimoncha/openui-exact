@@ -33,6 +33,7 @@
     "apps/demo/tools/**/*.ts",
     "apps/demo/e2e/**/*.ts",
     "apps/movie-night/*.ts",
+    "experiments/exact3-mobile/*.test.ts",
     "movie.e2e.config.ts",
     "pages.e2e.config.ts",
     "docs/*.e2e.ts",

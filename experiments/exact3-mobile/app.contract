@@ -1,0 +1,222 @@
+style Secondary:
+  background-color="lounge"
+  appearance="none"
+  border-radius=16
+  min-height=54
+  padding="12px 20px"
+  box-sizing="border-box"
+
+style Primary:
+  background-color="marquee"
+  appearance="none"
+  border-radius=16
+  min-height=56
+  padding="12px 16px"
+  box-sizing="border-box"
+
+fn prompt(mood: string) -> string:
+  mood == "space" ? "Take me to space" : mood == "comedy" ? "Make me laugh" : "Find me a mystery"
+
+type Chair = { name: string, available: bool }
+type Row = { letter: string, seats: Chair[8] }
+type MovieFrame = { title: string, pitch: string, showing: string, ticket: string, rows: Row[4] }
+type SeatChange = { bindings: string[6], active: string[2], pair: string, total: string }
+
+component MovieNight:
+  state mood = ""
+  state frame = 0
+  state bindings: string[6] = []
+  state active: string[2] = []
+  state pair = ""
+  state total = ""
+  state review = false
+  state booked = false
+  resource show = movie(mood, frame) when mood != "" as shape MovieFrame else empty()
+  mutation picked as shape SeatChange then apply
+  action recommend(choice: string):
+    mood = choice
+    frame = 0
+    bindings = []
+    active = []
+    pair = ""
+    total = ""
+    review = false
+    booked = false
+  action advance:
+    if frame < 2:
+      frame = frame + 1
+  task replay when mood != "" && frame < 2:
+    every(320, advance)
+  action choose(name: string):
+    if frame == 2 && !pending(show) && !pending(picked) && !review:
+      send picked = pick(mood, bindings, name)
+  action apply:
+    match picked:
+      case some(value):
+        bindings = value.bindings
+        active = value.active
+        pair = value.pair
+        total = value.total
+      case none:
+        pair = ""
+  action check:
+    if pair != "" && !pending(picked):
+      review = true
+  action change:
+    review = false
+  action confirm:
+    if review && pair != "":
+      booked = true
+  view:
+    main(
+      viewport-fit="cover", width="100%", height="100%", box-sizing="border-box",
+      background-color="night", color="paper",
+      padding-top="env(safe-area-inset-top)", padding-right="env(safe-area-inset-right)",
+      padding-bottom="env(safe-area-inset-bottom)", padding-left="env(safe-area-inset-left)"
+    ):
+      scroll width="100%" height="100%":
+        column width="100%" min-height="100%" align-items="center" justify-content="center":
+          column width="100%" max-width="30rem" padding="28px 18px" box-sizing="border-box" gap=20:
+            if mood == "":
+              image "assets/cinema.png" width="100%"
+                height=240
+                object-fit="contain"
+                aria-hidden=true
+              column gap=6:
+                text "Movie Night" color="paper" font-size=44 font-weight=800 testId="title"
+                text "What are you in the mood for?" color="iris" font-size=18
+              column gap=12:
+                for choice in ["space", "comedy", "mystery"] key=choice:
+                  button press=recommend(choice) class=Secondary testId=`ask-${choice}`:
+                    row align-items="center" width="100%":
+                      text prompt(choice) flex=1
+                        color="paper"
+                        font-size=18
+                        font-weight=600
+                        text-align="left"
+                      text "→" aria-hidden=true font-size=23 color="marquee"
+            elif review:
+              text (booked ? "Your demo ticket" : "Check your seats") color="paper"
+                font-size=30
+                font-weight=750
+                testId="stage"
+              column background-color="paper" border-radius=24 testId="ticket":
+                column padding=24 gap=12:
+                  text "Moonlight Cinema" color="ticketInk" font-size=16 font-weight=600
+                  text show.title color="ink" font-size=34 font-weight=800
+                  text show.ticket color="ink" font-size=16
+                  text pair color="ink" font-weight=800 font-size=38 testId="seats"
+                row align-items="center" gap=6:
+                  view width=24 height=24 margin-left=-12 background-color="night" border-radius=12
+                  for dash in range(12) key=dash:
+                    view flex=1 height=2 background-color="faint"
+                  view width=24 height=24 margin-right=-12 background-color="night" border-radius=12
+                row padding="12px 24px 24px" align-items="center":
+                  text (booked ? "Admit two" : "Two tickets") color="ink"
+                    font-size=18
+                    font-weight=600
+                    flex=1
+                  text total color="ink" font-size=22 font-weight=700 testId="price"
+              if booked:
+                button press=recommend("") class=Secondary testId="again":
+                  text "Start over" color="paper"
+                    font-size=18
+                    font-weight=600
+                    text-align="center"
+                    width="100%"
+              else:
+                text "This is a demo. No payment or reservation will be made." color="iris"
+                  font-size=16
+                column gap=12:
+                  button press=confirm class=Primary testId="confirm":
+                    text "Confirm demo booking" color="ink"
+                      font-size=18
+                      font-weight=700
+                      text-align="center"
+                      width="100%"
+                  button press=change class=Secondary testId="edit":
+                    text "Change seats" color="paper"
+                      font-size=18
+                      font-weight=600
+                      text-align="center"
+                      width="100%"
+            else:
+              // Reserve the auditorium's space so the title stays put during replay.
+              column gap=20 min-height="34.5rem":
+                row align-items="center" gap=12:
+                  text prompt(mood) color="iris" font-size=17 font-weight=600 flex=1
+                  button press=recommend("") disabled=pending(picked) class=Secondary min-height=44 padding="8px 14px" testId="change":
+                    text "Change" color="paper" font-weight=600 font-size=16
+                if failed(show):
+                  text "Couldn’t load the seats. Choose another film." color="paper" role="alert"
+                else:
+                  column gap=10:
+                    text show.title font-size=36 font-weight=800 color="paper" testId="film"
+                    if show.pitch != "":
+                      text show.pitch color="paper" font-size=18
+                      text show.showing color="iris" font-size=16
+                  if frame < 2 || pending(show) || show.rows.length == 0:
+                    text "Finding seats…" color="marquee" testId="streaming"
+                  else:
+                    column gap=12:
+                      column align-items="center" position="relative" height=40:
+                        image "assets/screen.png" width="92%"
+                          height=40
+                          object-fit="fill"
+                          aria-hidden=true
+                        text "Screen" color="marquee"
+                          font-size=14
+                          font-weight=600
+                          position="absolute"
+                          top=13
+                      column:
+                        for line in show.rows key=line.letter:
+                          row align-items="center":
+                            for seat in line.seats key=seat.name:
+                              Seat(
+                                chair=seat,
+                                checked=active.includes(seat.name),
+                                full=(active.length == 2),
+                                busy=pending(picked),
+                                choose=choose
+                              )
+                    if failed(picked):
+                      text "Couldn’t update your seats. Pick again." color="paper" role="alert"
+                    elif pair != "":
+                      button press=check class=Primary disabled=pending(picked) testId="reserve":
+                        text `Review ${pair}   ·   ${total}` color="ink"
+                          font-size=18
+                          font-weight=700
+                          text-align="center"
+                          width="100%"
+                    else:
+                      text (active.length == 0 ? "Choose two seats together." : active.length == 1 ? `${active.join("")} selected. Pick the seat beside it.` : "Different rows. Deselect one and pick a neighbour.") role="status"
+                        testId="hint"
+                        min-height=56
+                        color="iris"
+                        font-size=17
+
+component Seat:
+  props:
+    chair: Chair
+    checked: bool
+    full: bool
+    busy: bool
+    choose: action
+  view:
+    if chair.available:
+      button(
+        press=choose(chair.name), testId=`seat-${chair.name}`, appearance="none",
+        disabled=(busy || (full && !checked)), aria-label=`Seat ${chair.name}`,
+        aria-pressed=checked, opacity=(full && !checked ? 0.6 : 1), flex=1, height=50,
+        padding="4px 2px", box-sizing="border-box"
+      ):
+        column border-radius=10 background-color=(checked ? "pickedEdge" : "freeEdge") width="100%" height=36:
+          column border-radius=10 background-color=(checked ? "marquee" : "free") align-items="center" justify-content="center" height=32:
+            text (checked ? `✓${chair.name}` : chair.name) color="ink"
+              font-size=(checked ? 13 : 15)
+              font-weight=700
+    else:
+      column flex=1 height=50 padding="4px 2px" justify-content="center" box-sizing="border-box" aria-hidden=true:
+        column height=36 border-radius=10 background-color="soldEdge":
+          view height=32 border-radius=10 background-color="sold"
