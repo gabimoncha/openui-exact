@@ -1,0 +1,27 @@
+[
+  {
+    "command": "wait",
+    "input": { "kind": "selector", "selector": "label=\"Charts\" focused=true", "timeoutMs": 3000 }
+  },
+  { "command": "tv-remote", "input": { "button": "select" } },
+  { "command": "wait", "input": { "kind": "text", "text": "nodes, done" } },
+  { "command": "tv-remote", "input": { "button": "right" } },
+  { "command": "tv-remote", "input": { "button": "down" } },
+  { "command": "tv-remote", "input": { "button": "right" } },
+  { "command": "tv-remote", "input": { "button": "select" } },
+  { "command": "wait", "input": { "kind": "text", "text": "Jan: Visits 8200" } },
+  { "command": "tv-remote", "input": { "button": "select" } },
+  { "command": "wait", "input": { "kind": "text", "text": "Feb: Visits 9600" } },
+  { "command": "tv-remote", "input": { "button": "right" } },
+  { "command": "tv-remote", "input": { "button": "select" } },
+  { "command": "wait", "input": { "kind": "text", "text": "Hide data" } },
+  { "command": "wait", "input": { "kind": "text", "text": "13.8k" } },
+  { "command": "tv-remote", "input": { "button": "select" } },
+  { "command": "wait", "input": { "absent": "text=\"13.8k\"", "timeoutMs": 3000 } },
+  { "command": "tv-remote", "input": { "button": "left" } },
+  { "command": "tv-remote", "input": { "button": "left" } },
+  { "command": "tv-remote", "input": { "button": "select" } },
+  { "command": "wait", "input": { "kind": "text", "text": "Jan: Visits 8200" } },
+  { "command": "tv-remote", "input": { "button": "select" } },
+  { "command": "wait", "input": { "kind": "text", "text": "Jun: Visits 13.8k" } }
+]

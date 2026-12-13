@@ -152,8 +152,15 @@ bun run heavy -- bun apps/demo/exact.mjs android --abis arm64-v8a --no-install
 Install the printed app bundle or APK on the corresponding simulator. Browse with Up and Down, press Select to play a recording, then move right to the reply. Try these checks with the remote.
 
 - **Airport** — Choose Train and Jamaica. The transfer and 5:50 pm arrival stay selected through Zoom in and Fit. On tvOS, use the buttons below the map so the arrow keys stay available for navigation.
+- **Charts** — On Visits by month, press Next point once for January (8,200 visits) and again for February (9,600). Open Data with one press, check all six months, then close it. Previous point should return to January.
 - **Race** — Choose Pit now to put Orange first. One press of Pause should stop both cars. Resume should restart them from the same positions.
 - **Festival** — Add Ember to see a 30-minute overlap. Remove Aster to clear it.
+
+To repeat the [Apple TV chart test](apps/demo/tests/tvos-charts.json) with [agent-device](https://github.com/callstack/agent-device), open the demo in a fresh tvOS simulator session named `tv`. Focus **Charts** in the sidebar without pressing Select, then run this from the repo root.
+
+```sh
+bun run heavy -- agent-device --session tv batch --steps-file apps/demo/tests/tvos-charts.json --on-error stop
+```
 
 ### Windows and Linux
 

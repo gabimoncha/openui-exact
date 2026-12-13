@@ -10,6 +10,7 @@
 // Previous and Next buttons, shows it in a status line a screen reader
 // announces; the Data button shows every value as a table.
 use UINode, OpenUIView, ChartProps from "../../shapes.contract"
+use RemoteButton from "../core/RemoteButton.contract"
 use TargetPage, tapTarget from "../core/target.contract"
 
 fn pct(v: number): string = `${v}%`
@@ -69,6 +70,7 @@ component ChartBody
     n: UINode
     c: ChartProps
   resource page = exactPage() as shape TargetPage
+  derive tv = page.platform == "tvos"
   state active = -1
   state data = false
   action peek(i: number, over: bool)
@@ -82,36 +84,58 @@ component ChartBody
   view
     column gap=8
       // Wraps at large text sizes, the readout taking its own line.
-      row align-items="center" gap=4 flex-wrap="wrap"
-        button press=step(-1)
-          aria-label="Previous point"
-          testId=`${n.testId}/prev`
-          buttonStyle="borderless"
-          min-width=tapTarget(page.platform)
-          min-height=tapTarget(page.platform)
-          text "‹"
+      row align-items="center" gap=(tv ? 16 : 4) flex-wrap="wrap"
+        if tv
+          RemoteButton(
+            title="Previous point",
+            testId=`${n.testId}/prev`,
+            disabled=false,
+            activate=step(-1)
+          )
+        else
+          button press=step(-1)
+            aria-label="Previous point"
+            testId=`${n.testId}/prev`
+            buttonStyle="borderless"
+            min-width=tapTarget(page.platform)
+            min-height=tapTarget(page.platform)
+            text "‹"
         // A space keeps the line's height while no point is picked.
         text (active < 0 ? " " : said(c, active)) role="status"
           testId=`${n.testId}/readout`
           flex-grow=1
           flex-basis="8rem"
           min-width=0
-          font="-exact-footnote"
+          font-size=(tv ? "-exact-title2" : "-exact-footnote")
           color="-exact-secondary-label"
           font-variant-numeric="tabular-nums"
-        button press=step(1)
-          aria-label="Next point"
-          testId=`${n.testId}/next`
-          buttonStyle="borderless"
-          min-width=tapTarget(page.platform)
-          min-height=tapTarget(page.platform)
-          text "›"
-        button press=toggleData
-          aria-expanded=data
-          testId=`${n.testId}/data-toggle`
-          buttonStyle="borderless"
-          min-height=tapTarget(page.platform)
-          text "Data"
+        if tv
+          RemoteButton(
+            title="Next point",
+            testId=`${n.testId}/next`,
+            disabled=false,
+            activate=step(1)
+          )
+          RemoteButton(
+            title=(data ? "Hide data" : "Data"),
+            testId=`${n.testId}/data-toggle`,
+            disabled=false,
+            activate=toggleData
+          )
+        else
+          button press=step(1)
+            aria-label="Next point"
+            testId=`${n.testId}/next`
+            buttonStyle="borderless"
+            min-width=tapTarget(page.platform)
+            min-height=tapTarget(page.platform)
+            text "›"
+          button press=toggleData
+            aria-expanded=data
+            testId=`${n.testId}/data-toggle`
+            buttonStyle="borderless"
+            min-height=tapTarget(page.platform)
+            text "Data"
       if c.kind == "pie" or c.kind == "donut"
         row flex-wrap="wrap" align-items="center" justify-content="center" gap=16
           svg testId=`${n.testId}/plot`
