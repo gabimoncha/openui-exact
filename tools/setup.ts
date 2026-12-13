@@ -24,7 +24,7 @@
 // Steps 4 and 5 can build Rust, so they run under the heavy lock.
 import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { DEMO, ROOT, run } from './exact.ts';
+import { DEMO, PACKAGE, ROOT, linkWorkspace, run } from './exact.ts';
 import { runHeld } from './heavy-lock.ts';
 import { ensureExact, reinstallExact } from './pin-exact.ts';
 
@@ -47,12 +47,7 @@ const step = (name: string) => console.log(`\n== ${name} (${((performance.now() 
 step('packages');
 run([process.execPath, 'install', ...(existsSync(resolve(ROOT, 'bun.lock')) ? ['--frozen-lockfile'] : [])]);
 
-// Exact's native build records package inputs relative to the app or the resolved dependency.
-const renderer = resolve(DEMO, 'node_modules/openui-exact');
-if (!existsSync(renderer)) {
-  mkdirSync(dirname(renderer), { recursive: true });
-  symlinkSync(resolve(ROOT, 'packages/openui-exact'), renderer, 'junction');
-}
+linkWorkspace(DEMO, 'openui-exact', PACKAGE);
 
 if (!process.env.GITHUB_ACTIONS) {
   step("poly's engine components and the git hooks");

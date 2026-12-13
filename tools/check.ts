@@ -46,7 +46,7 @@ import { web as webPackage } from '../packages/openui-exact/exact.json';
 import { LibrarySpecSchema } from '../packages/openui-exact/src/wire/library-spec.ts';
 import { parseRecording } from '../packages/openui-exact/src/wire/recording.ts';
 import { formatContracts } from './contract-fmt.ts';
-import { DEMO, PACKAGE, PIN, ROOT, TERMINAL, contractSources, exactRustChannel, git } from './exact.ts';
+import { DEMO, PACKAGE, PIN, ROOT, TERMINAL, contractSources, exactRustChannel, git, movieApp } from './exact.ts';
 import { type ContractShape, parseContract } from './gen-seam.ts';
 import { withLock } from './heavy-lock.ts';
 import { lintFile, lintRecordings } from './oui-lint.ts';
@@ -113,8 +113,9 @@ function parseContractDiags(out: string): ContractDiag[] | null {
  * Compiles `app.contract` and fails on any error or any non-zod warning.
  * It can build Exact's compiler on a cold checkout.
  */
-function contractBuild(cwd: string): Promise<Result> {
+function contractBuild(directory: string | (() => string)): Promise<Result> {
   return withLock('contract build (check)', () => {
+    const cwd = typeof directory === 'string' ? directory : directory();
     const result = spawn([bun, resolve(cwd, 'exact.mjs'), 'contract', 'build', 'app.contract', '--json'], cwd);
     const diags = parseContractDiags(result.out);
     if (!diags) return { ok: false, out: result.out };
@@ -491,10 +492,7 @@ async function cyclesCheck(): Promise<Result> {
 
 /** Contract tests drive with `clock`, never `sleep()`. */
 async function noSleepCheck(): Promise<Result> {
-  const testFiles = [
-    resolve(DEMO, 'app.test.contract'),
-    ...(await files('tests/*.test.contract', DEMO)).map((f) => resolve(DEMO, f)),
-  ].sort();
+  const testFiles = contractSources().filter((file) => file.endsWith('.test.contract'));
   const hits: string[] = [];
   for (const file of testFiles) {
     const lines = (await Bun.file(file).text()).split('\n');
@@ -535,6 +533,8 @@ const stepMap = new Map<string, () => Result | Promise<Result>>([
   ['build', () => withLock('build renderer', () => spawn([bun, 'run', 'build']))],
   ['telemetry', () => spawnAsync([bun, 'tools/check-telemetry.ts'])],
   ['contract', () => contractBuild(DEMO)],
+  ['movie-screen', () => contractBuild(() => movieApp('screen'))],
+  ['movie-phone', () => contractBuild(() => movieApp('phone'))],
   ['contract-frames', contractFrames],
   ['contract-terminal', () => terminalBuild()],
   ['cargo-terminal', cargoTerminal],
@@ -543,7 +543,14 @@ const stepMap = new Map<string, () => Result | Promise<Result>>([
   [
     'no-tells',
     () =>
-      spawnAsync([bun, resolve(exact, 'scripts/no-tells.mjs'), PACKAGE, DEMO, resolve(TERMINAL, 'terminal.contract')]),
+      spawnAsync([
+        bun,
+        resolve(exact, 'scripts/no-tells.mjs'),
+        PACKAGE,
+        DEMO,
+        resolve(ROOT, 'apps/movie-night'),
+        resolve(TERMINAL, 'terminal.contract'),
+      ]),
   ],
   ['oui-lint', ouiLint],
   ['wire', wire],
@@ -630,6 +637,8 @@ const heavy = fast
   : [
       ...(runPack ? ['pack'] : ['build']),
       'contract',
+      'movie-screen',
+      'movie-phone',
       'contract-frames',
       'size',
       'contract-terminal',

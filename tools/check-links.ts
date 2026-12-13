@@ -1,5 +1,5 @@
 // Checks every relative link and anchor in the repo's docs: README.md,
-// AGENTS.md, apps/demo/AGENTS.md and docs/**/*.md. A link resolves when its
+// AGENTS.md, the demo guides and docs/**/*.md. A link resolves when its
 // file exists and its `#anchor`, if any, names a heading of that file as
 // GitHub slugs it. Links with a scheme (https:, mailto:) are not fetched.
 // Prints one `file:line: <link>: <why>` per broken link and exits 1 on any.
@@ -10,7 +10,13 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
 import { ROOT } from './exact.ts';
 
-const files = ['README.md', 'AGENTS.md', 'apps/demo/AGENTS.md', ...new Glob('docs/**/*.md').scanSync({ cwd: ROOT })];
+const files = [
+  'README.md',
+  'AGENTS.md',
+  'apps/demo/AGENTS.md',
+  'apps/movie-night/README.md',
+  ...new Glob('docs/**/*.md').scanSync({ cwd: ROOT }),
+];
 
 /** GitHub's heading anchor: lower case, punctuation but `-` and `_` dropped, spaces as `-`. */
 const slug = (heading: string) =>

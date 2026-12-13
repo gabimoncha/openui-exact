@@ -1,0 +1,8 @@
+{
+  "name": "movie-night",
+  "private": true,
+  "dependencies": {
+    "openui-exact": "workspace:*",
+    "openui-exact-server": "workspace:*"
+  }
+}

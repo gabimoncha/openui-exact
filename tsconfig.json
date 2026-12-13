@@ -32,6 +32,8 @@
     "apps/terminal/*.ts",
     "apps/demo/tools/**/*.ts",
     "apps/demo/e2e/**/*.ts",
+    "apps/movie-night/*.ts",
+    "movie.e2e.config.ts",
     "apps/demo/frames/**/*.ts",
     "apps/demo/frames/**/*.mts",
     "e2e.config.ts"

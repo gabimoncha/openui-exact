@@ -1,0 +1,19 @@
+component TicketWatch
+  state title = "" persist
+  state date = "" persist
+  state time = "" persist
+  state screen = "" persist
+  state seats = "" persist
+  state reference = "" persist
+  view
+    scroll width="100%" height="100%"
+      column gap=3 padding="0 12px"
+        if reference == ""
+          text "Moonlight" font="-exact-headline" color="-exact-system-yellow"
+          text "Confirm two seats in Moon Ticket on your iPhone."
+        else
+          text title font="-exact-headline" color="-exact-system-yellow" testId="film"
+          text seats font="-exact-large-title" testId="seats"
+          text `${screen} · ${time}` font="-exact-footnote"
+          text date font="-exact-footnote" color="-exact-secondary-label"
+          text `PASS  ${reference}` font="-exact-caption1" color="-exact-label" testId="pass"

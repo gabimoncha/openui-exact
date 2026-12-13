@@ -1,0 +1,60 @@
+forma moonlight
+
+axes
+  distance = near | sofa
+
+theme
+  night = #151226  scheme=fixed
+  paper = #fff1d6  scheme=fixed
+  ink = #211a37  scheme=fixed
+  faint = #bfb9d8  scheme=fixed
+  lounge = #30294b  scheme=fixed
+  velvet = #463963  scheme=fixed
+  marquee = #ffce6b  scheme=fixed
+  iris = #d4c7ff  scheme=fixed
+  fruit = #ffab99  scheme=fixed
+  type.kicker = 700 0.8rem system-ui
+    when distance=sofa: 700 1.25rem system-ui
+  type.title = 850 3.2rem system-ui
+    when distance=sofa: 850 4.75rem system-ui
+  type.code = 800 4.5rem ui-monospace
+    when distance=sofa: 800 7rem ui-monospace
+  type.choice = 600 1.15rem system-ui
+    when distance=sofa: 600 1.8rem system-ui
+  type.detail = 450 1.05rem system-ui
+    when distance=sofa: 450 1.65rem system-ui
+  type.heading = 750 1.8rem system-ui
+    when distance=sofa: 750 2.8rem system-ui
+  control = 3.5rem
+    when distance=sofa: 5rem
+
+  // The illustration keeps its sunset palette in both system appearances.
+  poster.skyTop = #292056  scheme=fixed
+  poster.skyViolet = #7250a9  scheme=fixed
+  poster.skyRose = #ff8579  scheme=fixed
+  poster.horizon = #ffcf74  scheme=fixed
+  poster.lakeLight = #ffaa7c  scheme=fixed
+  poster.lakeShade = #674697  scheme=fixed
+  poster.seatLight = #ff9274  scheme=fixed
+  poster.seatBack = #cd4b62  scheme=fixed
+  poster.seatBase = #63234a  scheme=fixed
+  poster.screenTop = #bc98f7  scheme=fixed
+  poster.haloOuter = #ffad86  scheme=fixed
+  poster.haloInner = #ffbe78  scheme=fixed
+  poster.sun = #ffde91  scheme=fixed
+  poster.sunBand = #ffb573  scheme=fixed
+  poster.glint = #fff2cc  scheme=fixed
+  poster.tail = #ffe7c7  scheme=fixed
+  poster.comet = #fff8d6  scheme=fixed
+  poster.star = #ffeac5  scheme=fixed
+  poster.farHill = #8c5088  scheme=fixed
+  poster.nearHill = #503473  scheme=fixed
+  poster.reflection = #ffe4a5  scheme=fixed
+  poster.shore = #2b214f  scheme=fixed
+  poster.screenEdge = #c394e2  scheme=fixed
+  poster.backRow = #473462  scheme=fixed
+  poster.backOutline = #17142a  scheme=fixed
+  poster.armrest = #150f25  scheme=fixed
+  poster.frontRow = #271f42  scheme=fixed
+  poster.litSeam = #ffc79c  scheme=fixed
+  poster.seam = #6f5794  scheme=fixed

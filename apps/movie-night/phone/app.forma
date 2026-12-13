@@ -1,0 +1,15 @@
+forma moonlight
+
+theme
+  night = #151226  scheme=fixed
+  paper = #fff1d6  scheme=fixed
+  ink = #211a37  scheme=fixed
+  faint = #bfb9d8  scheme=fixed
+  shadowInk = #514565  scheme=fixed
+  marquee = #ffce6b  scheme=fixed
+  iris = #d4c7ff  scheme=fixed
+  fruit = #ffab99  scheme=fixed
+  type.kicker = 700 0.8rem system-ui
+  type.headline = 800 2.2rem system-ui
+  type.seat = 800 2.6rem system-ui
+  type.serial = 700 1.3rem ui-monospace

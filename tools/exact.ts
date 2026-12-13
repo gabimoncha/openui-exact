@@ -3,7 +3,7 @@
 // The root package.json names the commit (`exact.commit`). Each checkout of
 // this repo reads Exact from `vendor/exact`; a linked git worktree without its
 // own copy reads the main checkout's, as Exact's launcher does.
-import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 export const ROOT = resolve(import.meta.dir, '..');
@@ -11,6 +11,32 @@ export const DEMO = resolve(ROOT, 'apps/demo');
 /** The demo on Exact's terminal host: a Rust binary of its own, outside the web app's folder. */
 export const TERMINAL = resolve(ROOT, 'apps/terminal');
 export const PACKAGE = resolve(ROOT, 'packages/openui-exact');
+const MOVIE = resolve(ROOT, 'apps/movie-night');
+let bookingReady = false;
+
+/** Native Exact records package inputs relative to the app or the resolved dependency. */
+export function linkWorkspace(app: string, name: string, source: string) {
+  const link = resolve(app, 'node_modules', name);
+  if (!existsSync(link)) {
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(source, link, 'junction');
+  }
+}
+
+/** Reuse the demo's pinned launcher. The TV app has the same Android dependencies. */
+export function movieApp(name: 'screen' | 'phone') {
+  // Exact stages package declarations separately from runtime sources.
+  if (!bookingReady) {
+    run([process.execPath, 'node_modules/typescript/bin/tsc', '-p', 'apps/server/tsconfig.booking.json']);
+    bookingReady = true;
+  }
+  const dir = resolve(MOVIE, name);
+  linkWorkspace(dir, 'openui-exact-server', resolve(ROOT, 'apps/server'));
+  if (name === 'screen') linkWorkspace(dir, 'openui-exact', PACKAGE);
+  const files = name === 'screen' ? ['exact.mjs', 'gradle.lockfile', 'gradle-verification.xml'] : ['exact.mjs'];
+  for (const file of files) copyFileSync(resolve(DEMO, file), resolve(dir, file));
+  return dir;
+}
 
 type Pin = { repository: string; commit: string };
 export const PIN: Pin = (await Bun.file(resolve(ROOT, 'package.json')).json()).exact;
@@ -75,6 +101,8 @@ export function contractSources(): string[] {
   const roots: [dir: string, pattern: string][] = [
     [PACKAGE, '**/*.contract'],
     [DEMO, '**/*.contract'],
+    [MOVIE, '*/*.contract'],
+    [resolve(ROOT, 'apps/server'), '*.contract'],
     [TERMINAL, '*.contract'],
   ];
   return roots

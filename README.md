@@ -94,6 +94,12 @@ Without a warm `~/.cargo`, `setup:web` also installs Exact's pinned Rust toolcha
 
 </details>
 
+### Movie Night on TV, phone and Watch
+
+After setup, run `bun run movie` and open [Movie Night](http://127.0.0.1:4360/). Choose **Take me to space**, select **B4** and **B5** in the streamed seating plan, then hold the pair. Open **Moon Ticket** in a second tab, enter the four digits and confirm. The first tab updates when the booking goes through.
+
+The [Movie Night guide](apps/movie-night/README.md) covers the Apple TV and Google TV remotes, the iPhone app and its offline Apple Watch ticket. The local box office uses three fictional films. It needs no model key or payment.
+
 ### More examples in the local app
 
 The local app includes all four playground examples. Try **Stats** for interactive charts, **Hosts** for a broadcast timer and platform filter, or **World SVG** for a diagram of the continents. **Travel** plays a Lisbon itinerary and **Gallery** shows layout and text components.

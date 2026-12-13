@@ -48,6 +48,10 @@ run = "bun run pages:build"
 description = "Serve the demo on the web with the replay server; prints `openui-exact dev ready: <url>`"
 run = "bun tools/dev.ts"
 
+[tasks.movie]
+description = "Try Movie Night locally or build its TV and ticket apps"
+run = "bun tools/movie.ts"
+
 [tasks.test]
 description = "Run bun test, then the demo's Exact tests on the web (`mise run test -- macos` for macOS)"
 run = "bun tools/test.ts"
@@ -59,6 +63,10 @@ run = "bun tools/test.ts --fast"
 [tasks."test:e2e"]
 description = "Test interactions and rendered pixels in a fresh browser build with recorded streams"
 run = "e2e run"
+
+[tasks."test:movie"]
+description = "Drive both Movie Night apps against a fresh box office"
+run = "e2e run --config movie.e2e.config.ts"
 
 [tasks."agent:smoke"]
 description = "Follow docs/agents/ on the web host: start dev, drive a stream with Exact's agent, read tree, perf and state"

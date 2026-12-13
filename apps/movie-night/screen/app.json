@@ -1,0 +1,11 @@
+{
+  "name": "Movie Night",
+  "env": ["MOVIE_ORIGIN"],
+  "app": { "id": "dev.openui.movienight", "name": "Movie Night" },
+  "host": {
+    "web": {},
+    "ios": { "minimumOS": "17.0", "deviceFamily": ["iphone", "ipad"] },
+    "android": {}
+  },
+  "deploy": { "store": { "web": "0", "ios": "0" } }
+}

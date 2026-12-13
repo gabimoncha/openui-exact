@@ -1,0 +1,77 @@
+// The Moonlight double feature. A curved cinema screen, with the last
+// two seats in the front row picking up the light from the picture.
+component Poster
+  view
+    svg viewBox="0 0 640 500" width="100%" height="auto" aspect-ratio=(640 / 500) aria-hidden=true
+      defs
+        linearGradient id="twilight" x2=0 y2=1
+          stop offset=0 stop-color="poster.skyTop"
+          stop offset=0.36 stop-color="poster.skyViolet"
+          stop offset=0.67 stop-color="poster.skyRose"
+          stop offset=1 stop-color="poster.horizon"
+        linearGradient id="lake" x2=0 y2=1
+          stop offset=0 stop-color="poster.lakeLight"
+          stop offset=1 stop-color="poster.lakeShade"
+        linearGradient id="plush" x2=0 y2=1
+          stop offset=0 stop-color="poster.seatLight"
+          stop offset=0.12 stop-color="poster.seatBack"
+          stop offset=1 stop-color="poster.seatBase"
+      path d="M22 56 Q320 -20 618 56 V379 Q320 332 22 379Z" fill="url(#twilight)"
+      path d="M22 46 Q320 -30 618 46" fill="none" stroke="poster.screenTop" stroke-width=2
+      circle cx=342 cy=181 r=137 fill="poster.haloOuter" opacity=0.13
+      circle cx=342 cy=181 r=110 fill="poster.haloInner" opacity=0.22
+      circle cx=342 cy=181 r=87 fill="poster.sun"
+      path d="M258 204 H426 M265 220 H420 M277 237 H405 M295 252 H390"
+        stroke="poster.sunBand"
+        stroke-width=6
+      path d="M103 90 L106 104 L119 107 L106 110 L103 124 L100 110 L87 107 L100 104Z M511 133 L514 147 L526 150 L514 153 L511 167 L508 153 L496 150 L508 147Z M241 54 L243 64 L252 66 L243 68 L241 78 L239 68 L230 66 L239 64Z"
+        fill="poster.glint"
+      path d="M413 115 L525 61 L418 119Z" fill="poster.tail" opacity=0.7
+      circle cx=415 cy=117 r=4 fill="poster.comet"
+      circle cx=532 cy=91 r=2 fill="poster.star"
+      circle cx=480 cy=55 r=2 fill="poster.star"
+      circle cx=129 cy=67 r=3 fill="poster.star"
+      circle cx=189 cy=147 r=2 fill="poster.star"
+      circle cx=307 cy=61 r=2 fill="poster.star"
+      circle cx=581 cy=123 r=3 fill="poster.star"
+      path d="M22 192 L87 167 L146 215 L200 187 L318 247 L395 230 L471 200 L504 219 L577 184 L618 192 V282 H22Z"
+        fill="poster.farHill"
+      path d="M22 194 L98 210 L184 250 L212 237 L293 262 L348 253 L376 265 L448 236 L504 242 L584 208 L618 220 V297 H22Z"
+        fill="poster.nearHill"
+      path d="M22 268 H618 V379 Q320 332 22 379Z" fill="url(#lake)"
+      path d="M280 273 H396 M318 281 H368 M291 291 H347 M337 302 H374 M303 315 H352 M326 329 H372 M317 342 H340"
+        stroke="poster.reflection"
+        stroke-width=4
+        stroke-linecap="round"
+      path d="M22 231 Q130 260 155 281 L253 305 L118 303 L202 335 L254 356 Q113 365 22 379Z M618 225 L575 240 L524 274 L442 290 L496 300 L412 324 L521 349 L461 361 Q543 368 618 379Z"
+        fill="poster.shore"
+      for x in [55, 88, 121, 491, 530, 561, 592] key=x
+        g transform=`translate(${x} ${x == 55 or x == 592 ? 168 : x == 88 or x == 561 ? 201 : 238})`
+          path d="M0 0 L-12 37 L-5 34 L-18 60 L-10 57 L-24 86 H-3 V111 H3 V86 H24 L10 57 L18 60 L5 34 L12 37Z"
+            fill="poster.shore"
+      path d="M22 387 Q320 340 618 387" fill="none" stroke="poster.screenEdge" stroke-width=2
+      for x in [28, 112, 196, 280, 364, 448, 532] key=x
+        rect x=x
+          y=391
+          width=80
+          height=70
+          rx=18
+          fill="poster.backRow"
+          stroke="poster.backOutline"
+          stroke-width=4
+      for x in [8, 112, 216, 320, 424, 528] key=x
+        g transform=`translate(${x} ${x == 216 or x == 320 ? 403 : 423})`
+          rect x=0 y=20 width=104 height=55 rx=16 fill="poster.armrest"
+          rect x=5
+            y=0
+            width=94
+            height=75
+            rx=21
+            fill=(x == 216 or x == 320 ? "url(#plush)" : "poster.frontRow")
+            stroke="night"
+            stroke-width=5
+          path d="M19 11 Q29 4 48 5 H64"
+            fill="none"
+            stroke=(x == 216 or x == 320 ? "poster.litSeam" : "poster.seam")
+            stroke-width=3
+            stroke-linecap="round"

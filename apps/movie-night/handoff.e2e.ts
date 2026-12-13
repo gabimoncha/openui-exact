@@ -1,0 +1,113 @@
+import { test } from '@e2e-dev/web';
+import { expect } from 'e2e';
+import { paintedWidth } from '../demo/e2e/paint.ts';
+
+test('pick adjacent seats, confirm on the phone and keep the ticket after reload', async ({ app, screen, browser }) => {
+  const id = (name: string) => screen.getByTestId(name);
+  await app.open('/');
+  await expect(id('ask-space')).toBeVisible();
+  await app.screenshot('opening');
+  await id('ask-space').tap();
+  await expect(id('show-1:film')).toContainText('Echo Nine');
+  await expect(id('hint')).toContainText('Choose two seats');
+  await id('show-1:plan/shape-1').tap();
+  await expect(id('hint')).toContainText('B4 selected');
+  await screen.getByRole('button', 'A2').tap();
+  await expect(id('hint')).toContainText('Different rows');
+  await expect(id('reserve')).not.toBeVisible();
+  await screen.getByRole('button', 'A2').tap();
+  await screen.getByRole('button', 'B5').focus();
+  await browser.keyboard.press('Enter');
+  await expect(id('reserve')).toContainText('B4 B5');
+  // Both seats must actually turn gold, including the keyboard selection.
+  for (const layer of [1, 2]) {
+    await expect.poll(() => paintedWidth(browser, id(`show-1:plan/shape-${layer}`), 0xffcc66)).toBeGreaterThan(0.6);
+  }
+  await app.screenshot('seats');
+  await id('reserve').tap();
+  await expect(id('code')).toBeVisible();
+  const code = (await id('code').textContent())!;
+  expect(code).toMatch(/^\d{4}$/);
+  await expect(id('remaining')).toContainText('10 min left');
+  await app.screenshot('handoff');
+  const phone = await browser.waitForPopup(() => id('phone').tap());
+  await browser.setViewport({ width: 390, height: 844 });
+  await id('code').fill('0000');
+  await id('lookup').tap();
+  await expect(id('error')).toBeVisible();
+  await id('code').fill(code);
+  await id('lookup').tap();
+  await expect(id('film')).toContainText('Echo Nine');
+  await expect(id('stub')).toContainText('$48');
+  await expect(id('seats')).toContainText('B4 B5');
+  await app.screenshot('review');
+  await id('confirm').tap();
+  await expect(id('confirmed')).toBeVisible();
+  const pass = (await id('stub').textContent())!;
+  expect(pass).toMatch(/PASS\s+[A-F0-9]{6}/);
+  await browser.reload();
+  await expect(id('stub')).toContainText(pass);
+  await app.screenshot('ticket');
+  await id('another').tap();
+  await id('code').fill(code);
+  await id('lookup').tap();
+  await expect(id('error')).toContainText('already been used');
+  await id('back').tap();
+  await expect(id('stub')).toContainText(pass);
+  await phone.close();
+  await expect(id('confirmed')).toBeVisible({ timeout: 10_000 });
+  await expect(id('held-seats')).toContainText('B4 B5');
+});
+
+test('a narrow screen can release seats and choose a different film', async ({ app, screen, browser }) => {
+  const id = (name: string) => screen.getByTestId(name);
+  await browser.setViewport({ width: 320, height: 650 });
+  await app.open('/');
+  await id('ask-comedy').tap();
+  await expect(id('show-1:film')).toContainText('Plus Two');
+  await expect(id('hint')).toBeVisible();
+  await screen.getByRole('button', 'D7').tap();
+  await screen.getByRole('button', 'D6').tap();
+  await expect(id('reserve')).toContainText('D6 D7');
+  await expect(id('reserve')).toBeInViewport({ ratio: 1 });
+  await expect.poll(() => paintedWidth(browser, id('show-1:plan/shape-6'), 0xffcc66)).toBeGreaterThan(0.6);
+  await app.screenshot('narrow');
+  await id('reserve').tap();
+  await expect(id('held-seats')).toContainText('D6 D7');
+  await id('cancel').tap();
+  await expect(id('hint')).toContainText('Choose two seats');
+  await expect(screen.getByRole('button', 'D7')).toBeVisible();
+  await id('change').tap();
+  await id('ask-mystery').tap();
+  await expect(screen.getByText('Low Water')).toBeVisible();
+  await expect(id('hint')).toContainText('Choose two seats');
+});
+
+test('a second viewer loses a contested pair and can still book another one', async ({ app, screen, browser }) => {
+  const id = (name: string) => screen.getByTestId(name);
+  const pick = async () => {
+    await id('ask-mystery').tap();
+    await expect(id('hint')).toContainText('Choose two seats');
+    await screen.getByRole('button', 'A2').tap();
+    await screen.getByRole('button', 'A3').tap();
+    await expect(id('reserve')).toContainText('A2 A3');
+  };
+  await app.open('/');
+  await pick();
+  const url = await browser.url();
+  const other = await browser.newTab();
+  await browser.goto(url);
+  await pick();
+  await id('reserve').tap();
+  await expect(id('code')).toBeVisible();
+  await other.close();
+  await id('reserve').tap();
+  await expect(id('notice')).toContainText('Someone else took those seats');
+  await expect(id('hint')).toContainText('Choose two seats');
+  await expect(screen.getByRole('button', 'A2')).not.toBeVisible();
+  await screen.getByRole('button', 'B4').tap();
+  await screen.getByRole('button', 'B5').tap();
+  await id('reserve').tap();
+  await expect(id('held-seats')).toContainText('B4 B5');
+  await expect(id('notice')).not.toBeVisible();
+});

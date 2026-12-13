@@ -2,6 +2,13 @@
   "name": "openui-exact-server",
   "private": true,
   "type": "module",
+  "exports": {
+    "./booking": {
+      "contract": "./booking.contract",
+      "types": "./dist/booking.d.ts",
+      "default": "./booking.ts"
+    }
+  },
   "scripts": {
     "start": "bun server.ts"
   },

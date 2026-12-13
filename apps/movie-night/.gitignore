@@ -1,0 +1,4 @@
+# The runner reuses the demo's pinned launcher and Android dependency checks.
+*/exact.mjs
+screen/gradle-verification.xml
+screen/gradle.lockfile

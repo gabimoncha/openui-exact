@@ -1,0 +1,15 @@
+{
+  "name": "Moon Ticket",
+  "env": ["MOVIE_ORIGIN"],
+  "app": { "id": "dev.openui.movieticket", "name": "Moon Ticket" },
+  "watch": {
+    "source": "watch.contract",
+    "component": "TicketWatch",
+    "sync": { "state": ["title", "date", "time", "screen", "seats", "reference"] }
+  },
+  "host": {
+    "web": { "base": "/phone/" },
+    "ios": { "minimumOS": "17.0", "deviceFamily": ["iphone", "ipad"] }
+  },
+  "deploy": { "store": { "web": "0", "ios": "0" } }
+}

@@ -1,0 +1,31 @@
+// The Watch follows the six persisted fields. A new review and a failed
+// confirmation must leave the complete earlier ticket intact.
+test "a lost connection during confirmation keeps the saved pass"
+  stored title "Echo Nine"
+  stored date "Mon 14 Dec"
+  stored time "8:30 pm"
+  stored screen "Screen 1"
+  stored seats "B4 B5"
+  stored reference "ABC123"
+  expect text "film" == "Echo Nine"
+  tap "another"
+  answer fetch "http://127.0.0.1:4360/booking" with 200 { "status": "held", "code": "4217", "id": "a9130450-436b-47ce-90e8-28f8054c4a28", "title": "Low Water", "date": "Tue 15 Dec", "time": "9:10 pm", "screen": "Screen 3", "seats": "D6 D7", "total": "$40", "reference": "A91304", "minutes": 10 }
+  type "code" "4217"
+  tap "lookup"
+  clock data
+  expect text "film" == "Low Water"
+  expect text "seats" == "D6 D7"
+  expect state reference == "ABC123"
+  fail fetch "http://127.0.0.1:4360/booking"
+  tap "confirm"
+  clock data
+  expect tree has "error"
+  expect enabled "confirm"
+  reload
+  clock data
+  expect text "film" == "Echo Nine"
+  expect state date == "Mon 14 Dec"
+  expect state time == "8:30 pm"
+  expect state screen == "Screen 1"
+  expect text "seats" == "B4 B5"
+  expect state reference == "ABC123"

@@ -1,0 +1,16 @@
+// Shared by the screen and the companion through the server's booking export.
+shape Booking
+  status: string
+  error: string
+  id: string
+  code: string
+  title: string
+  date: string
+  time: string
+  screen: string
+  seats: string
+  total: string
+  reference: string
+  minutes: number
+
+fn blank(): Booking = Booking(status="", error="", id="", code="", title="", date="", time="", screen="", seats="", total="", reference="", minutes=0)

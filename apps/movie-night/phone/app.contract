@@ -1,0 +1,175 @@
+use Booking, blank from "openui-exact-server/booking"
+
+routes nav
+  home "/"
+
+shape Page
+  platform: string
+
+component App
+  resource page = exactPage() as shape Page
+  // Only a confirmed ticket crosses to the Watch. Entering another code
+  // or reviewing a different booking must leave the saved pass untouched.
+  state title = "" persist
+  state date = "" persist
+  state time = "" persist
+  state screen = "" persist
+  state seats = "" persist
+  state reference = "" persist
+  state entering = false
+  state draft = ""
+  state offer = blank()
+  state notice = ""
+  derive saved = reference != "" and !entering
+  mutation result as shape Booking then receive
+  action edit(value: string)
+    draft = value
+    notice = ""
+  action lookup
+    if draft.length == 4 and !pending(result)
+      blur("code")
+      send result = review(draft)
+  action accept
+    if offer.status == "held" and !pending(result)
+      send result = confirm(offer.code, offer.id)
+  action start(over: bool)
+    if !pending(result)
+      entering = over
+      draft = ""
+      offer = blank()
+      notice = ""
+  action receive
+    match result
+      case some(r)
+        notice = r.error
+        if r.status == "confirmed"
+          title = r.title
+          date = r.date
+          time = r.time
+          screen = r.screen
+          seats = r.seats
+          reference = r.reference
+          entering = false
+          offer = blank()
+          draft = ""
+          haptic("success")
+        else if r.status != "offline"
+          offer = r
+      case none
+        notice = "Couldn’t load your seats. Try again."
+  view
+    main width="100%" height="100%" background-color="night" color-scheme="dark"
+      scroll width="100%" height="100%" testId="phone"
+        column align-items="center" justify-content="center" min-height="100%"
+          column width="100%" max-width="28rem" box-sizing="border-box" padding="36px 22px" gap=22
+            row gap=10 align-items="center"
+              view width=16 height=16 background-color="marquee" border-radius=8
+              text "MOONLIGHT CINEMA" font="type.kicker" color="marquee"
+            if saved
+              text "You’re booked" font="-exact-title1" color="paper" testId="confirmed"
+              Ticket(
+                title=title,
+                date=date,
+                time=time,
+                screen=screen,
+                seats=seats,
+                stub=`PASS  ${reference}`
+              )
+              text (page.platform == "ios" ? "Saved on your iPhone. Your paired Apple Watch can show this ticket offline after it syncs." : "Saved in this browser. You can close this tab and return to the ticket later.") color="faint"
+              button press=start(true) testId="another" min-height=48 appearance="none"
+                text "Enter another code" color="iris" font="-exact-headline"
+            else if offer.status == "held"
+              text "Check your seats" font="-exact-title1" color="paper"
+              Ticket(
+                title=offer.title,
+                date=offer.date,
+                time=offer.time,
+                screen=offer.screen,
+                seats=offer.seats,
+                stub=`TOTAL  ${offer.total}`
+              )
+              text "Demo reservation. No charge." color="faint"
+              button press=accept
+                disabled=pending(result)
+                testId="confirm"
+                appearance="none"
+                min-height=56
+                box-sizing="border-box"
+                border-radius=16
+                padding=14
+                background-color="marquee"
+                text (pending(result) ? "Confirming…" : "Confirm reservation") color="ink"
+                  font="-exact-headline"
+              button press=start(true)
+                disabled=pending(result)
+                min-height=44
+                testId="change"
+                appearance="none"
+                text "Use a different code" color="iris"
+            else
+              column gap=10
+                text "Get your tickets" font="type.headline"
+                  color="paper"
+                  role="heading"
+                  aria-level=1
+                text "Choose two seats in Movie Night, then enter the four digits shown on your TV." color="faint"
+              column gap=10
+                text "TV CODE" font="type.kicker" color="iris"
+                input id="code"
+                  testId="code"
+                  value=draft
+                  input=edit
+                  submit=lookup
+                  aria-label="TV code"
+                  inputmode="numeric"
+                  maxlength=4
+                  placeholder="0000"
+                  disabled=pending(result)
+                  min-height=68
+                  text-align="center"
+                  font="type.seat"
+                  border-radius=16
+              button press=lookup
+                disabled=(draft.length != 4 or pending(result))
+                testId="lookup"
+                appearance="none"
+                min-height=56
+                box-sizing="border-box"
+                padding=14
+                border-radius=16
+                background-color=(draft.length == 4 ? "marquee" : "faint")
+                text (pending(result) ? "Finding seats…" : "Find my seats") color="ink"
+                  font="-exact-headline"
+              if reference != ""
+                button press=start(false)
+                  testId="back"
+                  disabled=pending(result)
+                  appearance="none"
+                  min-height=44
+                  text "Show saved ticket" color="iris"
+            if notice != ""
+              text notice color="fruit" role="alert" testId="error"
+
+component Ticket
+  props
+    title: string
+    date: string
+    time: string
+    screen: string
+    seats: string
+    stub: string
+  view
+    column background-color="paper" border-radius=24 testId="ticket"
+      column padding=24 gap=10
+        text "MOONLIGHT   /   ADMIT TWO" font="type.kicker" color="shadowInk"
+        text title font="type.headline" role="heading" aria-level=1 color="ink" testId="film"
+        text `${date}  ·  ${time}` font="-exact-headline" color="shadowInk" testId="showtime"
+        text screen color="ink"
+        text seats font="type.seat" color="ink" testId="seats"
+      row align-items="center" gap=6
+        view width=24 height=24 margin-left=-12 background-color="night" border-radius=12
+        for dash in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] key=dash
+          view flex=1 height=2 background-color="faint"
+        view width=24 height=24 margin-right=-12 background-color="night" border-radius=12
+      column padding="12px 24px 24px"
+        text stub font="type.serial" color="ink" testId="stub"

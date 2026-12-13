@@ -1,0 +1,192 @@
+use OpenUIRenderer, OpenUIView, OpenUIStream, OpenUIAck, kind from "openui-exact/renderer"
+use Booking, blank from "openui-exact-server/booking"
+use Poster from "./poster.contract"
+
+routes nav
+  home "/"
+
+shape Page
+  platform: string
+
+shape Viewport
+  width: number
+  pointer: string
+
+fn prompt(mood: string): string = mood == "space" ? "Take me to space" : mood == "comedy" ? "Make me laugh" : "Find me a mystery"
+
+style Choice
+  background-color="lounge" border-radius=16 min-height="control" box-sizing="border-box" padding="15px 20px"
+  :hover
+    background-color="velvet"
+  :focus-visible
+    outline="3px solid var(--marquee)" outline-offset=3
+  :active
+    -exact-press-scale=0.98
+
+component App
+  resource page = exactPage() as shape Page
+  resource device = exactViewport() as shape Viewport
+  derive tv = page.platform == "tvos" or (page.platform == "android" and device.pointer == "none")
+  derive wide = device.width >= 880 or tv
+  derive sofa = tv and device.width >= 1250
+  state mood = ""
+  state run = 0
+  state reservation = blank()
+  state notice = ""
+  derive held = reservation.status == "held"
+  derive booked = reservation.status == "confirmed"
+  derive message = `show-${run}`
+  resource program = openuiStream(mood, mood == "" ? 0 : run) as shape OpenUIStream
+  derive stream = current(program) ? program : OpenUIStream(text="", done=false, chunks=0, error="")
+  resource ui = openuiView(message, stream.text, stream.done, "") as shape OpenUIView
+  mutation acted as shape OpenUIAck queue refreshes ui
+  mutation result as shape Booking then receive
+  derive ready = stream.done and current(ui) and !ui.streaming and ui.errors.length == 0
+  derive picked = ui.state.filter(s => s.value == "true").map(s => s.name.slice(1))
+  derive seats = picked.join(" ")
+  // The box office offers one adjacent pair per row. It rechecks both seat
+  // numbers against the available pairs when it receives the hold request.
+  derive together = picked.length == 2 and seats.slice(0, 1) == seats.slice(3, 4)
+  action recommend(choice: string)
+    if !pending(result)
+      mood = choice
+      run = run + 1
+      notice = ""
+      reservation = blank()
+  action press(id: string)
+    send acted = openuiAct(message, id, kind("press"), "")
+  action edit(id: string, value: string)
+    if !pending(result)
+      send acted = openuiAct(message, id, kind("edit"), value)
+  action reserve
+    if ready and together and !pending(acted) and !pending(result)
+      send result = hold(mood, seats)
+  action check
+    if held and !pending(result)
+      send result = checkHold("status", reservation.code, reservation.id)
+  task poll when held and notice == ""
+    every(3000, check)
+  action cancel
+    if held and !pending(result)
+      send result = checkHold("cancel", reservation.code, reservation.id)
+  action receive
+    match result
+      case some(r)
+        notice = r.error
+        if r.status != "offline"
+          reservation = r
+          if r.status != "held" and r.status != "confirmed"
+            run = run + 1
+      case none
+        notice = "Check your connection and try again."
+  view
+    main width="100%" height="100%" background-color="night" color-scheme="dark"
+      scroll width="100%" height="100%"
+        column align-items="center" justify-content="center" min-height="100%"
+          column width="100%"
+            -exact-mode=(sofa ? "distance=sofa" : "distance=near")
+            max-width=(sofa ? "108rem" : wide ? "76rem" : "36rem")
+            box-sizing="border-box"
+            flex-direction=(wide ? "row" : "column")
+            align-items=(wide ? "center" : "stretch")
+            gap=(wide ? 48 : 14)
+            padding=(wide ? "36px 48px" : "20px 16px")
+            column width=(wide ? "36%" : "100%") min-width=0 gap=(wide ? 24 : 16)
+              row align-items="center" gap=10
+                view width=16 height=16 background-color="marquee" border-radius=8
+                text "MOONLIGHT CINEMA" font="type.kicker" color="marquee"
+              if wide or mood == ""
+                text "Movie Night" role="heading" aria-level=1 font="type.title" color="paper"
+              if mood == ""
+                text "What are you in the mood for?" font="type.detail" color="faint"
+                column gap=(sofa ? 24 : 14) focusGuide="auto"
+                  for choice in ["space", "comedy", "mystery"] key=choice
+                    button press=recommend(choice)
+                      testId=`ask-${choice}`
+                      appearance="none"
+                      class=Choice
+                      row align-items="center" gap=10
+                        text prompt(choice) flex=1
+                          min-width=0
+                          color="paper"
+                          font="type.choice"
+                          text-align="left"
+                        text "→" aria-hidden=true font="type.choice" color="marquee"
+              else if held or booked
+                text reservation.title font="type.heading" color="paper"
+                column gap=10
+                  text `${reservation.date}  ·  ${reservation.time}` color="iris" font="type.detail"
+                  text `${reservation.screen}  ·  ${reservation.seats}` color="iris"
+                    font="type.choice"
+                    testId="held-seats"
+                  text `Two tickets  ·  ${reservation.total}` color="iris" font="type.detail"
+              else
+                column gap=10
+                  flex-direction=(wide ? "column" : "row")
+                  align-items=(wide ? "stretch" : "center")
+                  text prompt(mood) flex-grow=1 flex-shrink=1 font="type.choice" color="iris"
+                  button press=recommend("")
+                    disabled=pending(result)
+                    appearance="none"
+                    class=Choice
+                    testId="change"
+                    padding=(wide ? "15px 20px" : "8px 12px")
+                    min-height=(sofa ? 80 : wide ? 56 : 44)
+                    text (wide ? "Choose another film" : "Change") color="paper"
+                      font="type.choice"
+            column flex-grow=1 flex-shrink=1 min-width=0 gap=16 focusGuide="auto"
+              if mood == ""
+                Poster()
+              else if booked
+                text "You’re booked" font="type.heading" color="paper" testId="confirmed"
+                text `Pass ${reservation.reference} is in Moon Ticket.` color="iris"
+                  font="type.detail"
+                button press=recommend("") appearance="none" class=Choice testId="again"
+                  text "Start over" font="type.choice" color="paper"
+              else if held
+                column gap=12 background-color="paper" border-radius=24 padding=(sofa ? 44 : 24)
+                  text "Finish on your phone" font="type.heading" color="ink"
+                  text "Enter this code in Moon Ticket to confirm both seats." color="ink"
+                    font="type.detail"
+                  text reservation.code color="ink" font="type.code" testId="code"
+                  row gap=8 align-items="center"
+                    for dash in [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12] key=dash
+                      view height=2 flex=1 background-color="faint"
+                  text (notice == "" ? `${reservation.minutes} min left to confirm` : "Check the hold before confirming.") font="type.kicker"
+                    color="ink"
+                    testId="remaining"
+                if page.platform == "web"
+                  link href="/phone/" target="_blank" testId="phone" padding="12px 0"
+                    text "Open Moon Ticket ↗" color="iris" font="-exact-headline"
+                if notice != ""
+                  button press=check class=Choice appearance="none" testId="retry"
+                    text "Check reservation" color="paper" font="type.choice"
+                button press=cancel class=Choice appearance="none" testId="cancel"
+                  text "Release seats" color="paper" font="type.choice"
+              else if stream.error != "" or failed(program) or (stream.done and ui.errors.length > 0)
+                text "Couldn’t load the showing. Check the box office and try again." color="fruit"
+                button press=recommend(mood) appearance="none" class=Choice testId="retry"
+                  text "Try again" color="paper"
+              else
+                if ui.message == message
+                  OpenUIRenderer(ui=ui, press=press, edit=edit)
+                if !ready
+                  text "Finding seats…" color="iris" testId="streaming"
+                else if ui.svg.length > 0
+                  if together
+                    button press=reserve
+                      testId="reserve"
+                      appearance="none"
+                      padding=16
+                      border-radius=16
+                      min-height="control"
+                      box-sizing="border-box"
+                      background-color="marquee"
+                      text (pending(result) ? "Holding seats…" : `Hold ${seats} together`) font="type.choice"
+                        color="ink"
+                  else
+                    text (picked.length == 0 ? "Choose two seats together." : picked.length == 1 ? `${seats} selected. Pick the seat beside it.` : "Different rows. Deselect one and pick a neighbour.") color="iris"
+                      font="type.detail"
+                      testId="hint"
+              if notice != ""
+                text notice color="fruit" testId="notice" role="alert"
