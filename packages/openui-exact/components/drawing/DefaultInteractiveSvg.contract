@@ -1,4 +1,5 @@
 use UINode, OpenUIView from "../../shapes.contract"
+use TargetPage from "../core/target.contract"
 use DrawnShape from "./DefaultSvg.contract"
 
 component DefaultInteractiveSvgView
@@ -6,6 +7,7 @@ component DefaultInteractiveSvgView
     n: UINode
     ui: OpenUIView
     edit: action
+  resource page = exactPage() as shape TargetPage
   action pick(label: string)
     if !n.disabled and label != ""
       edit(n.id, label)
@@ -40,13 +42,25 @@ component DefaultInteractiveSvgView
               match s.parts.at(i)
                 case some(label)
                   if label != ""
-                    button testId=`${n.testId}/part-${i}`
-                      disabled=n.disabled
-                      min-height=48
-                      buttonStyle=(s.active.includes(label) ? "filled" : "bordered")
-                      aria-pressed=s.active.includes(label)
-                      press=pick(label)
-                      text label
+                    if page.platform == "tvos"
+                      button testId=`${n.testId}/part-${i}`
+                        appearance="none"
+                        disabled=n.disabled
+                        aria-pressed=s.active.includes(label)
+                        press=pick(label)
+                        padding="14px 24px"
+                        border-radius=16
+                        background-color=(s.active.includes(label) ? "-exact-system-blue" : "-exact-secondary-background")
+                        text label font="-exact-title2"
+                          color=(s.active.includes(label) ? "AccentColorText" : "-exact-label")
+                    else
+                      button testId=`${n.testId}/part-${i}`
+                        disabled=n.disabled
+                        min-height=48
+                        buttonStyle=(s.active.includes(label) ? "filled" : "bordered")
+                        aria-pressed=s.active.includes(label)
+                        press=pick(label)
+                        text label
                 case none
                   view
       case none

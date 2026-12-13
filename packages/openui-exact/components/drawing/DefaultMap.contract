@@ -1,3 +1,4 @@
+use RemoteButton from "../core/RemoteButton.contract"
 use UINode, OpenUIView from "../../shapes.contract"
 use TargetPage from "../core/target.contract"
 
@@ -81,13 +82,21 @@ component DefaultMapView
           row gap=8 flex-wrap="wrap" justify-content="space-between" align-items="center"
             row gap=6
               for op in ["out", "fit", "in"] key=op
-                button testId=`${n.testId}/${op}`
-                  aria-label=(op == "fit" ? "Fit route" : `Zoom ${op}`)
-                  min-height=44
-                  min-width=44
-                  disabled=(ui.streaming or s.geography == "")
-                  press=camera(op)
-                  text (op == "fit" ? "Fit" : op == "out" ? "−" : "+")
+                if page.platform == "tvos"
+                  RemoteButton(
+                    title=(op == "fit" ? "Fit route" : `Zoom ${op}`),
+                    testId=`${n.testId}/${op}`,
+                    disabled=(ui.streaming or s.geography == ""),
+                    activate=camera(op)
+                  )
+                else
+                  button testId=`${n.testId}/${op}`
+                    aria-label=(op == "fit" ? "Fit route" : `Zoom ${op}`)
+                    min-height=44
+                    min-width=44
+                    disabled=(ui.streaming or s.geography == "")
+                    press=camera(op)
+                    text (op == "fit" ? "Fit" : op == "out" ? "−" : "+")
             row gap=6 flex-wrap="wrap" max-width="100%"
               for m, i in s.targets key=m.label
                 button testId=`${n.testId}/marker-${i}`

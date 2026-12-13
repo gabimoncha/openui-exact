@@ -137,6 +137,24 @@ Then ready the host, run the demo, and run its tests. `setup` and `test` take th
 
 `dev` starts the replay server and Exact's native dev loop, which reloads the app in place on each save. `test android` builds and installs the APK first, then drives the device `ANDROID_SERIAL` names, or the one attached.
 
+### Apple TV and Google TV
+
+The TV changes are on `main`, after the 0.2.1 release. We tested the Apple TV 4K simulator on tvOS 27.2 and a 1080p Google TV emulator on Android 16 (API 36, ARM64). Google TV uses the Android APK. See [the 32-bit limitation](#known-gaps) before trying a physical TV.
+
+With the replay server on port 4350, build from the repository root for your target. For Apple TV, use an Apple TV simulator with the tvOS Rust target and matching Hermes bundle. For Google TV, use a 64-bit TV emulator and forward its port 4350 to the replay server.
+
+```sh
+bun run build
+bun run heavy -- bun apps/demo/exact.mjs ios --tvos --no-install
+bun run heavy -- bun apps/demo/exact.mjs android --abis arm64-v8a --no-install
+```
+
+Install the printed app bundle or APK on the corresponding simulator. Browse with Up and Down, press Select to play a recording, then move right to the reply. Try these checks with the remote.
+
+- **Airport** — Choose Train and Jamaica. The transfer and 5:50 pm arrival stay selected through Zoom in and Fit. On tvOS, use the buttons below the map so the arrow keys stay available for navigation.
+- **Race** — Choose Pit now to put Orange first. One press of Pause should stop both cars. Resume should restart them from the same positions.
+- **Festival** — Add Ember to see a 30-minute overlap. Remove Aster to clear it.
+
 ### Windows and Linux
 
 From a clone of `main`, install Bun and Rust with rustup. See the [desktop workflow](.github/workflows/desktop.yml) for Linux system packages. On Windows x64, use the MSVC Rust toolchain, Visual Studio C++ Build Tools and the Windows SDK.

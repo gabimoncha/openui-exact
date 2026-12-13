@@ -1,4 +1,5 @@
 // A button that runs the node's action. "primary" is the screen's main action.
+use RemoteButton from "../core/RemoteButton.contract"
 use UINode from "../../shapes.contract"
 use TargetPage, target from "../core/target.contract"
 
@@ -8,9 +9,17 @@ component FixturesButtonView
     press: action
   resource page = exactPage() as shape TargetPage
   view
-    button press=press(n.id)
-      min-height=target(page.platform)
-      disabled=(n.disabled or not n.action)
-      testId=n.testId
-      buttonStyle=(n.variant == "primary" ? "filled" : "bordered")
-      text n.label
+    if page.platform == "tvos"
+      RemoteButton(
+        title=n.label,
+        testId=n.testId,
+        disabled=(n.disabled or not n.action),
+        activate=press(n.id)
+      )
+    else
+      button press=press(n.id)
+        min-height=target(page.platform)
+        disabled=(n.disabled or not n.action)
+        testId=n.testId
+        buttonStyle=(n.variant == "primary" ? "filled" : "bordered")
+        text n.label

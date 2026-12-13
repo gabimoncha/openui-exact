@@ -1,15 +1,26 @@
 // An icon-only button; its label is the accessible name.
+use RemoteButton from "../core/RemoteButton.contract"
 use UINode from "../../shapes.contract"
+use TargetPage from "../core/target.contract"
 
 component DefaultIconButtonView
   props
     n: UINode
     press: action
+  resource page = exactPage() as shape TargetPage
   view
-    button press=press(n.id)
-      disabled=(n.disabled or not n.action)
-      buttonStyle=(n.variant == "outline" ? "bordered" : n.variant == "solid" ? "filled" : "borderless")
-      aria-label=n.label
-      align-self="flex-start"
-      testId=n.testId
-      image `symbol:${n.icon}`
+    if page.platform == "tvos"
+      RemoteButton(
+        title=n.label,
+        testId=n.testId,
+        disabled=(n.disabled or not n.action),
+        activate=press(n.id)
+      )
+    else
+      button press=press(n.id)
+        disabled=(n.disabled or not n.action)
+        buttonStyle=(n.variant == "outline" ? "bordered" : n.variant == "solid" ? "filled" : "borderless")
+        aria-label=n.label
+        align-self="flex-start"
+        testId=n.testId
+        image `symbol:${n.icon}`

@@ -1,0 +1,17 @@
+// On tvOS a native UIButton and its Exact parent can both handle the
+// same Select. One focusable Contract button gives the action one owner.
+component RemoteButton
+  props
+    title: string
+    testId: string
+    disabled: bool
+    activate: action
+  view
+    button press=activate
+      appearance="none"
+      padding="14px 24px"
+      border-radius=16
+      background-color="-exact-secondary-background"
+      disabled=disabled
+      testId=testId
+      text title font="-exact-title2" color="-exact-label"

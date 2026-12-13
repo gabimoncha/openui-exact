@@ -59,8 +59,14 @@ private final class RouteView: NSObject, ExactPackageView, MKMapViewDelegate {
         self.events = events
         super.init()
         map.delegate = self
+        #if os(tvOS)
+        // MapKit otherwise captures every arrow to pan, trapping the remote.
+        // The stop, zoom and Fit buttons below the map drive its camera.
+        map.isUserInteractionEnabled = false
+        #else
         map.isRotateEnabled = false
         map.isPitchEnabled = false
+        #endif
         map.pointOfInterestFilter = .excludingAll
     }
 

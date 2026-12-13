@@ -12,13 +12,26 @@ component DefaultButtonView
     press: action
   resource page = exactPage() as shape TargetPage
   view
-    button press=press(n.id)
-      min-height=target(page.platform)
-      disabled=(n.disabled or not n.action)
-      buttonStyle=(n.variant == "outline" ? "bordered" : n.variant == "soft" ? "bordered-tinted" : n.variant == "ghost" ? "borderless" : "filled")
-      destructive=(n.tone == "danger")
-      align-self=(n.align == "stretch" ? "stretch" : "flex-start")
-      testId=n.testId
-      if n.icon != ""
-        image `symbol:${n.icon}`
-      text n.label
+    if page.platform == "tvos"
+      button press=press(n.id)
+        appearance="none"
+        padding="14px 28px"
+        border-radius=16
+        background-color=(n.tone == "danger" ? "-exact-system-red" : "-exact-secondary-background")
+        align-self=(n.align == "stretch" ? "stretch" : "flex-start")
+        disabled=(n.disabled or not n.action)
+        testId=n.testId
+        if n.icon != ""
+          image `symbol:${n.icon}`
+        text n.label font="-exact-title2" color="-exact-label"
+    else
+      button press=press(n.id)
+        min-height=target(page.platform)
+        disabled=(n.disabled or not n.action)
+        buttonStyle=(n.variant == "outline" ? "bordered" : n.variant == "soft" ? "bordered-tinted" : n.variant == "ghost" ? "borderless" : "filled")
+        destructive=(n.tone == "danger")
+        align-self=(n.align == "stretch" ? "stretch" : "flex-start")
+        testId=n.testId
+        if n.icon != ""
+          image `symbol:${n.icon}`
+        text n.label

@@ -38,6 +38,9 @@ shape Info
 shape Page
   platform: string
 
+shape InputDevice
+  pointer: string
+
 // The chunk count is the stream's own: each server-sent event is one.
 // "done" is the stream's: while an edit patch streams, `ui` is the finished page it edits.
 fn status(program: OpenUIStream, ui: OpenUIView): string = `${program.chunks} ${program.chunks == 1 ? "chunk" : "chunks"}, ${ui.perf.nodeCount} ${ui.perf.nodeCount == 1 ? "node" : "nodes"}${program.done ? ", done" : program.error != "" ? `, ${program.error}` : ""}`
@@ -77,9 +80,11 @@ component Demo
   state pane = 0
   state span = 0
   derive wide = span >= 680
+  resource device = exactViewport() as shape InputDevice
+  derive tv = page.platform == "tvos" or (page.platform == "android" and device.pointer == "none")
   derive insetX = wide ? max(20, (span - 944) / 2) : 0
   // Reserve space for the drawing before it streams, so the prompt stays still.
-  derive lead = wide ? min(pane / 6, max(16, (pane - min(span, 944) / 2 - 380) / 2)) : 8
+  derive lead = tv ? 16 : wide ? min(pane / 6, max(16, (pane - min(span, 944) / 2 - 380) / 2)) : 8
   state draft = ""
   // A recorded Edit plays the dashboard, then its patch once it ends.
   state chain = false
@@ -119,6 +124,7 @@ component Demo
   // While an edit patch streams, `ui` is the edited reply's snapshot: its sends are not this turn's.
   derive following = stream.done and ui.message == cur.message and asks.length > 0 and (mode == "live" or cur.rec == "dashboard")
   derive canEdit = cur.message.startsWith("default-") and stream.done and ui.message == cur.message and ui.nodes.length > 0
+  derive choices = ["race", "festival", "orbit", "airport", "showcase", "showcase-npm", "showcase-map", "dashboard", "form", "charts", "table", "travel", "edit-patch", "order", "gallery"].filter(r => offered(r, mode == "live", canEdit))
   derive views = past.concat([ui])
   // Only hide a base reply while its edit is active or after its edit finished.
   derive edited = all.filter(t => t.base != "" and (t.message == cur.message or t.done)).map(t => t.base)
@@ -197,7 +203,7 @@ component Demo
   action fit(w: number, h: number)
     span = w
     pane = h
-  task turned when cur.message != "" key=cur.message
+  task turned when !tv and cur.message != "" key=cur.message
     after(1, toTurn)
   task added when info.added != "" key=info.added
     after(1, toAdded)
@@ -205,42 +211,62 @@ component Demo
     main testId="demo" navigationKey=`${top(nav).id}` width="100%" height="100%"
       for e in stack(nav) key=e.id
         column navigationKey=`${e.id}`
+          navigationBar=(tv ? "none" : "auto")
           navigationScroll="content"
           position="absolute"
           inset=0
           display="flex"
-          flex-direction="column"
-          // The only pinned bar, the title and the perf switch, one row at every
-          // text size: on iOS the chat scrolls under it, blurred by its edge
-          // effect; tvOS has no bar edge-effect interaction, so it uses the
-          // opaque page background role. The other controls sit at the top of
-          // the chat and scroll away with it.
-          header display="flex"
-            align-items="center"
-            gap=8
-            padding=12
-            position="relative"
-            z-index=1
-            -exact-safe-area-bar=(page.platform == "ios" ? "top edge-effect" : "none")
-            background-color=(page.platform == "tvos" ? "-exact-background" : none)
-            h1 "openui-exact" flex = 1 min-width = 0
-            button aria-pressed=perfOn
-              press=setPerf(!perfOn)
-              testId="demo-perf-toggle"
-              min-width=target
-              min-height=target
-              aria-label="Performance metrics"
-              buttonStyle=(perfOn ? "filled" : "gray")
-              image "symbol:speed"
+          flex-direction=(tv ? "row" : "column")
+          if tv
+            // A TV segmented control would start a stream on each arrow press.
+            // Keep the choices in reach while the reply scrolls independently.
+            scroll width="24%" height="100%" focusGuide="auto" testId="tv-picker"
+              column gap=16 padding=24
+                text "openui-exact" font="-exact-title1" color="-exact-label"
+                for r in choices key=r
+                  button testId=pickId(r)
+                    appearance="none"
+                    press=pick(r)
+                    padding="12px 20px"
+                    border-radius=16
+                    background-color=(run > 0 and scenario == r ? "-exact-system-blue" : "-exact-secondary-background")
+                    min-height=68
+                    text label(r) font="-exact-title1"
+                      color=(run > 0 and scenario == r ? "AccentColorText" : "-exact-label")
+                button press=setPerf(!perfOn)
+                  testId="demo-perf-toggle"
+                  appearance="none"
+                  aria-pressed=perfOn
+                  padding=16
+                  text (perfOn ? "Hide metrics" : "Show metrics") font="-exact-title2"
+          else
+            header display="flex"
+              align-items="center"
+              gap=8
+              padding=12
+              position="relative"
+              z-index=1
+              -exact-safe-area-bar=(page.platform == "ios" ? "top edge-effect" : "none")
+              h1 "openui-exact" flex = 1 min-width = 0
+              button aria-pressed=perfOn
+                press=setPerf(!perfOn)
+                testId="demo-perf-toggle"
+                min-width=target
+                min-height=target
+                aria-label="Performance metrics"
+                buttonStyle=(perfOn ? "filled" : "gray")
+                image "symbol:speed"
           // An inner scroller on every host: as the web page's scroller, it would
           // pass under the bar the page holds over it, and so would the turn a
           // new turn scrolls to.
           scroll document=false
             id="content"
+            focusGuide="auto"
             testId="content"
             flex=1
             min-height=0
-            padding=16
+            min-width=0
+            padding=(tv ? 24 : 16)
             resize=fit
             -exact-scroll-edge-effect-style="top soft"
             // Equal gutters keep the prompt and the reply on the same axis.
@@ -249,28 +275,39 @@ component Demo
               box-sizing="border-box"
               padding-left=insetX
               padding-right=insetX
-              row role="radiogroup"
-                aria-label="Scenario"
-                gap=6
-                flex-wrap="wrap"
-                -exact-control-size=segments
-                // Live mode offers only what it can ask a model for.
-                for r in ["race", "festival", "orbit", "airport", "showcase", "showcase-npm", "showcase-map", "dashboard", "form", "charts", "table", "travel", "edit-patch", "order", "gallery"].filter(r => offered(r, mode == "live", canEdit)) key=r
-                  button role="radio"
-                    aria-checked=(scenario == r)
-                    press=pick(r)
-                    testId=pickId(r)
-                    min-height=target
-                    white-space="nowrap"
-                    text label(r)
+              if !tv
+                row role="radiogroup"
+                  aria-label="Scenario"
+                  gap=6
+                  flex-wrap="wrap"
+                  -exact-control-size=segments
+                  // Live mode offers only what it can ask a model for.
+                  for r in choices key=r
+                    button role="radio"
+                      aria-checked=(scenario == r)
+                      press=pick(r)
+                      testId=pickId(r)
+                      min-height=target
+                      white-space="nowrap"
+                      text label(r)
               row gap=12 align-items="center" flex-wrap="wrap"
                 // One label before and after the first play, so the button's
                 // width, and the controls that wrap after it, stay put.
-                button press=pick(scenario)
-                  disabled=!offered(scenario, mode == "live", canEdit)
-                  testId="demo-stream"
-                  min-height=target
-                  text "Stream"
+                if tv
+                  button press=pick(scenario)
+                    disabled=!offered(scenario, mode == "live", canEdit)
+                    appearance="none"
+                    testId="demo-stream"
+                    padding="14px 24px"
+                    background-color="-exact-secondary-background"
+                    border-radius=16
+                    text (run == 0 ? "Play Order" : "Replay") font="-exact-title2"
+                else
+                  button press=pick(scenario)
+                    disabled=!offered(scenario, mode == "live", canEdit)
+                    testId="demo-stream"
+                    min-height=target
+                    text "Stream"
                 if info.live != ""
                   row role="radiogroup"
                     aria-label="Source"
@@ -303,14 +340,21 @@ component Demo
                         min-height=target
                         text `${x}×`
               if run == 0
-                text "Pick a scenario, or press Stream, to play a recorded reply." testId="demo-status"
-                  font="-exact-footnote"
-                  color="-exact-secondary-label"
+                if tv
+                  column padding-top=80 gap=24
+                    text "Choose a recording" font="-exact-large-title" testId="demo-status"
+                    text "Press Select to stream a reply. Move right to use its controls." font="-exact-title2"
+                    text "Try Airport to compare routes or Race to change pit strategy." font="-exact-title3"
+                      color="-exact-secondary-label"
+                else
+                  text "Pick a scenario, or press Stream, to play a recorded reply." testId="demo-status"
+                    font="-exact-footnote"
+                    color="-exact-secondary-label"
               // Each turn through one renderer use: Exact compiles a component
               // once per use, and the renderer is most of the plan. Keyed by
               // message, a reply keeps its views when the next turn starts.
               for t, i in all key=t.message
-                if t.message != ""
+                if t.message != "" and (!tv or t.message == cur.message)
                   // The current turn fills the scroller below its start (its
                   // content box plus the bottom padding), so its start scrolls
                   // to the top while its reply is short, and no further.
@@ -318,11 +362,12 @@ component Demo
                     box-sizing="border-box"
                     gap=(wide ? 20 : 12)
                     padding-top=(t.message == cur.message ? lead : 8)
-                    min-height=(t.message == cur.message ? pane + 16 : 0)
+                    min-height=(!tv and t.message == cur.message ? pane + 16 : 0)
                     // Six lines at most, so at a large text size the reply
                     // still starts in view under it.
                     if t.prompt != ""
                       text t.prompt testId=`${t.message}:prompt`
+                        font=(tv ? "-exact-title2" : "-exact-body")
                         line-clamp=6
                         box-sizing="border-box"
                         align-self="flex-end"
@@ -331,7 +376,7 @@ component Demo
                         border-radius="18px 18px 4px 18px"
                         accent-color="light-dark(#194fc1, #265bd2)"
                         background-color="AccentColor"
-                        color="AccentColorText"
+                        color="white" // no-tells: both prompt blues need white text, even when Android's system accent uses dark text
                     match views.at(i)
                       case some(v)
                         // The current reply keeps the demo's own test ids; the

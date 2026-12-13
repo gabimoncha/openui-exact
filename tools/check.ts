@@ -198,7 +198,7 @@ async function cargoTerminal(): Promise<Result> {
  * every use, so a leaf view is compiled once per level (12 times): its plan
  * bytes grow with the depth. Raise a budget only with the numbers in the commit.
  */
-const BUDGET = { plan: 213_000, bundle: 169_000 };
+const BUDGET = { plan: 222_000, bundle: 176_000 };
 
 /** `web-build` prints the plan's bytes (`app.js N B`), the heaviest components and the bundle's bytes. */
 function size(): Promise<Result> {
@@ -371,6 +371,13 @@ async function pack(): Promise<Result> {
     for (const file of ['app.contract', 'app.ts', 'app.json', 'exact.mjs', 'package.json'])
       cpSync(resolve(DEMO, file), resolve(app, file));
     cpSync(resolve(TERMINAL, 'terminal.contract'), resolve(app, 'terminal.contract'));
+    // A build can succeed with a blank map if the package skips a target.
+    const { appleImplementations } = await import(resolve(exact, 'js/bake/src/typescript.mjs'));
+    for (const host of ['ios', 'macos', 'tvos']) {
+      const implementations = appleImplementations(app, host, { 'openui-exact': 'openui-exact' });
+      if (!implementations.some((mod: { views: string[] }) => mod.views.includes('openui-map')))
+        return { ok: false, out: `no openui-map implementation for ${host} in the package` };
+    }
     const web = await contractBuild(app);
     if (!web.ok) return web;
     const terminal = await terminalBuild(app, resolve(app, 'exact.mjs'));
