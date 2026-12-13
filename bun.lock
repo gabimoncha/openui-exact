@@ -35,7 +35,7 @@
     },
     "packages/openui-exact": {
       "name": "openui-exact",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@openuidev/lang-core": "latest",
         "zod": "4.6.7",

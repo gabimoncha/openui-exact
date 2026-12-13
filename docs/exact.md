@@ -4,7 +4,7 @@ Render streamed [OpenUI Lang](https://www.openui.com/docs/openui-lang/syntax) as
 
 A TypeScript bridge parses each chunk of the reply and keeps its state. Contract views draw the result on the web, iOS, macOS, Android and the terminal. When someone taps a control, the bridge updates the bound `$variables` and redraws the reply without another model call.
 
-For Windows and Linux, try the [desktop tests from source](../README.md#windows-and-linux). The desktop route diagram is newer than the 0.2.0 release.
+Windows and Linux support interactive route diagrams starting with 0.2.1. See the [desktop tests](../README.md#windows-and-linux) for coverage.
 
 ## Try it
 
@@ -17,10 +17,10 @@ Start with an [Exact app](https://github.com/expo/exact#quick-start). Exact has 
 In your app directory, run:
 
 ```sh
-bun add openui-exact@0.2.0
+bun add openui-exact@0.2.1
 ```
 
-You can also pass the URL of the [package archive](https://gabimoncha.github.io/openui-exact/openui-exact-0.2.0.tgz) to `bun add`.
+You can also pass the URL of the [package archive](https://gabimoncha.github.io/openui-exact/openui-exact-0.2.1.tgz) to `bun add`.
 
 Exact compiles your Contract files and the package's views together. Keep `openui-exact` as a direct dependency of the app so Exact finds them.
 
@@ -250,7 +250,7 @@ Version 0.2 replaces the SVG and pixel coordinates in `Map` with geographic coor
 
 Apple devices use MapKit. Web and Android use MapLibre with [OpenFreeMap](https://openfreemap.org/), [OpenMapTiles](https://openmaptiles.org/) and [OpenStreetMap contributors](https://www.openstreetmap.org/copyright). Map providers receive network requests for the visible area. The map does not read the user's location. The web view requires WebGL 2, local scripts, styles and a worker from your site, and HTTPS access to `tiles.openfreemap.org`. Keep the provider credits visible.
 
-On Windows and Linux, the source build draws the supplied route and stops without street tiles. Select a stop, zoom in or out, or press **Fit** to see the full route.
+On Windows and Linux, the renderer draws the supplied route and stops without street tiles. Select a stop, zoom in or out, or press **Fit** to see the full route.
 
 The [Airport recording](../fixtures/streams/airport.jsonl) uses a sample [OSRM](https://project-osrm.org/) road route based on OpenStreetMap data. The rail path, times and fares illustrate the interaction. They are unsuitable for navigation.
 

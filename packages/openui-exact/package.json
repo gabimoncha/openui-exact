@@ -1,7 +1,7 @@
 {
   "name": "openui-exact",
-  "version": "0.2.0",
-  "description": "Render streaming OpenUI Lang in expo/exact apps on the web, iOS, macOS, Android and the terminal",
+  "version": "0.2.1",
+  "description": "Render streaming OpenUI Lang in expo/exact apps on the web, iOS, macOS, Android, Windows, Linux and the terminal",
   "license": "MIT",
   "repository": {
     "type": "git",

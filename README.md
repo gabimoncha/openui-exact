@@ -22,7 +22,7 @@ The playground replays recorded replies through the real renderer. You need no a
 This package targets Exact's Contract language. React Native apps use a different renderer. We tested with [Exact `37fa099`](https://github.com/expo/exact/commit/37fa099e4671f36d36feae791e67a189c08c5390).
 
 ```sh
-bun add openui-exact@0.2.0
+bun add openui-exact@0.2.1
 ```
 
 In Exact, import `openui-exact/renderer` in both Contract and TypeScript. Version 0.2 replaces the SVG input to [Map](https://gabimoncha.github.io/openui-exact/exact.html#map) with geographic coordinates. The map uses MapKit on Apple devices and MapLibre on Android and the web.
@@ -183,8 +183,7 @@ $ openui-terminal /order --print --columns 60
 
 ## Known gaps
 
-- **Windows and Linux.** Headless tests leave window management and OS accessibility unverified. The source build draws a route diagram with selectable stops and zoom controls. These hosts lack street tiles, and the diagram is absent from version 0.2.0.
-
+- **Windows and Linux.** Since 0.2.1, these hosts draw a route diagram with selectable stops and zoom controls, without street tiles. [Headless tests](https://github.com/gabimoncha/openui-exact/actions/runs/49044976190) leave window management and OS accessibility unverified.
 - **Android.** Exact ships prebuilt Hermes bundles for `arm64-v8a` and `x86_64`. A 32-bit-only phone or TV cannot install the TypeScript demo. [exact#4038](https://github.com/expo/exact/issues/4038) remains open. Exact [fixed ARMv7 detection](https://github.com/expo/exact/commit/754005f9553450698364ee303ff2b475ac11a944), but the prebuilt bundle is still missing.
 - **Large text.** Segmented control labels can overflow at the largest text size. On iOS, popover text can clip. The badge fix below covers a different control.
 - **Terminal.** The demo plays one recording per launch. Live chat and edit patches require the graphical demo. The terminal supports interactive maps, text drawings, motion and collapsible accordions. Charts use text bars. `Code`, `Icon`, `Image`, `Link`, `Popover`, `Quote`, `Slider` and `Timer` show a type and label when used as standalone controls.
