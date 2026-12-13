@@ -16,6 +16,7 @@
     "hooks": "poly hooks install",
     "dev": "bun tools/dev.ts",
     "movie": "bun tools/movie.ts",
+    "movie:mobile": "bun run heavy -- bun tools/movie-mobile.ts",
     "pages:build": "bun run heavy -- bun tools/pages.ts",
     "test": "bun tools/test.ts",
     "test:fast": "bun tools/test.ts --fast",

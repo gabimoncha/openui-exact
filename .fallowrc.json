@@ -17,6 +17,7 @@
     "apps/demo/e2e/*.e2e.ts",
     "apps/movie-night/*/app.ts",
     "apps/movie-night/*.e2e.ts",
+    "experiments/exact3-mobile/app.ts",
     "movie.e2e.config.ts",
     "pages.e2e.config.ts",
     "apps/terminal/checks.ts",
@@ -24,6 +25,7 @@
     "tools/check-links.ts",
     "tools/check-telemetry.ts",
     "tools/e2e.ts",
+    "tools/movie-mobile.ts",
     "tools/pages.ts",
     "tools/serve-pages.ts",
     "**/*.test.ts"

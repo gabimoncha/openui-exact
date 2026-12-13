@@ -1,0 +1,113 @@
+diff --git a/android/hybrid/Cargo.toml b/android/hybrid/Cargo.toml
+index 2a622d3..9a1ec73 100644
+--- a/android/hybrid/Cargo.toml
++++ b/android/hybrid/Cargo.toml
+@@ -18,5 +18,5 @@ exact-text-android = { path = "../../text/android", optional = true }
+ exact-layout = { path = "../../layout/api", optional = true }
+ exact-core = { path = "../../engine/core" }
+-exact-core-engine = { path = "../../engine/core-engine" }
++exact-core-engine = { path = "../../engine/core-engine", features = ["ibex-carrier"] }
+ exact-core-eval = { path = "../../engine/core-eval" }
+ exact-core-fetch = { path = "../../engine/core-fetch" }
+diff --git a/android/hybrid/build.sh b/android/hybrid/build.sh
+index 8c8422e..8b0e28e 100755
+--- a/android/hybrid/build.sh
++++ b/android/hybrid/build.sh
+@@ -155,4 +155,5 @@ if [ -n "$world_game" ]; then
+ fi
+ clang="$ndk/toolchains/llvm/prebuilt/$ndk_host/bin/aarch64-linux-android${api_level}-clang"
++export AR_aarch64_linux_android="$ndk/toolchains/llvm/prebuilt/$ndk_host/bin/llvm-ar"
+ strip_bin="$ndk/toolchains/llvm/prebuilt/$ndk_host/bin/llvm-strip"
+
+@@ -202,8 +203,10 @@ echo "[1/6] Compiling Contract plan from $app_dir/app.contract..."
+ # only when the build refuses.
+ if ! cargo run --quiet --manifest-path "$root/Cargo.toml" --profile host-dev -p contract --bin contract -- \
+-    build "$app_dir/app.contract" -o "$stage/assets/app.plan" --json > "$stage/contract.json"; then
++    build "$app_dir/app.contract" -o "$stage/app.plan" --target android --json > "$stage/contract.json"; then
+     cat "$stage/contract.json" >&2
+     exit 1
+ fi
++mv "$stage/app.plan" "$stage/assets/app.plan"
++export OPENUI_EXACT_IBC="$stage/app.ibc"
+ if [ "$origin_set" = "1" ]; then
+     printf '%s\n%s\n' "$origin_from" "$origin_to" > "$stage/assets/exact-origin.txt"
+diff --git a/android/hybrid/src/lib.rs b/android/hybrid/src/lib.rs
+index ee9c02f..f66ecdc 100644
+--- a/android/hybrid/src/lib.rs
++++ b/android/hybrid/src/lib.rs
+@@ -118,4 +118,5 @@ type ActiveEngine = core_engine::CoreEngine;
+ pub struct Session {
+     pub(crate) engine: core_engine::CoreEngine,
++    ibex: exact_core_engine::ibex_carrier::IbexAppCarrier,
+     #[cfg(exact_native)]
+     shown_identity: exact_engine_api::ShownIdentity,
+@@ -244,10 +245,16 @@ impl Session {
+                 .map_err(|error| format!("open /: {error:?}"))?,
+         };
+-        let mut out = Self::from_engine(engine);
++        let mut out = Self::from_engine(engine)?;
+         out.pump_loader(0);
+         Ok(out)
+     }
+
+-    pub(crate) fn from_engine(#[allow(unused_mut)] mut engine: core_engine::CoreEngine) -> Self {
++    pub(crate) fn from_engine(
++        #[allow(unused_mut)] mut engine: core_engine::CoreEngine,
++    ) -> Result<Self, String> {
++        let ibex = engine.open_ibex_carrier(
++            include_bytes!(env!("OPENUI_EXACT_IBC")).to_vec(),
++            Default::default(),
++        )?;
+         #[cfg(exact_native)]
+         let shown_identity = exact_engine_api::ShownInputs::shown_identity(&mut engine);
+@@ -267,5 +274,6 @@ impl Session {
+             d
+         };
+-        Self {
++        Ok(Self {
++            ibex,
+             engine,
+             #[cfg(exact_native)]
+@@ -319,5 +327,5 @@ impl Session {
+             seed_eager_ack: false,
+             seed_skip_encoder_reset_on_refuse: false,
+-        }
++        })
+     }
+
+@@ -359,4 +367,5 @@ impl Session {
+             .loader
+             .pump(&mut self.engine, &mut self.transport, now_ms);
++        exact_core_engine::ibex_carrier::drive_ibex_calls(&mut self.engine, &mut self.ibex);
+         let _ = self.engine.forget_turns(self.engine.next_turn_index());
+     }
+diff --git a/android/hybrid/src/window.rs b/android/hybrid/src/window.rs
+index 27162df..f40dde1 100644
+--- a/android/hybrid/src/window.rs
++++ b/android/hybrid/src/window.rs
+@@ -308,5 +308,5 @@ impl Session {
+             let _ = engine.restore_nav_snapshot(bytes);
+         }
+-        let mut session = Self::from_engine(engine);
++        let mut session = Self::from_engine(engine)?;
+         session.pump_loader(0);
+         Ok(session)
+diff --git a/android/hybrid/app/src/main/java/exact/android/ExactActivity.kt b/android/hybrid/app/src/main/java/exact/android/ExactActivity.kt
+index cb25722..3de54b4 100644
+--- a/android/hybrid/app/src/main/java/exact/android/ExactActivity.kt
++++ b/android/hybrid/app/src/main/java/exact/android/ExactActivity.kt
+@@ -473,5 +473,6 @@ class ExactActivity : Activity() {
+             }
+         }
+-        applySystemBarAppearance(darkMode)
++        // Movie Night paints a fixed dark background under both system bars.
++        applySystemBarAppearance(true)
+     }
+
+@@ -877,5 +878,5 @@ class ExactActivity : Activity() {
+             canvasView.isDarkMode = nextDark
+             if (::dialogHost.isInitialized) dialogHost.onDarkModeChanged(nextDark)
+-            applySystemBarAppearance(nextDark)
++            applySystemBarAppearance(true)
+             paddedWindow?.let(::padSafeArea)
+             owner.execute {

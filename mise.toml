@@ -52,6 +52,10 @@ run = "bun tools/dev.ts"
 description = "Try Movie Night locally or build its TV and ticket apps"
 run = "bun tools/movie.ts"
 
+[tasks."movie:mobile"]
+description = "Test Movie Night in Ibex or build the experimental Exact 3 iOS simulator app or Android APK"
+run = "bun run movie:mobile"
+
 [tasks.test]
 description = "Run bun test, then the demo's Exact tests on the web (`mise run test -- macos` for macOS)"
 run = "bun tools/test.ts"
