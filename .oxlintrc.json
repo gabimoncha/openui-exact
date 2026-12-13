@@ -7,6 +7,7 @@
   "rules": {
     "unicorn/no-array-sort": "off",
     "typescript/no-explicit-any": "error",
+    "typescript/ban-ts-comment": "error",
     "import/no-cycle": "error",
     "import/no-duplicates": "error",
     "no-var": "error",

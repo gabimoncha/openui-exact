@@ -10,7 +10,7 @@ type ContractTool = { cmd: string; pre: string[]; env?: Record<string, string | 
 
 const CONCURRENCY = 12;
 
-async function resolveContractTool(exactDir: string): Promise<ContractTool> {
+async function resolveContractTool(exactDir: string): Promise<Required<ContractTool>> {
   const prev = process.env.EXACT_ROOT;
   process.env.EXACT_ROOT = exactDir;
   try {

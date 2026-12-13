@@ -51,7 +51,7 @@ type MemoEntry = {
   stateVersion: number;
   props: Record<string, unknown>;
   adapted: Adapted;
-  binding?: string;
+  binding: string | undefined;
   type: FieldType;
 };
 
@@ -103,7 +103,7 @@ function bindingTypes(library: OpenUILibrary): Map<string, FieldType> {
 function unbind(
   props: Record<string, unknown>,
   ctx: EvaluationContext,
-): { props: Record<string, unknown>; binding?: string; boundProp?: string } {
+): { props: Record<string, unknown>; binding: string | undefined; boundProp: string | undefined } {
   let binding: string | undefined;
   let boundProp: string | undefined;
   const out: Record<string, unknown> = {};
@@ -403,7 +403,7 @@ export function flatten(input: FlattenInput): Flat {
         flat.fields.set(id, {
           form: row.form,
           name: row.name,
-          binding,
+          ...(binding !== undefined ? { binding } : {}),
           // A number field writes numbers even where its binding also takes text.
           type: row.kind === 'number' ? 'number' : type,
           componentType: el.typeName.toLowerCase(),

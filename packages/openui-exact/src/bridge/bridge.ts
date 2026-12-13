@@ -315,11 +315,16 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
     };
   };
 
+  const runtimeFor = (message: string) => {
+    const tools = makeTools(message);
+    return createRuntime(library, tools ? { tools } : {});
+  };
+
   /** Resets interactive session state before adopting another base's state. */
   function freshInteractiveState(message: string, s: Session): void {
     s.epoch += 1;
     s.queue = null;
-    s.runtime = createRuntime(library, { tools: makeTools(message) });
+    s.runtime = runtimeFor(message);
     s.submitted.clear();
     s.timers.clear();
     s.eaches.clear();
@@ -339,7 +344,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         guard: new NestingGuard(),
         result: null,
         guardErrors: [],
-        runtime: createRuntime(library, { tools: makeTools(message) }),
+        runtime: runtimeFor(message),
         memo: new Map(),
         eaches: new Map(),
         content: '',
@@ -657,7 +662,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       s.queue = null;
       s.actionErrors = [];
       const saved = s.runtime.exportState();
-      s.runtime = createRuntime(library, { tools: makeTools(message) });
+      s.runtime = runtimeFor(message);
       s.runtime.adopt(saved);
       s.parser = null;
       s.chunks = 0;
@@ -738,7 +743,10 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
         if (value === 'frame' && s.snapshot) {
           if (s.snapshot.svg.some((row) => row.playing)) {
             const svg = s.snapshot.svg.map((row) => (row.playing ? terminalFrame(row, row.elapsedMs + 100) : row));
-            s.snapshot = { ...s.snapshot, svg, revision: ++s.revision };
+            const frame = { ...s.snapshot, svg, revision: s.revision + 1 };
+            if (options.verify) assertValidView(frame);
+            s.revision = frame.revision;
+            s.snapshot = frame;
           }
           return finish({ seq, ok: true, error: '' });
         }
@@ -822,7 +830,7 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
           s.queue = null;
           s.actionErrors = [];
           const saved = s.runtime.exportState();
-          s.runtime = createRuntime(library, { tools: makeTools(message) });
+          s.runtime = runtimeFor(message);
           s.runtime.adopt(saved);
         }
         s.done = false;

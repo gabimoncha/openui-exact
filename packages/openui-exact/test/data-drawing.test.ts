@@ -428,6 +428,11 @@ toggle = Button($run ? "Pause" : "Resume", @Set($run, $run == false))
     await b.act('m', toggle, 'press', '');
     await step();
     expect(view().svg[0]!.elapsedMs).toBe(200);
+
+    // The frame fast path reuses these nodes. Corruption must still trip
+    // verify, just as it would when the bridge renders a new program.
+    view().nodes[0]!.parent = 'missing';
+    await expect(step()).rejects.toThrow('root node');
   });
 
   test('removing a festival set leaves the other sets pressed, not the last one picked', async () => {

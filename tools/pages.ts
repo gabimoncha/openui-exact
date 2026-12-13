@@ -59,6 +59,7 @@ cpSync(resolve(ROOT, 'docs/site'), site, { recursive: true });
 
 const reader = resolve(ROOT, 'docs/reader');
 run([process.execPath, 'install', '--frozen-lockfile'], { cwd: reader });
+run([process.execPath, resolve(ROOT, 'node_modules/typescript/bin/tsc'), '-p', reader]);
 run([process.execPath, 'build.tsx'], { cwd: reader, env: { NODE_ENV: 'production' } });
 if (!readFileSync(resolve(site, 'exact.html'), 'utf8').includes(archive)) {
   throw new Error('Update the guide to install ' + archive);

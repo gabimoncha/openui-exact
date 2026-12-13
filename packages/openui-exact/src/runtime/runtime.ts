@@ -191,7 +191,7 @@ export function createRuntime(library: OpenUILibrary, options: RuntimeOptions = 
     getState: (name) => store.get(name) ?? null,
     resolveRef: (name) => queries.getMutationResult(name) ?? queries.getResult(name),
     functions,
-    actions: library.spec.schema.actions,
+    ...(library.spec.schema.actions && { actions: library.spec.schema.actions }),
     reportError: (message) => errors.push(runtimeError(message)),
   });
 

@@ -4,11 +4,13 @@ import { RootProvider } from 'fumadocs-ui/provider/astro';
 
 export const repo = 'https://github.com/gabimoncha/openui-exact';
 const base = '/openui-exact/';
-export const guides = [
-  ['exact', 'Integration'],
-  ['components', 'Components'],
-  ['prompting', 'Prompting'],
-].map(([id, name]) => ({ id, name, url: base + id + '.html', type: 'page' as const }));
+export const guides = (
+  [
+    ['exact', 'Integration'],
+    ['components', 'Components'],
+    ['prompting', 'Prompting'],
+  ] as const
+).map(([id, name]) => ({ id, name, url: base + id + '.html', type: 'page' as const }));
 
 export interface Guide {
   url: string;

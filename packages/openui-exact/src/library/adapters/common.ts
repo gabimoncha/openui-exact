@@ -8,7 +8,7 @@ import type { Adapted } from '../types.ts';
 import { paint } from './paint.ts';
 
 /** A `text` companion row, every field but the given ones at its empty value. */
-export const textRow = (row: Partial<Omit<TextProps, 'node'>>): Adapted['family'] => ({
+export const textRow = (row: Partial<Omit<TextProps, 'node'>>): NonNullable<Adapted<'text'>['family']> => ({
   name: 'text',
   row: {
     text: '',
@@ -25,7 +25,7 @@ export const textRow = (row: Partial<Omit<TextProps, 'node'>>): Adapted['family'
 });
 
 /** A `layout` companion row, every field but the given ones at its empty value. */
-export const layoutRow = (row: Partial<Omit<LayoutProps, 'node'>>): Adapted['family'] => ({
+export const layoutRow = (row: Partial<Omit<LayoutProps, 'node'>>): NonNullable<Adapted<'layout'>['family']> => ({
   name: 'layout',
   row: {
     padding: 0,

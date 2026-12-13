@@ -29,7 +29,7 @@ export function defineLibrary<Props = Record<string, Json>>(
   spec: OpenUISpec,
   adapters: AdapterMap<Props>,
   functions: Record<string, LibraryFunction> = {},
-  { source, views }: { source?: Library; views?: string } = {},
+  { source, views }: Pick<OpenUILibrary, 'source' | 'views'> = {},
 ): OpenUILibrary {
   const byName = adapters as Record<string, Adapter>;
   for (const name of Object.keys(spec.components)) {
@@ -72,7 +72,7 @@ export function fromLangCore<Props = Record<string, Json>>(
 }
 
 /** The system prompt for a library, byte-identical to lang-core's `generateSystemPrompt`. */
-export function generatePrompt(library: OpenUILibrary, promptOptions?: SystemPromptOptions): string {
+export function generatePrompt(library: OpenUILibrary, promptOptions: SystemPromptOptions = {}): string {
   return generateSystemPrompt({ library: library.spec, promptOptions });
 }
 
@@ -254,7 +254,7 @@ function extendSource(base: OpenUILibrary, extension: LibraryExtension): Library
     components: {
       add: add.map((c) => (c.slots ? { component: c.component, slots: c.slots } : c.component)),
       override: override.map((c) => c.component),
-      remove: components?.remove,
+      remove: components?.remove ?? [],
     },
   });
 }
@@ -278,6 +278,9 @@ export function extendLibrary(base: OpenUILibrary, extension: LibraryExtension):
   const components = [...(extension.components?.add ?? []), ...(extension.components?.override ?? [])];
   return components.some(isZod) ? lazyLibrary(() => extendNow(base, extension)) : extendNow(base, extension);
 }
+
+// Preserve the distinction between an omitted description and an empty one.
+const descriptionOf = ({ description }: { description?: string }) => (description === undefined ? {} : { description });
 
 function extendNow(base: OpenUILibrary, extension: LibraryExtension): OpenUILibrary {
   const adapters: Record<string, Adapter> = { ...base.adapters };
@@ -309,9 +312,11 @@ function extendNow(base: OpenUILibrary, extension: LibraryExtension): OpenUILibr
     dropRefs(defs, name);
     for (const [parent, component] of Object.entries(spec.components))
       spec.components[parent] = { ...component, signature: dropSignature(component.signature, name) };
-    spec.componentGroups = spec.componentGroups
-      ?.map((group) => ({ ...group, components: group.components.filter((c) => c !== name) }))
-      .filter((group) => group.components.length > 0);
+    if (spec.componentGroups) {
+      spec.componentGroups = spec.componentGroups
+        .map((group) => ({ ...group, components: group.components.filter((c) => c !== name) }))
+        .filter((group) => group.components.length > 0);
+    }
   }
   for (const [verb, list] of [
     ['override', extension.components?.override ?? []],
@@ -327,7 +332,7 @@ function extendNow(base: OpenUILibrary, extension: LibraryExtension): OpenUILibr
       const exists = !!spec.components[component.name];
       if (verb === 'override' && !exists) throw new Error(`cannot override ${component.name}: not in ${base.spec.id}`);
       if (verb === 'add' && exists) throw new Error(`cannot add ${component.name}: already in ${base.spec.id}`);
-      spec.components[component.name] = { signature: component.signature, description: component.description };
+      spec.components[component.name] = { signature: component.signature, ...descriptionOf(component) };
       defs[component.name] = component.schema;
       properties[component.name] = ref(component.name);
       // A schema lang-core wrote lists every component as required; keep a new one in that list.
@@ -336,18 +341,20 @@ function extendNow(base: OpenUILibrary, extension: LibraryExtension): OpenUILibr
     }
   }
   for (const fn of extension.functions?.add ?? []) {
-    spec.functions = { ...spec.functions, [fn.name]: { signature: fn.signature, description: fn.description } };
+    const description = descriptionOf(fn);
+    spec.functions = { ...spec.functions, [fn.name]: { signature: fn.signature, ...description } };
     spec.schema.functions = {
       ...spec.schema.functions,
-      [fn.name]: { description: fn.description, params: fn.params, ...(fn.returns ? { returns: fn.returns } : {}) },
+      [fn.name]: { ...description, params: fn.params, ...(fn.returns ? { returns: fn.returns } : {}) },
     };
     functions[fn.name] = fn.fn;
   }
   for (const action of extension.actions?.add ?? []) {
-    spec.actions = { ...spec.actions, [action.name]: { signature: action.signature, description: action.description } };
+    const description = descriptionOf(action);
+    spec.actions = { ...spec.actions, [action.name]: { signature: action.signature, ...description } };
     spec.schema.actions = {
       ...spec.schema.actions,
-      [action.name]: { description: action.description, params: action.params },
+      [action.name]: { ...description, params: action.params },
     };
   }
   if (extension.id) spec.id = extension.id;

@@ -23,7 +23,7 @@ for (const { id, url, name } of guides) {
     .replaceAll('href="../', `href="${repo}/blob/main/`)
     .replace(/href="(components|prompting|exact)\.md(?=["#])/g, 'href="$1.html');
   const heading = /<h1 id="([^"]+)">(.+?)<\/h1>/.exec(content);
-  if (!heading) throw new Error('Missing title in ' + id);
+  if (!heading?.[1] || !heading[2]) throw new Error('Missing title in ' + id);
   const title = plain(heading[2]);
   let html = content
     .slice(heading.index + heading[0].length)
@@ -41,6 +41,7 @@ for (const { id, url, name } of guides) {
   }
   const headings = [...html.matchAll(/<h([23]) id="([^"]+)">(.+?)<\/h[23]>/g)];
   const toc = headings.map((match, i) => {
+    if (!match[2] || !match[3]) throw new Error('Missing section title or anchor in ' + id);
     const section = { title: plain(match[3]), url: '#' + match[2], depth: Number(match[1]) };
     const body = html.slice(match.index + match[0].length, headings[i + 1]?.index);
     indexes.push({ title: section.title, breadcrumbs: [name], content: plain(body), url: url + section.url });
