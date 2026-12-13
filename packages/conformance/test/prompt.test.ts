@@ -7,7 +7,7 @@
 // generateSystemPrompt from fixtures/spec/1.0/library.json. The pattern is
 // thesysdev/openui's expected-prompt.txt parity (Kotlin openui-fixture-it,
 // Swift SharedFixtureTests). The default library's prompt is checked by
-// intelligent-ui.test.ts once that library exists.
+// intelligent-ui.test.ts.
 import { describe } from 'bun:test';
 import { join, resolve } from 'node:path';
 import { generateSystemPrompt, type SystemPromptOptions } from '@openuidev/lang-core';
@@ -33,11 +33,9 @@ function firstDiff(want: string, got: string): string {
 }
 const compare = (what: string, want: string, got: string) => (want === got ? [] : [`${what}: ${firstDiff(want, got)}`]);
 
-const ids: string[] = [];
 describe('system prompt byte parity', () => {
   for (const [name, flags, options] of variants) {
     const want = readText(join(PROMPTS, `${name}.prompt.txt`));
-    ids.push(`${name}/lang-core`, `${name}/library`, `${name}/cli`);
     ratchetCase(SUITE, `${name}/lang-core`, () =>
       compare(
         'lang-core over library.json',

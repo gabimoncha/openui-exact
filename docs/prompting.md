@@ -75,7 +75,7 @@ The file must be complete, as a finished reply is: a statement the file ends ins
 
 ## Check a recording as it streams
 
-The linter checks the complete reply. The streaming test also checks each chunk and each character. At every step it compares the result with a fresh parse of the text received so far. A difference can affect the visible UI or just the parser metadata.
+The linter checks the complete reply. The streaming test also checks each chunk and each character. For a new reply it compares the result with a fresh parse at every step. For an edit, it checks that the original page stays visible with disabled controls until the patch ends, then compares the result with a fresh parse of the merged program.
 
 1. Put the recording in `fixtures/streams/<name>.jsonl`. `bun tools/record-stream.ts <scenario>` records one of the demo's scenarios with Codex CLI.
 
@@ -88,8 +88,8 @@ The linter checks the complete reply. The streaming test also checks each chunk 
    A clean recording passes two cases, its own chunks and every character:
 
    ```text
-   suite             pass    listed  skipped  failed
-   oracle-fixtures      2         0        0       0
+   suite             pass    listed  failed
+   oracle-fixtures      2         0       0
    ```
 
 3. Run `bun run dev` to start the replay server. It plays any recording in `fixtures/streams/` as server-sent events at `http://127.0.0.1:<replay port>/stream?name=<name>`.

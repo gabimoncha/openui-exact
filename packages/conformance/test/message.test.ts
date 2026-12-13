@@ -82,17 +82,14 @@ const streaming: [string, string, number[], string][] = [
   ],
 ];
 
-const ids: string[] = [];
 describe('message protocol strip, through the bridge', () => {
   for (const [id, raw, want] of finished) {
-    ids.push(id);
     ratchetCase(SUITE, id, () => {
       const got = program(raw);
       return got === want ? [] : [`program: expected ${str(want)}, got ${str(got)}`];
     });
   }
   for (const [id, raw, cuts, want] of streaming) {
-    ids.push(id);
     ratchetCase(SUITE, id, () =>
       cuts.flatMap((end) => {
         const got = streamedTo(raw, end);
@@ -103,7 +100,6 @@ describe('message protocol strip, through the bridge', () => {
   // Streaming one character at a time agrees with lang-core at every prefix.
   for (const [id, raw] of [...finished, ...streaming]) {
     const oracle = `${id}#every-prefix`;
-    ids.push(oracle);
     ratchetCase(SUITE, oracle, () => {
       const bridge = createOpenUIBridge({ library: fixturesLibrary });
       const diffs: string[] = [];

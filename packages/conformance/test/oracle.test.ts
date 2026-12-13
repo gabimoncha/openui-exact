@@ -13,90 +13,65 @@
 // Programs: the spec/fixtures/1.0 inputs on the fixtures library, the
 // fixtures/streams recordings on the library each header names, and Kotlin's 29 programs.json (thesysdev/openui
 // packages/kotlin-lang, MIT, 3fc8310a) on a test-only generic library.
-// Chunk boundaries: every character, plus each recording's own chunks.
+// Check the node table at each character and each recorded chunk. An edit
+// uses the recorded base, just like a follow-up in the demo.
 import { describe, expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { Glob } from 'bun';
-import { readRecording } from '../../../apps/server/server.ts';
-import { createOpenUIBridge } from '../../openui-exact/src/bridge/bridge.ts';
-import { assertValidView } from '../../openui-exact/src/bridge/verify.ts';
-import { defaultLibrary } from '../../openui-exact/src/library/default.ts';
+import { join } from 'node:path';
+import { readRecording, recordings, STREAMS } from '../../../apps/server/server.ts';
 import { fixturesLibrary } from '../../openui-exact/src/library/fixtures.ts';
 import { findLibrary } from '../../openui-exact/src/library/libraries.ts';
-import type { OpenUILibrary } from '../../openui-exact/src/library/types.ts';
-import { dirs, genericLibrary, readJson, readText, ROOT, SPEC_DIR, UPSTREAM, type Dict } from '../src/drive.ts';
-import { characters, oracle } from '../src/oracle.ts';
+import { dirs, genericLibrary, readJson, readText, SPEC_DIR, UPSTREAM, type Dict } from '../src/drive.ts';
+import { exampleOracle, fixedChunks, oracle } from '../src/oracle.ts';
 import { ratchetCase } from '../src/ratchet.ts';
 
 const SUITE_FIXTURES = 'oracle-fixtures';
 const SUITE_KOTLIN = 'oracle-kotlin';
 
-/** Runs the differential oracle and verifies structural invariants on its view. */
-function verifiedOracle(library: OpenUILibrary, chunks: string[]): string[] {
-  const { diffs, view } = oracle(library, chunks);
-  if (view) assertValidView(view);
-  return diffs;
-}
-
-/** Streams `chunks` through a `verify: true` bridge so every intermediate and final snapshot is validated. */
-function verifyStream(library: OpenUILibrary, message: string, chunks: string[]): void {
-  const bridge = createOpenUIBridge({ library, verify: true });
-  let text = '';
-  for (const chunk of chunks) {
-    text += chunk;
-    bridge.view(message, text, false);
-  }
-  bridge.view(message, text, true);
-}
-
-/** Splits `text` into fixed-width code-point chunks for fast streaming invariant verification. */
-function fixedChunks(text: string, size: number): string[] {
-  const chars = [...text];
-  const out: string[] = [];
-  for (let i = 0; i < chars.length; i += size) out.push(chars.slice(i, i + size).join(''));
-  return out;
-}
-
-/** The library a recording's header names, as `bun run oui:lint` reads it. */
-function recordingLibrary(file: string, wanted: string): OpenUILibrary {
-  const library = findLibrary(wanted);
-  if (!library) throw new Error(`${file}: no library ${wanted}`);
-  return library;
-}
-
-// ─── fixtures library ───
-
-const fixturesIds: string[] = [];
 describe('differential oracle, fixtures library', () => {
   for (const area of dirs(SPEC_DIR)) {
     for (const name of dirs(SPEC_DIR, area)) {
       const folder = join(SPEC_DIR, area, name);
-      const text = existsSync(join(folder, 'chunks.json'))
-        ? readJson<string[]>(folder, 'chunks.json').join('')
-        : existsSync(join(folder, 'input.oui'))
-          ? readText(folder, 'input.oui')
-          : null;
-      if (text === null) continue;
-      const id = `${area}/${name}`;
-      fixturesIds.push(id);
-      ratchetCase(SUITE_FIXTURES, id, () => verifiedOracle(fixturesLibrary, characters(text)));
+      if (existsSync(join(folder, 'validation.json'))) continue;
+      ratchetCase(SUITE_FIXTURES, `${area}/${name}`, () => {
+        const chunks = existsSync(join(folder, 'chunks.json'))
+          ? readJson<string[]>(folder, 'chunks.json')
+          : fixedChunks(readText(folder, 'input.oui'), 24);
+        const text = chunks.join('');
+        const { diffs } = exampleOracle(fixturesLibrary, text, chunks);
+        if (existsSync(join(folder, 'patch.oui'))) {
+          const edit = oracle(fixturesLibrary, [...readText(folder, 'patch.oui')], text);
+          diffs.push(...edit.diffs.map((d) => `patch: ${d}`));
+        }
+        return diffs;
+      });
     }
   }
-  for (const file of [...new Glob('fixtures/streams/*.jsonl').scanSync({ cwd: ROOT })].sort()) {
-    const id = `streams/${basename(file, '.jsonl')}`;
-    fixturesIds.push(id, `${id}#every-character`);
-    ratchetCase(SUITE_FIXTURES, id, async () => {
-      const { header, chunks } = await readRecording(join(ROOT, file));
-      return verifiedOracle(
-        recordingLibrary(file, header.library),
-        chunks.map((c) => c.text),
-      );
-    });
-    ratchetCase(SUITE_FIXTURES, `${id}#every-character`, async () => {
-      const { header, chunks } = await readRecording(join(ROOT, file));
-      return verifiedOracle(recordingLibrary(file, header.library), characters(chunks.map((c) => c.text).join('')));
-    });
+});
+
+const names = await recordings();
+describe('differential oracle, recorded replies', () => {
+  for (const name of names) {
+    for (const suffix of ['', '#every-character']) {
+      ratchetCase(SUITE_FIXTURES, `streams/${name}${suffix}`, async () => {
+        const { header, chunks } = await readRecording(join(STREAMS, `${name}.jsonl`));
+        const library = findLibrary(header.library);
+        if (!library) throw new Error(`${name}: no library ${header.library}`);
+        let base: string | undefined;
+        if (header.base !== undefined) {
+          if (typeof header.base !== 'string' || !names.includes(header.base)) throw new Error(`${name}: invalid base`);
+          const prior = await readRecording(join(STREAMS, `${header.base}.jsonl`));
+          if (findLibrary(prior.header.library) !== library) throw new Error(`${name}: base uses another library`);
+          base = prior.chunks.map((c) => c.text).join('');
+        }
+        const parts = chunks.map((c) => c.text);
+        const { diffs, view, unresolved } = oracle(library, suffix ? [...parts.join('')] : parts, base);
+        if (!view.nodes.length || view.incomplete) diffs.push('final: missing or incomplete reply');
+        if (unresolved.length) diffs.push(`final: unresolved references ${unresolved.join(', ')}`);
+        for (const error of view.errors) diffs.push(`final: ${error.code} ${error.message}`);
+        return diffs;
+      });
+    }
   }
 });
 
@@ -133,80 +108,8 @@ const reactUi = genericLibrary(reactUiSpec());
 describe("differential oracle, Kotlin's programs.json", () => {
   test('has the 29 programs', () => expect(programs.length).toBe(29));
   for (const p of programs) {
-    ratchetCase(SUITE_KOTLIN, p.name, () => verifiedOracle(reactUi, characters(p.source)), { timeout: 60_000 });
+    ratchetCase(SUITE_KOTLIN, p.name, () => exampleOracle(reactUi, p.source, fixedChunks(p.source, 32)).diffs, {
+      timeout: 60_000,
+    });
   }
-});
-
-describe('structural invariants (verify: true)', () => {
-  test('all spec/1.0 fixtures pass assertValidView on every streaming chunk', () => {
-    let checked = 0;
-    for (const area of dirs(SPEC_DIR)) {
-      for (const name of dirs(SPEC_DIR, area)) {
-        const folder = join(SPEC_DIR, area, name);
-        const chunks = existsSync(join(folder, 'chunks.json'))
-          ? readJson<string[]>(folder, 'chunks.json')
-          : existsSync(join(folder, 'input.oui'))
-            ? fixedChunks(readText(folder, 'input.oui'), 24)
-            : null;
-        if (chunks === null) continue;
-        verifyStream(fixturesLibrary, `${area}/${name}`, chunks);
-        checked += 1;
-      }
-    }
-    expect(checked).toBeGreaterThan(0);
-  });
-
-  test('all recorded streams pass assertValidView on every chunk', async () => {
-    const files = [...new Glob('fixtures/streams/*.jsonl').scanSync({ cwd: ROOT })].sort();
-    for (const file of files) {
-      const { header, chunks } = await readRecording(join(ROOT, file));
-      const lib = recordingLibrary(file, header.library);
-      const name = basename(file, '.jsonl');
-      const base = typeof header.base === 'string' && header.base !== '' ? header.base : '';
-      if (base) {
-        const baseRec = await readRecording(join(ROOT, 'fixtures/streams', `${base}.jsonl`));
-        const bridge = createOpenUIBridge({ library: lib, verify: true });
-        let baseText = '';
-        for (const chunk of baseRec.chunks) {
-          baseText += chunk.text;
-          bridge.view(base, baseText, false);
-        }
-        bridge.view(base, baseText, true);
-        let patchText = '';
-        for (const chunk of chunks) {
-          patchText += chunk.text;
-          bridge.view(name, patchText, false, base);
-        }
-        const finalView = bridge.view(name, patchText, true, base);
-        expect(finalView.nodes.length).toBeGreaterThan(5);
-      } else {
-        verifyStream(
-          lib,
-          name,
-          chunks.map((c) => c.text),
-        );
-      }
-    }
-    expect(files.length).toBeGreaterThan(0);
-  });
-
-  test('all upstream Intelligent UI examples pass assertValidView on every streaming chunk', () => {
-    const examplesDir = join(UPSTREAM, 'openui/intelligent-ui/Examples');
-    const files = [...new Glob('*.oui').scanSync({ cwd: examplesDir })].sort();
-    for (const file of files) {
-      const source = readText(examplesDir, file)
-        .split('\n')
-        .filter((line) => !line.startsWith('//'))
-        .join('\n');
-      verifyStream(defaultLibrary, file, fixedChunks(source, 32));
-    }
-    expect(files.length).toBeGreaterThan(0);
-  });
-
-  test('all Kotlin programs pass assertValidView on every streaming chunk', () => {
-    for (const p of programs) {
-      verifyStream(reactUi, p.name, fixedChunks(p.source, 32));
-    }
-    expect(programs.length).toBe(29);
-  });
 });

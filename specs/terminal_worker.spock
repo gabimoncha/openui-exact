@@ -232,28 +232,9 @@ impl State {
         }
     }
 
-    // worker.rs:235, 260-270 -- stdout hits clean EOF (Ok(0)).
-    // Picks stderr line if present, else SettledEof (if is_settled()) or EarlyEof.
+    // read_stdout() treats clean EOF and EOF mid-line identically. Both keep
+    // the last complete view and report stderr, SettledEof or EarlyEof.
     action stdout_eof(self) -> State {
-        require self.stdout_open;
-        let has_stderr = one_of({false, true});
-        let reason = if has_stderr {
-            StderrLine
-        } else if self.is_settled() {
-            SettledEof
-        } else {
-            EarlyEof
-        };
-        Self {
-            ..self,
-            phase: self.fail_phase(reason),
-            stdout_open: false,
-        }
-    }
-
-    // worker.rs:239-241, 260-270 -- worker died mid-write (line without trailing '\n').
-    // Keeps the last complete shown view and reports stderr or EarlyEof/SettledEof.
-    action stdout_midline_eof(self) -> State {
         require self.stdout_open;
         let has_stderr = one_of({false, true});
         let reason = if has_stderr {
@@ -374,7 +355,6 @@ impl State {
             self.stdout_action_reply(),
             self.stdout_corrupt_json(),
             self.stdout_eof(),
-            self.stdout_midline_eof(),
             self.act_send(),
             self.act_write_error(),
             self.view(),

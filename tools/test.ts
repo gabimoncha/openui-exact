@@ -6,7 +6,7 @@
 //   bun run test -- --fast                        fast unit + non-char-fuzz conformance only
 //   bun run test -- web --only-host [file...]     web Exact tests only (optional file filter)
 //   bun run test -- macos|ios|android|linux|windows [--only-host]
-//   bun run test -- terminal [--only-host]        builds and drives apps/terminal headless
+//   bun run test -- terminal [--only-host]        tests the Rust worker, then drives the binary headless
 import { resolve } from 'node:path';
 import { DEMO, ROOT, TERMINAL, exactRustChannel, run } from './exact.ts';
 import { runHeld } from './heavy-lock.ts';
@@ -21,10 +21,8 @@ const firstIsHost = positional[0] !== undefined && (HOSTS as readonly string[]).
 const host = firstIsHost ? positional[0]! : 'web';
 const filterFiles = firstIsHost ? positional.slice(1) : positional;
 
-const HEAVY_TEST_FILES = new Set([
-  'packages/conformance/test/intelligent-ui.test.ts',
-  'packages/conformance/test/oracle.test.ts',
-]);
+const intelligent = './packages/conformance/test/intelligent-ui.test.ts';
+const oracle = './packages/conformance/test/oracle.test.ts';
 
 async function runBunTests(skipHeavy: boolean): Promise<void> {
   const all = [
@@ -33,31 +31,35 @@ async function runBunTests(skipHeavy: boolean): Promise<void> {
   ]
     .sort()
     .map((f) => `./${f}`);
+  const rest = all.filter((f) => f !== intelligent && f !== oracle);
   if (skipHeavy) {
-    const fastFiles = all.filter((f) => !HEAVY_TEST_FILES.has(f.slice(2)));
-    run([process.execPath, 'test', ...fastFiles]);
+    run([process.execPath, 'test', ...rest]);
     return;
   }
-  const rest = all.filter((f) => !HEAVY_TEST_FILES.has(f.slice(2)));
   const groups = [
-    ['./packages/conformance/test/intelligent-ui.test.ts'],
-    ['./packages/conformance/test/oracle.test.ts', ...rest],
+    { group: 'iui', files: [intelligent] },
+    { group: 'core', files: [oracle, ...rest] },
   ];
   console.log(`$ bun test (2 parallel workers across ${all.length} files)`);
-  const procs = groups.map((group) =>
-    Bun.spawn([process.execPath, 'test', ...group], {
+  const procs = groups.map(({ group, files }) =>
+    Bun.spawn([process.execPath, 'test', ...files], {
       cwd: ROOT,
-      env: { ...process.env, OPENUI_TELEMETRY_DISABLED: '1' },
+      env: { ...process.env, OPENUI_TELEMETRY_DISABLED: '1', OPENUI_CONFORMANCE_GROUP: group },
       stdout: 'pipe',
       stderr: 'pipe',
     }),
   );
+  // Drain both pipes while the worker runs. A large failure report can fill
+  // a pipe and prevent the worker from exiting.
   const results = await Promise.all(
-    procs.map(async (p) => ({
-      code: await p.exited,
-      out: await new Response(p.stdout).text(),
-      err: await new Response(p.stderr).text(),
-    })),
+    procs.map(async (p) => {
+      const [code, out, err] = await Promise.all([
+        p.exited,
+        new Response(p.stdout).text(),
+        new Response(p.stderr).text(),
+      ]);
+      return { code, out, err };
+    }),
   );
   for (const r of results) {
     if (r.out) process.stdout.write(r.out);
@@ -78,23 +80,17 @@ const exact = ensureExact();
 // The terminal host has no `exact test`: build the demo's terminal binary
 // under the heavy lock, then drive it headless (apps/terminal/checks.ts).
 if (host === 'terminal') {
-  const crate = TERMINAL;
   const channel = exactRustChannel(exact);
-  const built = await runHeld(
-    'cargo build --profile host-dev (terminal)',
-    ['cargo', 'build', '--profile', 'host-dev'],
-    {
-      cwd: crate,
+  for (const command of ['test', 'build']) {
+    const args = ['cargo', command, '--locked', '--profile', 'host-dev'];
+    const code = await runHeld(args.join(' '), args, {
+      cwd: TERMINAL,
       env: { ...process.env, RUSTUP_TOOLCHAIN: channel },
-    },
-  );
-  if (built !== 0) process.exit(built);
-  const proc = Bun.spawnSync([process.execPath, 'test', './checks.ts'], {
-    cwd: crate,
-    stdout: 'inherit',
-    stderr: 'inherit',
-  });
-  process.exit(proc.exitCode ?? 1);
+    });
+    if (code !== 0) process.exit(code);
+  }
+  run([process.execPath, 'test', './checks.ts'], { cwd: TERMINAL });
+  process.exit(0);
 }
 // The tests answer the stream at the default origin, so the build must not take another.
 const env = {

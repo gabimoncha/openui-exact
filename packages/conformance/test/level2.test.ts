@@ -6,10 +6,9 @@
 // through createOpenUIBridge's `act` with a mock ToolProvider, the way the
 // demo's Contract views drive it. Ported from thesysdev/openui
 // packages/lang-core/src/runtime/renderer/__tests__/conformance.interactions.test.ts
-// and its headless driver headless.ts (MIT, 3fc8310a). The same cases on a real
-// Exact host belong to W4.
+// and its headless driver headless.ts (MIT, 3fc8310a).
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fixturesLibrary } from '../../openui-exact/src/library/fixtures.ts';
 import {
@@ -20,6 +19,7 @@ import {
   readJson,
   readText,
   same,
+  settledView,
   SPEC_DIR,
   str,
   type Dict,
@@ -36,11 +36,6 @@ const specEvent = (e: { type: string; message: string; params: string; formName:
   formName: e.formName === '' ? undefined : e.formName,
   formState: JSON.parse(e.formState) as unknown,
 });
-
-/** Lets a tool's promise and the bridge's follow-up renders finish. */
-const settle = async () => {
-  for (let k = 0; k < 5; k++) await new Promise((r) => setTimeout(r, 0));
-};
 
 async function runInteractions(
   program: string,
@@ -60,15 +55,13 @@ async function runInteractions(
   const { bridge } = inspectedBridge(fixturesLibrary, tools);
   const message = 'm';
   const diffs: string[] = [];
-  bridge.view(message, program, true);
-  await settle();
+  let view = await settledView(bridge, message, program);
   for (; i < steps.length; i++) {
     const s = steps[i]!;
     if ('tool' in s) {
       results[s.tool as string] = s.result;
       continue;
     }
-    const view = bridge.view(message, program, true);
     const [id, text] = 'type' in s ? (s.type as [string, string]) : [s.click as string, ''];
     const node = nodeOf(view, id);
     if (!node) {
@@ -79,7 +72,8 @@ async function runInteractions(
     const ack = await bridge.act(message, node.id, 'type' in s ? 'edit' : 'press', text);
     // A failed mutation stops the plan (§6.3) and acks the press as failed,
     // with the mutation's error the view reports; any other failed ack is a refusal.
-    const mutationErrors = bridge.view(message, program, true).errors.filter((e) => e.source === 'mutation');
+    view = await settledView(bridge, message, program);
+    const mutationErrors = view.errors.filter((e) => e.source === 'mutation');
     if (mutationErrors.length > beforeMutationErrors) {
       if (ack.ok || !mutationErrors.some((e) => e.message === ack.error)) {
         diffs.push(`step ${i}: ${id} failed mutation did not fail ack: ok=${ack.ok} error=${str(ack.error)}`);
@@ -87,10 +81,8 @@ async function runInteractions(
     } else if (!ack.ok) {
       diffs.push(`step ${i}: ${id} refused: ${ack.error}`);
     }
-    await settle();
   }
 
-  const view = bridge.view(message, program, true);
   const events = view.events.map(specEvent);
   // Each expected event is compared on the keys it lists; null means absent or null.
   const want = (expected.events as Dict[]) ?? [];
@@ -124,8 +116,9 @@ describe('spec/fixtures/1.0 level 2 (interactions), through the bridge', () => {
       if (!existsSync(join(folder, 'interactions.json'))) continue;
       const id = `${area}/${name}`;
       ids.push(id);
-      const files = Object.fromEntries(readdirSync(folder).map((f) => [f, readText(folder, f)]));
-      ratchetCase(SUITE, id, () => runInteractions(files['input.oui']!, readJson(folder, 'interactions.json')));
+      ratchetCase(SUITE, id, () =>
+        runInteractions(readText(folder, 'input.oui'), readJson(folder, 'interactions.json')),
+      );
     }
   }
   test('finds all 12 level 2 cases', () => expect(ids.length).toBe(12));

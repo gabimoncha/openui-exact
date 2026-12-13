@@ -117,14 +117,14 @@ export function genericLibrary(spec: Dict): OpenUILibrary {
 }
 
 /** One render as the bridge's `inspect` hook saw it. */
-export type Render = { result: ParseResult; root: ElementNode | null; ctx: EvaluationContext };
+type Render = { result: ParseResult; root: ElementNode | null; ctx: EvaluationContext };
 
 /** A bridge with the last render of each message kept. */
 export function inspectedBridge(library: OpenUILibrary, tools?: ToolProvider) {
   const renders = new Map<string, Render>();
   const bridge = createOpenUIBridge({
     library,
-    tools,
+    ...(tools && { tools }),
     inspect: (message, render) => void renders.set(message, render),
   });
   return { bridge, last: (message: string) => renders.get(message) };
@@ -154,7 +154,7 @@ function summarizeAction(s: Dict, ev: Ev, actionParams: Record<string, string[]>
   }
 }
 
-export function summarize(v: unknown, ev: Ev, actionParams: Record<string, string[]>): unknown {
+function summarize(v: unknown, ev: Ev, actionParams: Record<string, string[]>): unknown {
   if (v == null || typeof v !== 'object') return v ?? null;
   if (Array.isArray(v)) return v.map((x) => summarize(x, ev, actionParams));
   const o = v as Dict;
@@ -169,7 +169,7 @@ export function summarize(v: unknown, ev: Ev, actionParams: Record<string, strin
   return Object.fromEntries(Object.entries(o).map(([k, pv]) => [k, summarize(pv, ev, actionParams)]));
 }
 
-export const actionParamsOf = (library: OpenUILibrary): Record<string, string[]> =>
+const actionParamsOf = (library: OpenUILibrary): Record<string, string[]> =>
   Object.fromEntries(
     Object.entries(library.spec.schema.actions ?? {}).map(([name, a]) => [
       name,
@@ -211,6 +211,16 @@ export function streamChunks(bridge: OpenUIBridge, message: string, chunks: stri
     bridge.view(message, text, false, base);
   }
   return bridge.view(message, text, true, base);
+}
+
+/** Fixture tools resolve immediately. Let their promise chains finish before the next user action. */
+export async function settledView(bridge: OpenUIBridge, message: string, text: string): Promise<OpenUIView> {
+  const view = bridge.view(message, text, true);
+  if (!view.loading) return view;
+  await new Promise<void>((done) => setImmediate(done));
+  const settled = bridge.view(message, text, true);
+  if (settled.loading) throw new Error('mock queries still loading after all tool promises resolved');
+  return settled;
 }
 
 /** The node whose component id is the statement `id`, as the host addresses it. */

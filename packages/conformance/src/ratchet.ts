@@ -9,17 +9,16 @@
 // - After the run, src/report.ts fails it when an entry names a suite that does
 //   not exist, or a case that is not a runnable case of a suite that ran.
 //
-// src/report.ts also prints one table: per suite, the cases that pass, the
-// listed failures, and the skipped ones.
+// src/report.ts prints the counts of passed, listed and failed cases by suite.
 import { test } from 'bun:test';
 import { resolve } from 'node:path';
 import * as z from 'zod';
 
 /** Who fixes a failure: a workstream, a 1.1 gap, or upstream (a lang-core bug we wait out). */
-export const OWNERS = ['W0 contracts', 'W2 runtime', 'W4 forms', '1.1-only', 'upstream lang-core'] as const;
+const OWNERS = ['W0 contracts', 'W2 runtime', 'W4 forms', '1.1-only', 'upstream lang-core'] as const;
 
 /** Every suite the conformance files register; an entry naming another suite is an error. */
-export const SUITES = [
+const SUITES = [
   'level1',
   'level2',
   'message',
@@ -34,7 +33,7 @@ export const SUITES = [
   'iui-examples',
   'iui-prompt',
 ] as const;
-export type Suite = (typeof SUITES)[number];
+type Suite = (typeof SUITES)[number];
 
 const Entry = z.strictObject({
   reason: z.string().min(1),
@@ -51,27 +50,27 @@ const Entry = z.strictObject({
       }
     }, 'not a regular expression'),
 });
-export const ExpectedFailures = z.record(z.string().regex(/^[\w.-]+:.+$/), Entry);
+const ExpectedFailures = z.record(z.string().regex(/^[\w.-]+:.+$/), Entry);
 
-export const EXPECTED_FAILURES = resolve(import.meta.dir, '../expected-failures.json');
-export const expected: Record<string, z.infer<typeof Entry>> = ExpectedFailures.parse(
+const EXPECTED_FAILURES = resolve(import.meta.dir, '../expected-failures.json');
+const expected: Record<string, z.infer<typeof Entry>> = ExpectedFailures.parse(
   await Bun.file(EXPECTED_FAILURES).json(),
 );
 
-type Tally = { pass: number; listed: number; skipped: number; failed: number };
+type Tally = { pass: number; listed: number; failed: number };
 const tallies = new Map<string, Tally>();
 const tally = (suite: string): Tally => {
   let t = tallies.get(suite);
-  if (!t) tallies.set(suite, (t = { pass: 0, listed: 0, skipped: 0, failed: 0 }));
+  if (!t) tallies.set(suite, (t = { pass: 0, listed: 0, failed: 0 }));
   return t;
 };
-/** The keys of every case registered to run, skipped ones excluded. */
+/** The keys of every case registered to run. */
 const runnable = new Set<string>();
 
 /** A case's result: the differences from what was expected; none means it passes. */
-export type Diffs = string[];
+type Diffs = string[];
 
-export type CaseOptions = { timeout?: number };
+type CaseOptions = { timeout?: number };
 
 /**
  * Registers one case of `suite` as a test. `run` returns the differences;
@@ -117,12 +116,6 @@ export function ratchetCase(suite: Suite, id: string, run: () => Diffs | Promise
   );
 }
 
-/** Counts a case that cannot run yet, with the reason in the test name. */
-export function skippedCase(suite: Suite, id: string, reason: string) {
-  tally(suite).skipped += 1;
-  test.skip(`${id} (skipped: ${reason})`, () => {});
-}
-
 /**
  * Entries that name no runnable case. An unknown suite is always reported; an
  * unknown case only for a suite that ran, since a partial run cannot see the rest.
@@ -137,10 +130,17 @@ export function staleEntries(): string[] {
   });
 }
 
-/**
- * The pass and ratchet table of every suite that ran. bun runs every test file
- * in one process, and src/report.ts (a bunfig preload) prints it once at the end.
- */
+/** Only tools/test.ts promises a complete group. Focused bun test runs may select a single case. */
+export function missingSuites(group: string | undefined): Suite[] {
+  if (!group) return [];
+  return SUITES.filter((suite) => {
+    if (suite.startsWith('iui-') !== (group === 'iui')) return false;
+    const t = tallies.get(suite);
+    return !t || t.pass + t.failed + t.listed === 0;
+  });
+}
+
+/** The preload prints one table at the end of each worker's run. */
 export function table(): string {
   if (tallies.size === 0) return '';
   const rows = [...tallies].sort(([a], [b]) => a.localeCompare(b));
@@ -148,18 +148,17 @@ export function table(): string {
     (sum, [, t]) => ({
       pass: sum.pass + t.pass,
       listed: sum.listed + t.listed,
-      skipped: sum.skipped + t.skipped,
       failed: sum.failed + t.failed,
     }),
-    { pass: 0, listed: 0, skipped: 0, failed: 0 },
+    { pass: 0, listed: 0, failed: 0 },
   );
   const width = Math.max(5, ...rows.map(([suite]) => suite.length));
   const line = (name: string, t: Tally) =>
-    `${name.padEnd(width)}  ${String(t.pass).padStart(5)}  ${String(t.listed).padStart(8)}  ${String(t.skipped).padStart(7)}  ${String(t.failed).padStart(6)}`;
+    `${name.padEnd(width)}  ${String(t.pass).padStart(5)}  ${String(t.listed).padStart(8)}  ${String(t.failed).padStart(6)}`;
   const out = [
     '',
     'conformance: pass and ratchet table (listed = known failure in expected-failures.json)',
-    `${'suite'.padEnd(width)}   pass    listed  skipped  failed`,
+    `${'suite'.padEnd(width)}   pass    listed  failed`,
     ...rows.map(([suite, t]) => line(suite, t)),
     line('total', total),
     '',

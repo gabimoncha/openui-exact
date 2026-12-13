@@ -585,9 +585,12 @@ describe('act serialization, epochs, error drain, and adopt reset', () => {
       ]);
     }
 
-    // Case 2: interleaved view() while awaiting a mutation after an earlier step emitted a runtime error.
+    // Case 2: a superseded mutation finishes while the new action is awaiting a tool.
+    // Its cleanup must not let an interleaved view() drain the new action's error.
     {
-      const slow = deferred();
+      const abandoned = Promise.withResolvers<unknown>();
+      const saving = Promise.withResolvers<void>();
+      const save = Promise.withResolvers<unknown>();
       const boomLib = extendLibrary(fixturesLibrary, {
         functions: {
           add: [
@@ -602,7 +605,16 @@ describe('act serialization, epochs, error drain, and adopt reset', () => {
           ],
         },
       });
-      const bridge = createOpenUIBridge({ library: boomLib, tools: () => slow.promise });
+      const bridge = createOpenUIBridge({
+        library: boomLib,
+        tools: (name) => {
+          if (name === 'slow') return abandoned.promise;
+          saving.resolve();
+          return save.promise;
+        },
+      });
+      const old = bridge.view('m', slowProgram('old'), true);
+      const stale = bridge.act('m', byComponent(old, 'go').id, 'press', '');
       const text =
         '$x = 0\n' +
         'root = Stack([Text("" + $x), go])\n' +
@@ -610,14 +622,17 @@ describe('act serialization, epochs, error drain, and adopt reset', () => {
         'go = Button("Go", Action([@Set($x, @Boom()), @Run(m)]))\n';
       const view = bridge.view('m', text, true);
       const pending = bridge.act('m', byComponent(view, 'go').id, 'press', '');
-      await turns();
-      // Interleaved view() triggers render() while act() is awaiting `m`.
+      await saving.promise;
+      abandoned.resolve({ ok: true });
+      expect((await stale).ok).toBe(false);
       const mid = bridge.view('m', text, true);
       expect(mid.errors.some((e) => e.message.includes('step-zero-boom'))).toBe(true);
-      slow.answer({ ok: true });
+      save.resolve({ ok: true });
       const ack = await pending;
       expect(ack.ok).toBe(true);
-      expect(bridge.view('m', text, true).errors.some((e) => e.message.includes('step-zero-boom'))).toBe(true);
+      const after = bridge.view('m', text, true);
+      expect(after.errors.some((e) => e.message.includes('step-zero-boom'))).toBe(true);
+      expect(after.events).toEqual([]);
     }
   });
 

@@ -26,14 +26,15 @@ Models the per-session lifecycle of `OpenUIBridge` and `OpenUIRuntime`:
 
 - Sources: `packages/openui-exact/src/bridge/bridge.ts` (`Session`, `freshInteractiveState`, `render`, `update`, `formPasses`, `runAct`, `view`, `act`, `forget`) and `packages/openui-exact/src/runtime/runtime.ts` (`peekErrors`, `takeErrors`, `step`, `exportState`, `adopt`).
 - Clean model: `bridge_safe` (3 callers with symmetry, 4 epochs).
+- When an edit becomes a standalone reply, the runtime keeps the reader's changes and clears the base ID. The model treats those values as standalone. A later switch to a different base must discard them.
 - Properties checked:
   - `single_active_act`: at most one `runAct` body executes at a time in the current epoch (`s.queue`, cleared on reset).
   - `no_stale_commit`: a stale `act` (`launchEpoch < session.epoch`) never commits a state mutation or writes `actionErrors` into a newer epoch or a streaming edit.
   - `no_lost_action_errors`: an interleaved `view` or `formPasses` rerender during an active `act` never drains or loses pending runtime errors (`peekErrors` while `s.actingEpoch === s.epoch`).
   - `no_stale_base_state`: switching base or moving from a standalone render to an edit base never retains uncommitted state from the previous base (`freshInteractiveState` + `adopt`).
-  - `acting_epoch_matches_active`: `s.actingEpoch` matches the active `act` epoch precisely while one executes.
+  - `acting_epoch_matches_active`: a superseded action finishing in the background leaves the replacement action's `s.actingEpoch` intact. The [runtime test](../packages/openui-exact/test/runtime.test.ts) checks that the replacement's error remains visible after both tools finish.
   - `epoch_monotonic`: `s.epoch` never decreases.
-- Negative-test models: `bug_concurrent_act`, `bug_stale_queued_act_starts`, `bug_stale_resumed_act_commits`, `bug_view_drains_action_errors`, `bug_base_switch_retains_state`, `bug_edit_stream_keeps_epoch`.
+- Negative-test models: `bug_concurrent_act`, `bug_stale_queued_act_starts`, `bug_stale_resumed_act_commits`, `bug_view_drains_action_errors`, `bug_base_switch_retains_state`, `bug_edit_stream_keeps_epoch`, `bug_stale_cleanup_clears_active`.
 
 ### `specs/terminal_worker.spock`
 

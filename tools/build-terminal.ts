@@ -8,7 +8,7 @@ import { ensureExact } from './pin-exact.ts';
 
 const exact = ensureExact();
 const channel = exactRustChannel(exact);
-const code = await runHeld('cargo build --profile host-dev (terminal)', ['cargo', 'build', '--profile', 'host-dev'], {
+const code = await runHeld('cargo build (terminal)', ['cargo', 'build', '--locked', '--profile', 'host-dev'], {
   cwd: TERMINAL,
   env: { ...process.env, RUSTUP_TOOLCHAIN: channel },
 });

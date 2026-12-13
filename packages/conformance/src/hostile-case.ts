@@ -8,7 +8,7 @@ import { fixturesLibrary } from '../../openui-exact/src/library/fixtures.ts';
 import { createOpenUIBridge } from '../../openui-exact/src/bridge/bridge.ts';
 import { readJson, UPSTREAM } from './drive.ts';
 
-export type HostileCase = {
+type HostileCase = {
   id: string;
   kind: 'fill' | 'repeat' | 'chain' | 'doubling' | 'fanout';
   head?: string;
@@ -23,13 +23,13 @@ export type HostileCase = {
   chunk?: number;
   wenodCodes: string[];
 };
-export type HostileFile = { cap: number; budgetMs: number; cases: HostileCase[] };
+type HostileFile = { cap: number; budgetMs: number; cases: HostileCase[] };
 export type HostileResult = { ms: number; threw: string; codes: string[]; nodes: number; maxDepth: number };
 
 export const hostile = readJson<HostileFile>(UPSTREAM, 'wenod/hostile.json');
 
 /** The program a case describes, as hostile.rs builds it. */
-export function program(c: HostileCase, cap: number): string {
+function program(c: HostileCase, cap: number): string {
   switch (c.kind) {
     case 'fill': {
       const n = Math.floor((cap - c.head!.length) / (c.unit!.length + c.tail!.length));

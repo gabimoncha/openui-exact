@@ -11,7 +11,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { jsonToOpenUI, type ElementNode } from '@openuidev/lang-core';
 import { fixturesLibrary } from '../../openui-exact/src/library/fixtures.ts';
-import { createRuntime, type OpenUIRuntime } from '../../openui-exact/src/runtime/runtime.ts';
+import { createRuntime } from '../../openui-exact/src/runtime/runtime.ts';
 import {
   canonical,
   dirs,
@@ -126,17 +126,13 @@ async function runValidation(files: Record<string, string>): Promise<string[]> {
   };
   const diffs: string[] = [];
   // The rules themselves, on the original values (strings, numbers, lists).
-  const runtime = createRuntime(library) as OpenUIRuntime & { validate?: (value: unknown, rules: unknown) => string };
-  if (typeof runtime.validate !== 'function') {
-    diffs.push('rules: the runtime has no validate(value, rules) returning the first failed rule\'s message or ""');
-  } else {
-    for (const [i, { rules, value, valid }] of cases.entries()) {
-      const error = runtime.validate(value, rules);
-      if ((error === '') !== valid)
-        diffs.push(
-          `rules: case ${i} ${str(rules)} ${str(value)}: expected ${valid ? 'valid' : 'invalid'}, got ${str(error)}`,
-        );
-    }
+  const runtime = createRuntime(library);
+  for (const [i, { rules, value, valid }] of cases.entries()) {
+    const error = runtime.validate(value, rules);
+    if ((error === '') !== valid)
+      diffs.push(
+        `rules: case ${i} ${str(rules)} ${str(value)}: expected ${valid ? 'valid' : 'invalid'}, got ${str(error)}`,
+      );
   }
   // The field the person sees: only string values can be typed into an Input.
   for (const [i, { rules, value, valid }] of cases.entries()) {

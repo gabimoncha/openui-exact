@@ -20,6 +20,7 @@ import {
   nodeOf,
   readJson,
   same,
+  settledView,
   str,
   UPSTREAM,
   type Dict,
@@ -47,10 +48,6 @@ const libraries: Record<string, OpenUILibrary> = Object.fromEntries(
   Object.entries(spec11.libraries).map(([name, spec]) => [name, genericLibrary(spec)]),
 );
 
-const settle = async () => {
-  for (let k = 0; k < 5; k++) await new Promise((r) => setTimeout(r, 0));
-};
-
 async function runSpecCase(c: SpecCase): Promise<string[]> {
   const calls: Dict[] = [];
   const queues = Object.fromEntries(Object.entries(c.tools ?? {}).map(([tool, answers]) => [tool, [...answers]]));
@@ -61,9 +58,8 @@ async function runSpecCase(c: SpecCase): Promise<string[]> {
     return json(queue.length > 1 ? queue.shift() : queue[0]);
   };
   const library = c.library ? libraries[c.library]! : fixturesLibrary;
-  const { bridge, last } = inspectedBridge(library, tools);
-  let view = bridge.view('m', c.program, true);
-  await settle();
+  const { bridge, last } = inspectedBridge(library, c.tools ? tools : undefined);
+  let view = await settledView(bridge, 'm', c.program);
   const diffs: string[] = [];
   for (const step of c.steps ?? []) {
     const [id, text] = step.type as [string, string];
@@ -74,9 +70,8 @@ async function runSpecCase(c: SpecCase): Promise<string[]> {
     }
     const ack = await bridge.act('m', node.id, 'edit', text);
     if (!ack.ok) diffs.push(`${id} refused: ${ack.error}`);
-    await settle();
+    view = await settledView(bridge, 'm', c.program);
   }
-  view = bridge.view('m', c.program, true);
   const codes = view.errors.map((e) => e.code);
   const state = Object.fromEntries(view.state.map(({ name, value }) => [name, JSON.parse(value) as unknown]));
   const want = c.expect;

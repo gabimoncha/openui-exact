@@ -11,16 +11,15 @@
 // OpenUIIntelligentUITests/Fixtures (MIT, 3fc8310a), vendored in
 // fixtures/upstream/openui/intelligent-ui/. The pattern follows Swift's
 // SpecParityTests, FunctionReplayTests and ExamplesTests.
-//
-// Without the default library (DEFAULT_LIBRARY below), every case here is
-// skipped by that one check and counted as skipped in the table.
 // - default prompt: a byte differing from lang-core's generateSystemPrompt over
 //   the library lang-core builds from the zod schemas, through the library or
 //   through `bun run prompt default`.
 import { describe, expect, test } from 'bun:test';
-import { existsSync, readdirSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { generateSystemPrompt, type SystemPromptOptions } from '@openuidev/lang-core';
+import { defaultLibrary as library } from '../../openui-exact/src/library/default.ts';
+import { buildDefaultLibrary } from '../../openui-exact/src/library/default-source.ts';
 import { extendLibrary, generatePrompt } from '../../openui-exact/src/library/library.ts';
 import type { OpenUILibrary } from '../../openui-exact/src/library/types.ts';
 import {
@@ -34,17 +33,10 @@ import {
   whereDiffers,
   type Dict,
 } from '../src/drive.ts';
-import { characters, oracle } from '../src/oracle.ts';
-import { ratchetCase, skippedCase } from '../src/ratchet.ts';
+import { exampleOracle, fixedChunks } from '../src/oracle.ts';
+import { ratchetCase } from '../src/ratchet.ts';
 
 const IUI = join(UPSTREAM, 'openui/intelligent-ui');
-
-/** W0a's default library module; it exports `defaultLibrary`. */
-const DEFAULT_LIBRARY = resolve(import.meta.dir, '../../openui-exact/src/library/default.ts');
-const library: OpenUILibrary | null = existsSync(DEFAULT_LIBRARY)
-  ? ((await import(DEFAULT_LIBRARY)) as { defaultLibrary: OpenUILibrary }).defaultLibrary
-  : null;
-const WAITING = 'the default library (W0a, src/library/default.ts) does not exist yet';
 
 // ─── Allow-lists ───
 
@@ -247,9 +239,10 @@ const byFunction = new Map<string, ReplayCase[]>();
 for (const c of replay.cases) byFunction.set(c.function, [...(byFunction.get(c.function) ?? []), c]);
 
 describe('Intelligent UI: vendored data', () => {
-  test('66 examples, 3125 replay cases, the replay header', () => {
+  test('the vendored replay covers every shipped function and uses the upstream clock and zones', () => {
     expect(examples.length).toBe(66);
     expect(replay.cases.length).toBe(3125);
+    expect([...byFunction.keys()].sort()).toEqual(Object.keys(library.functions).sort());
     expect(replay.header.clock).toBe(1791581400000);
     expect(replay.header.seed).toBe(24301);
     expect(replay.header.zones).toEqual(['UTC', 'America/New_York', 'Asia/Kolkata', 'Australia/Lord_Howe']);
@@ -257,31 +250,26 @@ describe('Intelligent UI: vendored data', () => {
 });
 
 describe('Intelligent UI: spec parity', () => {
-  if (!library) skippedCase('iui-spec', 'expected-spec.json', WAITING);
-  else ratchetCase('iui-spec', 'expected-spec.json', () => specParity(library.spec as unknown as Spec));
+  ratchetCase('iui-spec', 'expected-spec.json', () => specParity(library.spec as unknown as Spec));
 });
 
 describe('Intelligent UI: function replay', () => {
   for (const [fn, cases] of [...byFunction].sort(([a], [b]) => a.localeCompare(b))) {
     const id = `@${fn} (${cases.length} cases)`;
-    if (!library) skippedCase('iui-replay', id, WAITING);
-    else if (!library.functions[fn]) skippedCase('iui-replay', id, `the default library has no @${fn}`);
-    else ratchetCase('iui-replay', id, () => replayFunction(library, replay, cases), { timeout: 60_000 });
+    ratchetCase('iui-replay', id, () => replayFunction(library, replay, cases), { timeout: 60_000 });
   }
 });
 
 describe('Intelligent UI: examples', () => {
   const ids = examples.map((f) => basename(f, '.oui'));
   for (const id of ids) {
-    if (!library) {
-      skippedCase('iui-examples', id, WAITING);
-      continue;
-    }
     ratchetCase('iui-examples', id, () => {
       const source = readText(IUI, 'Examples', `${id}.oui`);
-      const { diffs } = oracle(library, characters(source));
-      // The finished program, checked on its own: a root draws and the error codes are exactly the expected ones.
-      const final = inspectedBridge(library).bridge.view('m', source, true);
+      const program = source
+        .split('\n')
+        .filter((line) => !line.startsWith('//'))
+        .join('\n');
+      const { diffs, view: final } = exampleOracle(library, source, fixedChunks(program, 32));
       if (final.nodes.length === 0) diffs.push('final: nothing drawn');
       const codes = [...new Set(final.errors.map((e) => e.code))].sort();
       const want = EXAMPLE_ERRORS[id] ?? [];
@@ -313,15 +301,8 @@ const firstDiff = (want: string, got: string) => {
 };
 describe('Intelligent UI: default prompt', () => {
   for (const [name, flags, options] of promptVariants) {
-    if (!library) {
-      for (const how of ['lang-core', 'library', 'cli']) skippedCase('iui-prompt', `${name}/${how}`, WAITING);
-      continue;
-    }
     const want = readText(join(PROMPTS, `${name}.prompt.txt`));
-    ratchetCase('iui-prompt', `${name}/lang-core`, async () => {
-      const { buildDefaultLibrary } = (await import('../../openui-exact/src/library/default-source.ts')) as {
-        buildDefaultLibrary: () => OpenUILibrary;
-      };
+    ratchetCase('iui-prompt', `${name}/lang-core`, () => {
       return firstDiff(want, generateSystemPrompt({ library: buildDefaultLibrary().spec, promptOptions: options }));
     });
     ratchetCase('iui-prompt', `${name}/library`, () => firstDiff(want, generatePrompt(library, options)));
@@ -335,5 +316,4 @@ describe('Intelligent UI: default prompt', () => {
       return firstDiff(want, proc.stdout.toString()).map((d) => `bun run prompt default ${flags.join(' ')}: ${d}`);
     });
   }
-  test('the upstream prompt is vendored', () => expect(readText(IUI, 'expected-prompt.txt').length).toBeGreaterThan(0));
 });

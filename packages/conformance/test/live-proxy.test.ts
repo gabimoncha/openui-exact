@@ -7,11 +7,20 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { liveConfig } from '../../../apps/server/live.ts';
 import { serve } from '../../../apps/server/server.ts';
-import { defaultLibrary } from '../../openui-exact/src/library/default.ts';
-import { generatePrompt } from '../../openui-exact/src/library/library.ts';
-import { readSseEvent } from '../../openui-exact/src/wire/sse.ts';
+import {
+  createOpenUIBridge,
+  defaultLibrary,
+  foldStreamEvent,
+  generatePrompt,
+  readSseEvent,
+} from '../../openui-exact/src/index.ts';
 
-const DELTAS = ['root = Col([ti', 'tle])\ntitle = Title("Hel', '', 'lo")\n'];
+const DELTAS = [
+  'root = Col([ti',
+  'tle, go])\ntitle = Title("Hel',
+  '',
+  'lo")\ngo = Button("Continue", @ToAssistant("More"))\n',
+];
 const chunkLine = (delta: object) => `data: ${JSON.stringify({ choices: [{ index: 0, delta }] })}\n\n`;
 /** OpenAI's streaming Chat Completions body: a role delta, the content deltas, then `[DONE]`. */
 const OPENAI_STREAM = [
@@ -70,17 +79,34 @@ async function events(port: number | undefined, edit = false) {
     .filter((block) => block.trim() && !block.startsWith(':'))
     .map((block) => {
       const type = /^event: (.*)$/m.exec(block)?.[1] ?? 'message';
-      return readSseEvent(type, /^data: (.*)$/m.exec(block)?.[1] ?? '');
+      return { type, data: /^data: (.*)$/m.exec(block)?.[1] ?? '' };
     });
 }
 
 describe('apps/server live mode', () => {
-  test('streams each content delta as one chunk, then end', async () => {
+  test('each gateway delta reaches the bridge and only the end event enables a follow-up', async () => {
     status = 200;
-    expect(await events(server.port)).toEqual([
+    const reply = await events(server.port);
+    expect(reply.map(({ type, data }) => readSseEvent(type, data))).toEqual([
       ...DELTAS.filter(Boolean).map((t) => ({ event: 'message' as const, data: { t } })),
       { event: 'end', data: '' },
     ]);
+    const { openuiView, openuiAct } = createOpenUIBridge({ library: defaultLibrary, verify: true }).sources;
+    let stream = { text: '', chunks: 0, done: false, error: '' };
+    const view = () => openuiView(['m', stream.text, stream.done, '']);
+    const end = reply.pop()!;
+    for (const event of reply) {
+      stream = foldStreamEvent(stream, event);
+      view();
+    }
+    const button = view().nodes.find((n) => n.type === 'Button');
+    if (!button) throw new Error('the streamed reply did not render its button');
+    expect(button.disabled).toBe(true);
+    expect((await openuiAct(['m', button.id, 'press', ''])).ok).toBe(false);
+    stream = foldStreamEvent(stream, end);
+    expect(view().errors).toEqual([]);
+    expect((await openuiAct(['m', button.id, 'press', ''])).ok).toBe(true);
+    expect(view().events.map((event) => [event.type, event.message])).toEqual([['continue_conversation', 'More']]);
     expect(seen?.authorization).toBe('Bearer test-key');
     expect(seen?.body.model).toBe('mock/model');
     expect(seen?.body.stream).toBe(true);
@@ -101,8 +127,9 @@ describe('apps/server live mode', () => {
       status = refused;
       const got = await events(server.port);
       expect(got).toHaveLength(1);
-      expect(got[0]?.event).toBe('error');
-      expect(JSON.stringify(got[0]?.data)).not.toContain('mock refusal');
+      const { type, data } = got[0]!;
+      expect(readSseEvent(type, data).event).toBe('error');
+      expect(data).not.toContain('mock refusal');
     });
   }
 

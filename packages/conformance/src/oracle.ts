@@ -1,8 +1,15 @@
 // The differential oracle: streaming must equal parsing (language.md §4) at
 // every chunk boundary, for the bridge and for the parse it evaluates.
 import { isDeepStrictEqual } from 'node:util';
-import { createParser, createStreamingParser, type ParseResult } from '@openuidev/lang-core';
+import {
+  createParser,
+  createStreamingParser,
+  mergeStatements,
+  parseMessage,
+  type ParseResult,
+} from '@openuidev/lang-core';
 import { streamingSchema } from '../../openui-exact/src/bridge/bridge.ts';
+import { assertValidView } from '../../openui-exact/src/bridge/verify.ts';
 import type { OpenUILibrary } from '../../openui-exact/src/library/types.ts';
 import type { OpenUIView } from '../../openui-exact/src/schema.ts';
 import { inspectedBridge, str, whereDiffers } from './drive.ts';
@@ -61,22 +68,36 @@ const MAX_DIFFS = 3;
  * - the parse the bridge evaluated equals lang-core's fresh streaming parse of
  *   that prefix with the bridge's streaming schema, whole tree included (its
  *   batch parse with the library's own schema once the stream ends).
- * Returns the view at the end.
+ * An edit keeps the base on screen with disabled controls until the end,
+ * then parses the merged program (language.md §7).
  */
-export function oracle(library: OpenUILibrary, chunks: string[]): { diffs: string[]; view: OpenUIView | null } {
+export function oracle(library: OpenUILibrary, chunks: string[], base?: string) {
   const { bridge, last } = inspectedBridge(library);
   const freshBridge = inspectedBridge(library);
+  const baseId = base === undefined ? '' : 'base';
+  let frozen: OpenUIView | undefined;
+  if (base !== undefined) {
+    bridge.view(baseId, base, true);
+    const original = freshBridge.bridge.view(baseId, base, true);
+    frozen = { ...original, nodes: original.nodes.map((n) => ({ ...n, disabled: true })) };
+  }
   const reference = createParser(library.spec.schema, library.spec.root);
   // Mid-stream, lang-core parses with the schema the bridge streams with (adapters' `streaming` props).
   const streaming = streamingSchema(library);
   const diffs: string[] = [];
   let text = '';
-  let view: OpenUIView | null = null;
   const at = (i: number, done: boolean) => {
-    view = bridge.view('m', text, done);
-    freshBridge.bridge.forget('m');
-    const fresh = freshBridge.bridge.view('m', text, done);
+    const view = bridge.view('m', text, done, baseId);
+    assertValidView(view);
+    if (!done && diffs.length >= MAX_DIFFS) return view;
     const where = `at ${i}${done ? ' (end)' : ''} …${str(text.slice(-30))}`;
+    if (!done && frozen) {
+      if (!isDeepStrictEqual(view, frozen))
+        diffs.push(`edit ${where}: expected frozen base ${whereDiffers(view, frozen)}`);
+      return view;
+    }
+    freshBridge.bridge.forget('m');
+    const fresh = freshBridge.bridge.view('m', text, done, baseId);
     const viewComparable = comparable(view);
     const freshComparable = comparable(fresh);
     if (!isDeepStrictEqual(viewComparable, freshComparable)) {
@@ -88,20 +109,35 @@ export function oracle(library: OpenUILibrary, chunks: string[]): { diffs: strin
       diffs.push(`evaluated ${where}: streamed vs fresh ${whereDiffers(evaluated, freshEvaluated)}`);
     }
     const got = project(last('m')!.result);
+    const program =
+      base === undefined ? text : mergeStatements(parseMessage(base).content, parseMessage(text).content, 'root');
     const want = project(
-      done ? reference.parse(text) : createStreamingParser(streaming, library.spec.root).set(text, false),
+      done ? reference.parse(program) : createStreamingParser(streaming, library.spec.root).set(program, false),
     );
     if (!isDeepStrictEqual(got, want)) diffs.push(`lang-core ${where}: bridge vs lang-core ${whereDiffers(got, want)}`);
+    return view;
   };
   chunks.forEach((chunk, i) => {
     text += chunk;
-    // Past MAX_DIFFS mid-stream differences, the rest of the stream feeds the bridge unchecked.
-    if (diffs.length < MAX_DIFFS) at(i, false);
-    else view = bridge.view('m', text, false);
+    at(i, false);
   });
   // The end of the stream is always checked, however many differences came before.
-  at(chunks.length, true);
-  return { diffs, view };
+  const view = at(chunks.length, true);
+  return { diffs, view, unresolved: last('m')!.result.meta.unresolved };
 }
 
-export const characters = (text: string) => [...text];
+/** Preserve code points when choosing a second split for examples with no recorded chunks. */
+export function fixedChunks(text: string, width: number): string[] {
+  const chars = [...text];
+  const chunks: string[] = [];
+  for (let i = 0; i < chars.length; i += width) chunks.push(chars.slice(i, i + width).join(''));
+  return chunks;
+}
+
+/** A parser can mishandle a whole token even when every single-character prefix passes. */
+export function exampleOracle(library: OpenUILibrary, text: string, chunks: string[]) {
+  const result = oracle(library, [...text]);
+  const grouped = oracle(library, chunks);
+  result.diffs.push(...grouped.diffs.map((d) => `grouped: ${d}`));
+  return result;
+}
