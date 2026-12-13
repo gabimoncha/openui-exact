@@ -1,14 +1,17 @@
 # Checks, hooks and end-to-end tests
 
-The repo has no CI. Three local commands are the gates, and git hooks run the fast part on each commit. They share the heavy lock, so run them one after another.
+Run local checks one at a time. The pre-push hook runs `bun run check`. The [desktop workflow](../../.github/workflows/desktop.yml) runs only when started manually.
 
-| Command               | What it proves                                                                                                                                                                                                                                                                                                 |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run check`       | Full static gate (`tools/check.ts`, each step named in its header): generated files, `poly`, `contract-fmt`, `fallow`, `spock`, `eval-prompt`, `no-tells`, `pack`, `size`, Clippy, `tsc`. Use `--only a,b` to run a subset. `bun run check:fast` skips Rust, web-build, and pack (~2.5 s).                     |
-| `bun run test`        | `bun test` (2 parallel workers across `packages/` and `apps/server/`), then the demo's Contract tests on an Exact host (`-- macos`, `-- ios`, `-- android`, `-- terminal`; `--only-host` skips Bun and accepts optional test file filters). `bun run test:fast` skips the two heavy conformance suites (~4 s). |
-| `bun run test:e2e`    | The demo's user journeys in a real browser with e2e (`e2e.config.ts`, `apps/demo/e2e/`). e2e starts `bun run dev` on a free port and stops it when the run ends.                                                                                                                                               |
-| `bun run specs`       | Exhaustively model-checks `specs/*.spock` with `leostera/spock` (`bridge_lifecycle.spock` and `terminal_worker.spock`).                                                                                                                                                                                        |
-| `bun run eval:prompt` | Offline check of all four generated system prompts (budgets, documented components, fences, cut components) and all nine recordings.                                                                                                                                                                           |
+| Command                                | What it checks                                                                                                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run check`                        | Generated files, types, lint, formatting, dead code, Spock, prompts, recordings, Contract builds, Clippy, size and the package a consumer installs. Use `--only tsc,fallow` for a subset. |
+| `bun run test`                         | Bun unit, integration and conformance tests, then Exact on web. For a single host use `bun run test -- web --only-host tests/motion.test.contract`.                                       |
+| `bun run test -- terminal --only-host` | Rust worker and CLI tests, then the headless terminal binary with a Bun worker.                                                                                                           |
+| `bun run test:e2e`                     | Real browser journeys against a temporary web build. A running dev loop can stay open.                                                                                                    |
+| `bun run specs`                        | [Bounded concurrency models](../../specs/README.md) and negative controls that must find the expected counterexamples.                                                                    |
+| `bun run eval:prompt`                  | Prompt budgets, documented components, fences, excluded components and every recorded stream.                                                                                             |
+
+For a shorter cycle, `bun run check:fast` skips native compilation, the web build and packing. `bun run test:fast` skips the character-by-character conformance files and the Exact host.
 
 `bun run agent:smoke` (`tools/agent-smoke.ts`) proves that `dev-runtime.md` works for an agent on the web host. It starts `bun run dev`, plays the Order recording with `agent web --json`, waits with `clock until` for a mid-stream state and for the stream's end, and reads `tree`, `perf`, `state ui.perf` and `state ui.errors`, and a screenshot. It fails on a failed op, an error in `ui.errors`, a non-zero `ui.perf.retired`, a missing streamed testId, or an empty screenshot, and stops `dev` either way. It needs the test browser: `bun run setup:web --browser`, or `CHROME`. When you change a step of `dev-runtime.md`'s Drive section, change the smoke with it.
 
@@ -33,4 +36,8 @@ Run a stage by hand with `poly hooks run pre-commit`. After an edit to `[hooks]`
 
 ## End-to-end tests
 
-The journeys use locators only (`screen.getByTestId`, `screen.getByRole`, `expect`), so they call no model and need no key; `agent.*` steps call a model on every run. Locate by the `testId` the Contract sets, so the same journey can run on iOS and Android with `@e2e-dev/mobile` later. `E2E_TELEMETRY_DISABLED=1` (mise and `test:e2e`) keeps e2e's telemetry off. The dev server's output goes to `.e2e/logs/dev.log`.
+Run a single journey with `bun run test:e2e -- drawing --grep Airport`. The runner starts the replay server with live mode disabled and serves the demo on a separate loopback port. It needs no model key. The server logs go to `.e2e/logs/dev.log`.
+
+Check `.e2e/results/` for the PNGs captured by the [drawing journeys](../../apps/demo/e2e/drawing.e2e.ts). Orbit measures how much of the meter is painted for the radio. Airport uses the shipped MapLibre worker with a local blank style so network tiles and street labels cannot affect the route check. It measures the orange and blue lines, selects a marker and checks zoom and Fit. Race measures the positions of both cars while playing, paused and after a strategy change. Festival uses Tab, Enter and Space to resolve a clash.
+
+Use `screen.getByTestId` or `screen.getByRole` for interactions. Wait for the visible result with `expect` or `expect.poll`. Reserve browser-specific checks for rendering details the accessibility tree cannot express.

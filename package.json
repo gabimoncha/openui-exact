@@ -35,10 +35,12 @@
   },
   "devDependencies": {
     "@e2e-dev/web": "0.17.2",
+    "@openuidev/lang-core": "latest",
     "@polylint/polylint": "0.36.1",
     "@types/bun": "latest",
     "e2e": "0.26.1",
     "fallow": "latest",
+    "openui-exact": "workspace:*",
     "typescript": "7.0.2",
     "typescript-beta": "npm:typescript@beta"
   },

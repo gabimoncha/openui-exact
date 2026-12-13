@@ -121,7 +121,7 @@ const cells = (line: string) =>
  * Markdown text does not draw: a table run holds its rows by "\n" and its
  * cells by "\t", the header first.
  */
-export function markdownRuns(source: string): TextRun[] {
+function markdownRuns(source: string): TextRun[] {
   const lines = source.split('\n');
   const runs: TextRun[] = [];
   let prose: string[] = [];

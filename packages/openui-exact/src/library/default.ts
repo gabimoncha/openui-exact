@@ -19,7 +19,7 @@ export const DEFAULT_LIBRARY_VERSION = '0.2.0';
 const DEFAULT_LIBRARY_VIEWS = 'Default';
 
 /** Every component's adapter, by view group. */
-export const defaultAdapters: AdapterMap<DefaultProps> = {
+const defaultAdapters: AdapterMap<DefaultProps> = {
   ...layoutAdapters,
   ...textAdapters,
   ...formsAdapters,
@@ -28,7 +28,7 @@ export const defaultAdapters: AdapterMap<DefaultProps> = {
 };
 
 /** The implementation of each of the default library's functions, by name. */
-export const defaultFunctions: Record<string, LibraryFunction> = Object.fromEntries(
+const defaultFunctions: Record<string, LibraryFunction> = Object.fromEntries(
   functions.map((fn) => [fn.name, fn.fn as LibraryFunction]),
 );
 

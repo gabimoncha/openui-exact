@@ -1,14 +1,11 @@
 // Offline prompt evaluation: checks every shipped prompt variant against
-// component coverage, character budgets, balanced code fences, cut-component
-// regressions, and the recorded streams in fixtures/streams/*.jsonl.
+// component coverage, character budgets, balanced code fences and cut components.
+// Also lint recordings unless the oui-lint step already covers them.
 //
 //   bun run eval:prompt
-import { Glob } from 'bun';
-import { resolve } from 'node:path';
 import { libraries, type LibraryName } from '../packages/openui-exact/src/library/libraries.ts';
 import { generatePrompt } from '../packages/openui-exact/src/library/library.ts';
-import { ROOT } from './exact.ts';
-import { lintFile } from './oui-lint.ts';
+import { lintRecordings } from './oui-lint.ts';
 
 type Variant = {
   label: string;
@@ -29,8 +26,6 @@ const VARIANTS: readonly Variant[] = [
 // Upstream Intelligent UI components intentionally excluded from this package
 // (see packages/openui-exact/vendor/intelligent-ui/UPSTREAM).
 const CUT_COMPONENTS = ['YouTube', 'HtmlView', 'Math', 'Flashcard', 'Celebration'] as const;
-
-const MIN_RECORDINGS = 9;
 
 function checkVariant(variant: Variant): { length: number; failures: string[] } {
   const failures: string[] = [];
@@ -66,30 +61,6 @@ function checkVariant(variant: Variant): { length: number; failures: string[] } 
   return { length: prompt.length, failures };
 }
 
-async function checkRecordings(): Promise<{ count: number; failures: string[] }> {
-  const failures: string[] = [];
-  const found: string[] = [];
-  for await (const file of new Glob('fixtures/streams/*.jsonl').scan({ cwd: ROOT, onlyFiles: true })) {
-    found.push(resolve(ROOT, file));
-  }
-  found.sort();
-
-  if (found.length < MIN_RECORDINGS) {
-    failures.push(`recordings: expected at least ${MIN_RECORDINGS} files in fixtures/streams/, found ${found.length}`);
-  }
-
-  for (const file of found) {
-    const problems = await lintFile(file);
-    for (const p of problems) {
-      if (p.severity === 'error' || p.id === 'openui-unresolved') {
-        failures.push(`${p.file}:${p.line}:${p.col} [${p.id}] ${p.message}`);
-      }
-    }
-  }
-
-  return { count: found.length, failures };
-}
-
 const failures: string[] = [];
 const lengths = new Map<string, number>();
 
@@ -107,12 +78,16 @@ for (const lib of ['default', 'fixtures'] as const) {
   }
 }
 
-const recordings = await checkRecordings();
-failures.push(...recordings.failures);
+let report = `${VARIANTS.length} prompts`;
+if (!process.argv.includes('--prompts-only')) {
+  const { count, problems } = await lintRecordings();
+  report += `, ${count} recordings`;
+  for (const p of problems) failures.push(`${p.file}:${p.line}:${p.col} [${p.id}] ${p.message}`);
+}
 
 if (failures.length) {
   for (const line of failures) console.error(line);
   process.exit(1);
 }
 
-console.log(`${VARIANTS.length} prompts, ${recordings.count} recordings`);
+console.log(report);

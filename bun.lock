@@ -6,10 +6,12 @@
       "name": "openui-exact-workspace",
       "devDependencies": {
         "@e2e-dev/web": "0.17.2",
+        "@openuidev/lang-core": "latest",
         "@polylint/polylint": "0.36.1",
         "@types/bun": "latest",
         "e2e": "0.26.1",
         "fallow": "latest",
+        "openui-exact": "workspace:*",
         "typescript": "7.0.2",
         "typescript-beta": "npm:typescript@beta",
       },
@@ -17,13 +19,15 @@
     "apps/demo": {
       "name": "openui-exact-demo",
       "dependencies": {
-        "@openuidev/lang-core": "latest",
         "openui-exact": "workspace:*",
         "zod": "4.6.7",
       },
     },
     "apps/server": {
       "name": "openui-exact-server",
+      "dependencies": {
+        "zod": "4.6.7",
+      },
     },
     "packages/conformance": {
       "name": "@openui-exact/conformance",

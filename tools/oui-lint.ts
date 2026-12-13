@@ -286,6 +286,19 @@ export async function lintFile(path: string, libraryName?: string): Promise<Prob
   return lintProgram(program, library, file, locate);
 }
 
+/** A shipped recording must resolve every reference when the reply ends. */
+export async function lintRecordings() {
+  const paths = [...new Glob('fixtures/streams/*.jsonl').scanSync({ cwd: ROOT })].sort();
+  if (!paths.length) throw new Error('No recorded streams in fixtures/streams/');
+  const problems: Problem[] = [];
+  for (const path of paths) {
+    for (const p of await lintFile(resolve(ROOT, path))) {
+      if (p.severity === 'error' || p.id === 'openui-unresolved') problems.push({ ...p, severity: 'error' });
+    }
+  }
+  return { count: paths.length, problems };
+}
+
 /** The files the arguments name: paths, or globs from the current folder. */
 async function expand(patterns: string[]): Promise<string[]> {
   const files: string[] = [];

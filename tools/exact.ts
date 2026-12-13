@@ -22,7 +22,7 @@ export function git(cwd: string, ...args: string[]): { ok: boolean; out: string 
 }
 
 /** The main worktree of this repo, or null when ROOT is the main worktree. */
-export function mainWorktree(): string | null {
+function mainWorktree(): string | null {
   const listed = git(ROOT, 'worktree', 'list', '--porcelain');
   const first = listed.out.split('\n')[0] ?? '';
   if (!listed.ok || !first.startsWith('worktree ')) return null;

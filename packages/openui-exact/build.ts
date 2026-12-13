@@ -2,6 +2,7 @@
 // zod stay imports, so the app bundles one copy) and its declarations.
 import { copyFileSync, rmSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const dir = import.meta.dir;
 rmSync(resolve(dir, 'dist'), { recursive: true, force: true });
@@ -18,7 +19,7 @@ if (!built.success) {
   process.exit(1);
 }
 // Exact serves these only on the web. Keep WebGL and the worker out of Hermes.
-const maps = dirname(import.meta.resolveSync('maplibre-gl'));
+const maps = dirname(fileURLToPath(import.meta.resolve('maplibre-gl')));
 for (const file of ['maplibre-gl.mjs', 'maplibre-gl-worker.mjs', 'maplibre-gl.css'])
   copyFileSync(resolve(maps, file), resolve(dir, 'dist', file));
 copyFileSync(resolve(maps, '../LICENSE.txt'), resolve(dir, 'dist/maplibre-LICENSE.txt'));

@@ -29,9 +29,9 @@ import {
 } from '../packages/openui-exact/src/wire/recording.ts';
 import { lintFile } from './oui-lint.ts';
 
-export const STREAMS = resolve(import.meta.dir, '../fixtures/streams');
+const STREAMS = resolve(import.meta.dir, '../fixtures/streams');
 
-export type Scenario = {
+type Scenario = {
   name: string;
   /** What the user asks, as the demo shows it in the chat. */
   prompt: string;

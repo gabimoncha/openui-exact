@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { basename, relative, resolve } from 'node:path';
 import { ROOT } from './exact.ts';
 
-export const CHECK = process.argv.includes('--check');
+const CHECK = process.argv.includes('--check');
 
 /** The first line of a generated file, as a comment in the file's language. */
 export const header = (generator: string, source: string, comment = '//') =>

@@ -15,7 +15,7 @@ export type CompNode = Extract<ASTNode, { k: 'Comp' }>;
 /** An `@Each` around a component call: its list, its item's name, and the id of its template's top call. */
 export type EachScope = { items: ASTNode; name: string; top: string };
 
-export const isComp = (value: unknown): value is CompNode =>
+const isComp = (value: unknown): value is CompNode =>
   !!value && typeof value === 'object' && (value as { k?: unknown }).k === 'Comp';
 
 /**
@@ -53,7 +53,7 @@ export function sourceOf(
 }
 
 /** A JSON value as the literal that writes it. */
-export function literal(value: unknown): ASTNode {
+function literal(value: unknown): ASTNode {
   if (value === null || value === undefined) return { k: 'Null' };
   if (typeof value === 'string') return { k: 'Str', v: value };
   if (typeof value === 'number') return { k: 'Num', v: value };
@@ -92,7 +92,7 @@ const PURE = new Set([
  * and, with `components`, calls of those components: no state, query, function
  * or action, so its value stays while they stay.
  */
-export function pure(ast: unknown, refs: (kind: string, name: string) => boolean, components?: object): boolean {
+function pure(ast: unknown, refs: (kind: string, name: string) => boolean, components?: object): boolean {
   if (!ast || typeof ast !== 'object') return true;
   if (Array.isArray(ast)) return ast.every((item) => pure(item, refs, components));
   const node = ast as { k?: unknown; n?: unknown; name?: unknown; args?: unknown; mappedProps?: object };

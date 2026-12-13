@@ -13,18 +13,16 @@
     "packages/conformance/src/report.ts",
     "apps/demo/frames/*.fixture.mts",
     "apps/demo/tools/seam-types.ts",
-    "apps/demo/e2e/*.ts",
+    "apps/demo/e2e/*.e2e.ts",
     "apps/terminal/checks.ts",
     "e2e.config.ts",
-    "tools/*.ts",
+    "tools/check-links.ts",
+    "tools/check-telemetry.ts",
+    "tools/e2e.ts",
+    "tools/pages.ts",
     "**/*.test.ts"
   ],
   "ignorePatterns": ["vendor/**", "packages/openui-exact/vendor/**", "**/dist/**", "apps/demo/exact.mjs"],
   "ignoreBinaries": ["spock"],
-  "ignoreDependencies": ["typescript-beta"],
-  "ignoreExportsUsedInFile": true,
-  "rules": {
-    "unused-dependencies": "warn",
-    "unlisted-dependencies": "warn"
-  }
+  "ignoreDependencies": ["typescript-beta"]
 }

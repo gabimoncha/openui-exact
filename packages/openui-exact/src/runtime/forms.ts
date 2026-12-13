@@ -75,7 +75,7 @@ const validators: Record<string, (value: unknown, arg?: number | string) => stri
 };
 
 /** The rules as lang-core lists them: from the spec's object (`{ required: true, max: 5 }`) or a list of strings. */
-export function rulesOf(rules: unknown): ParsedRule[] {
+function rulesOf(rules: unknown): ParsedRule[] {
   return Array.isArray(rules) ? parseRules(rules) : parseStructuredRules(rules);
 }
 

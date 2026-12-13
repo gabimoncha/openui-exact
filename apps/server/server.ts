@@ -19,7 +19,7 @@ import { Glob } from 'bun';
 import { basename, relative, resolve } from 'node:path';
 import { z } from 'zod';
 import { parseRecording, sseText, StreamList, type Recording } from '../../packages/openui-exact/src/wire/index.ts';
-import { liveConfig, LiveInfo, liveReply, LiveRequest, type LiveConfig } from './live.ts';
+import { liveConfig, liveReply, LiveRequest, type LiveConfig, type LiveInfo } from './live.ts';
 
 export const STREAMS = resolve(import.meta.dir, '../../fixtures/streams');
 

@@ -6,7 +6,6 @@
     "start": "bun exact.mjs serve dist"
   },
   "dependencies": {
-    "@openuidev/lang-core": "latest",
     "openui-exact": "workspace:*",
     "zod": "4.6.7"
   }

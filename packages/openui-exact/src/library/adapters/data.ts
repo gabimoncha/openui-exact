@@ -24,7 +24,7 @@ const inline = (value: unknown): string =>
   Array.isArray(value) ? value.filter((v) => typeof v === 'string').join('') : text(value);
 
 /** A cell: a value, or a component drawn as what it says (a Badge as a pill, a Text as text). */
-export function cellOf(value: unknown): Cell {
+function cellOf(value: unknown): Cell {
   if (typeof value === 'number')
     return { text: Number.isFinite(value) ? String(value) : '', kind: '', tone: '', numeric: true };
   if (!isElementNode(value))
@@ -91,7 +91,7 @@ const r2 = (v: number) => Math.round(v * 100) / 100;
 const trim = (n: number) => String(Math.round(n * 10) / 10);
 
 /** "1.2k", "3.4M", "12", "0.5": short tick and legend numbers. */
-export function compact(v: number): string {
+function compact(v: number): string {
   const a = Math.abs(v);
   if (a >= 1e9) return `${trim(v / 1e9)}B`;
   if (a >= 1e6) return `${trim(v / 1e6)}M`;
@@ -108,7 +108,7 @@ export function formatValue(v: number): string {
 const decimals = (step: number): number => String(Number(step.toPrecision(6))).split('.')[1]?.length ?? 0;
 
 /** A tick label with as many decimals as its step. */
-export const tickLabel = (v: number, step: number): string =>
+const tickLabel = (v: number, step: number): string =>
   Math.abs(v) >= 1e4 ? compact(v) : v.toFixed(Math.min(decimals(step), 10));
 
 const fallbackTick = (min: number, max: number): number[] => {

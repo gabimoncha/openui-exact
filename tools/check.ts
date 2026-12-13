@@ -30,8 +30,8 @@
 //   when present, but for the ones that hold errors on purpose
 // - wire: each LibrarySpec file and recording matches its zod schema
 // - fallow: dead-code and unused-export check (.fallowrc.json)
-// - spock: Spock specification models in specs/ (skipped cleanly until specs exist)
-// - eval-prompt: offline prompt budgets, coverage, fence balance, and recordings
+// - spock: Spock specification models in specs/, including their negative controls
+// - eval-prompt: offline prompt budgets, coverage and fence balance
 // - links: every relative link and anchor in the docs resolves
 //   (tools/check-links.ts)
 // - pack: `bun pm pack` from no dist/ ships dist/index.js and its
@@ -42,13 +42,14 @@ import { Glob } from 'bun';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, relative, resolve } from 'node:path';
+import { web as webPackage } from '../packages/openui-exact/exact.json';
 import { LibrarySpecSchema } from '../packages/openui-exact/src/wire/library-spec.ts';
 import { parseRecording } from '../packages/openui-exact/src/wire/recording.ts';
 import { formatContracts } from './contract-fmt.ts';
 import { DEMO, PACKAGE, PIN, ROOT, TERMINAL, contractSources, exactRustChannel, git } from './exact.ts';
 import { type ContractShape, parseContract } from './gen-seam.ts';
 import { withLock } from './heavy-lock.ts';
-import { lintFile, type Problem } from './oui-lint.ts';
+import { lintFile, lintRecordings } from './oui-lint.ts';
 import { ensureExact } from './pin-exact.ts';
 
 const exact = ensureExact();
@@ -187,9 +188,13 @@ function terminalBuild(cwd = TERMINAL, launcher = resolve(DEMO, 'exact.mjs')): P
 async function cargoTerminal(): Promise<Result> {
   const channel = exactRustChannel(exact);
   return withLock('cargo clippy (terminal, check)', () =>
-    spawnAsync(['cargo', 'clippy', '--profile', 'host-dev', '--all-targets', '--', '-D', 'warnings'], TERMINAL, {
-      RUSTUP_TOOLCHAIN: channel,
-    }),
+    spawnAsync(
+      ['cargo', 'clippy', '--locked', '--profile', 'host-dev', '--all-targets', '--', '-D', 'warnings'],
+      TERMINAL,
+      {
+        RUSTUP_TOOLCHAIN: channel,
+      },
+    ),
   );
 }
 
@@ -235,13 +240,8 @@ async function contractFmt(): Promise<Result> {
 }
 
 async function ouiLint(): Promise<Result> {
-  const problems: Problem[] = [];
-  let count = 0;
-  // A shipped recording also refers to no name it never defines.
-  for (const file of await files('fixtures/streams/*.jsonl')) {
-    count++;
-    for (const p of await lintFile(file)) problems.push(p.id === 'openui-unresolved' ? { ...p, severity: 'error' } : p);
-  }
+  const { count: recorded, problems } = await lintRecordings();
+  let count = recorded;
   // The spec's programs whose expected result lists no error.
   for (const file of await files('fixtures/spec/1.0/*/*/input.oui')) {
     const expected = (await Bun.file(resolve(dirname(file), 'expected.json')).json()) as { errors?: unknown[] };
@@ -345,15 +345,19 @@ async function shapeOrder(): Promise<Result> {
 async function pack(): Promise<Result> {
   const dir = mkdtempSync(resolve(tmpdir(), 'openui-exact-pack-'));
   try {
-    rmSync(resolve(PACKAGE, 'dist'), { recursive: true, force: true });
-    const packed = spawn([bun, 'pm', 'pack', '--destination', dir, '--quiet'], PACKAGE);
+    const packed = await withLock('pack renderer', () => {
+      rmSync(resolve(PACKAGE, 'dist'), { recursive: true, force: true });
+      return spawn([bun, 'pm', 'pack', '--destination', dir, '--quiet'], PACKAGE);
+    });
     if (!packed.ok) return packed;
     const tarball = readdirSync(dir).find((f) => f.endsWith('.tgz'));
     if (!tarball) return { ok: false, out: 'bun pm pack wrote no tarball' };
     const listed = spawn(['tar', '-tzf', resolve(dir, tarball)]);
     if (!listed.ok) return listed;
     const entries = new Set(listed.out.split('\n'));
-    const missing = ['package/dist/index.js', 'package/dist/src/index.d.ts'].filter((f) => !entries.has(f));
+    const missing = ['dist/index.js', 'dist/src/index.d.ts', ...webPackage.assets].filter(
+      (f) => !entries.has(`package/${f}`),
+    );
     const vendored = [...entries].filter((f) => f.startsWith('package/dist/vendor/'));
     if (missing.length || vendored.length)
       return {
@@ -387,13 +391,21 @@ async function pack(): Promise<Result> {
     symlinkSync(modules, resolve(consumer, 'node_modules'));
     await Bun.write(
       resolve(consumer, 'consumer.ts'),
-      "import * as openui from 'openui-exact';\nexport const names: string[] = Object.keys(openui);\n",
+      `import { createOpenUIBridge, defaultLibrary } from 'openui-exact/renderer';
+import type { OpenUIAck, OpenUIView } from 'openui-exact';
+const bridge = createOpenUIBridge({ library: defaultLibrary, verify: true });
+const view: OpenUIView = bridge.view('trip', 'root = Col([])', true);
+const ack: Promise<OpenUIAck> = bridge.act(view.message, 'stop', 'edit', 'Jamaica');
+// @ts-expect-error: arbitrary strings must not cross the Contract action boundary.
+bridge.act(view.message, 'stop', 'tap', '');
+`,
     );
     await Bun.write(
       resolve(consumer, 'tsconfig.json'),
       JSON.stringify({
         compilerOptions: {
           strict: true,
+          exactOptionalPropertyTypes: true,
           noEmit: true,
           module: 'preserve',
           moduleResolution: 'bundler',
@@ -412,16 +424,6 @@ async function pack(): Promise<Result> {
   }
 }
 
-async function fallowCheck(): Promise<Result> {
-  const res = await spawnAsync([bun, bin('fallow'), 'dead-code', '--no-cache', '--format', 'json', '--quiet']);
-  if (!res.ok) return spawnAsync([bun, bin('fallow'), 'dead-code', '--no-cache', '--quiet']);
-  const line = res.out.split('\n').find((l) => l.startsWith('{'));
-  if (!line) return { ok: true, out: '' };
-  const parsed = JSON.parse(line) as { summary?: { total_issues?: number } };
-  const warnings = parsed.summary?.total_issues ?? 0;
-  return { ok: true, out: warnings ? `0 errors, ${warnings} warnings` : 'clean' };
-}
-
 function resolveSpock(): string[] {
   const onPath = Bun.which('spock');
   if (onPath) return [onPath];
@@ -432,14 +434,6 @@ function resolveSpock(): string[] {
     if (existsSync(candidate)) return [candidate];
   }
   return ['mise', 'exec', 'github:leostera/spock@latest', '--', 'spock'];
-}
-
-async function spockCheck(): Promise<Result> {
-  const specsDir = resolve(ROOT, 'specs');
-  if (!existsSync(specsDir)) return { ok: true, out: 'no specs yet' };
-  const found = await files('**/*.spock', specsDir);
-  if (!found.length) return { ok: true, out: 'no specs yet' };
-  return spawnAsync([...resolveSpock(), 'test', 'specs']);
 }
 
 /** Detects TS import cycles and layer-boundary violations in `packages/openui-exact/src/`. */
@@ -538,7 +532,7 @@ const stepMap = new Map<string, () => Result | Promise<Result>>([
   ['poly-lint', () => spawnAsync([bin('poly'), 'lint', '--quiet', '.'])],
   ['poly-fmt', () => spawnAsync([bin('poly'), 'fmt', '--quiet', '.'])],
   ['contract-fmt', contractFmt],
-  ['build', () => spawnAsync([bun, 'run', 'build'])],
+  ['build', () => withLock('build renderer', () => spawn([bun, 'run', 'build']))],
   ['telemetry', () => spawnAsync([bun, 'tools/check-telemetry.ts'])],
   ['contract', () => contractBuild(DEMO)],
   ['contract-frames', contractFrames],
@@ -553,9 +547,9 @@ const stepMap = new Map<string, () => Result | Promise<Result>>([
   ],
   ['oui-lint', ouiLint],
   ['wire', wire],
-  ['fallow', fallowCheck],
-  ['spock', spockCheck],
-  ['eval-prompt', () => spawnAsync([bun, 'tools/eval-prompt.ts'])],
+  ['fallow', () => spawnAsync([bun, bin('fallow'), 'dead-code', '--no-cache', '--quiet', '--fail-on-issues'])],
+  ['spock', () => spawnAsync([...resolveSpock(), 'test', 'specs'])],
+  ['eval-prompt', () => spawnAsync([bun, 'tools/eval-prompt.ts', ...(want('oui-lint') ? ['--prompts-only'] : [])])],
   ['cycles', cyclesCheck],
   ['no-sleep', noSleepCheck],
   ['task-parity', taskParityCheck],
@@ -564,6 +558,10 @@ const stepMap = new Map<string, () => Result | Promise<Result>>([
 ]);
 
 if (only) {
+  if (!only.size) {
+    console.error('--only needs one or more comma-separated check names');
+    process.exit(2);
+  }
   const unknown = [...only].filter((name) => !stepMap.has(name));
   if (unknown.length) {
     console.error(`unknown check step(s): ${unknown.join(', ')} (valid: ${[...stepMap.keys()].join(', ')})`);
@@ -637,6 +635,14 @@ const heavy = fast
       'contract-terminal',
       'cargo-terminal',
     ].filter(want);
+
+if (only && fast) {
+  const skipped = [...only].filter((name) => name !== 'tsc' && !readOnly.includes(name) && !heavy.includes(name));
+  if (skipped.length) {
+    console.error(`remove --fast to run: ${skipped.join(', ')}`);
+    process.exit(2);
+  }
+}
 
 const readOnlyPromise = Promise.all(readOnly.map(runStep));
 

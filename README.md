@@ -52,7 +52,7 @@ The demo shows six targets on five hosts. iPhone and iPad share UIKit. The web u
 | Server-sent events, including split messages                                            | `sse`                             |     32 |
 | OpenUI 1.1 examples and invalid inputs from the Rust implementation                     | `wenod-spec_1_1`, `wenod-hostile` |     20 |
 
-Run this in a clone with [Bun](https://bun.sh). The check takes about a minute and needs no Rust build. Bun reports 433 tests because it also runs 27 checks outside this table.
+Run this in a clone with [Bun](https://bun.sh). The check takes about a minute and needs no Rust build. Bun's total also includes integration tests and checks on the fixtures themselves.
 
 ```sh
 bun install --frozen-lockfile
@@ -265,7 +265,16 @@ The web host has no live frame reading.
 
 ## Develop
 
-`bun run check` runs the static checks. `bun run test` runs Bun tests and Exact tests on the web. `bun run test:e2e` exercises the browser flows. See [the full command list](AGENTS.md).
+After [setup](#run-the-demo-locally), run these checks one at a time. They work with recorded replies and local test servers, without an API key.
+
+| Command                                | What it checks                                                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run check`                        | Strict types, lint, unused code, [Spock models](specs/README.md), Contract builds and the installable tarball                             |
+| `bun run test`                         | Bridge behavior, upstream conformance, server integration and Exact's web tests                                                           |
+| `bun run test:e2e`                     | A real browser streams and edits a reply, changes the map route, moves power between systems, resolves a festival clash and pauses a race |
+| `bun run test -- terminal --only-host` | Rust worker and CLI tests, then keyboard journeys and rendered terminal frames                                                            |
+
+For quick feedback while editing, run `bun run check:fast` and `bun run test:fast`. See [how to run focused checks and inspect browser screenshots](docs/agents/checks.md).
 
 ### Build the static docs and playground
 

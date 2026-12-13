@@ -157,7 +157,7 @@ const blank = (id: string, kind: SvgShapeKind): SvgShape => ({
 });
 
 /** One shape element as an `SvgShape`, or null for a type that is not a shape. */
-export function shapeOf(el: ElementNode, id: string): SvgShape | null {
+function shapeOf(el: ElementNode, id: string): SvgShape | null {
   const p = el.props as Record<string, unknown>;
   const opacity = Math.min(1, size(p.opacity ?? 1));
   switch (el.typeName) {
@@ -307,7 +307,7 @@ export function drawingOf(children: unknown, separate = false): Drawing {
 }
 
 /** "min-x min-y width height" with a positive size, or null. */
-export function viewBoxOf(value: unknown): [number, number, number, number] | null {
+function viewBoxOf(value: unknown): [number, number, number, number] | null {
   const nums = text(value)
     .trim()
     .split(/[\s,]+/)

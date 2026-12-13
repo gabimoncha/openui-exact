@@ -20,7 +20,7 @@ export const GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 /** A model on the gateway's free tier, as `provider/model`; `AI_GATEWAY_MODEL` picks another. */
 export const DEFAULT_MODEL = 'google/gemini-3-flash';
 /** The base URL of an OpenAI-compatible API when `OPENUI_BASE_URL` or `OPENAI_BASE_URL` names none. */
-export const OPENAI_BASE_URL = 'https://api.openai.com/v1';
+const OPENAI_BASE_URL = 'https://api.openai.com/v1';
 /** The model for `OPENUI_API_KEY` or `OPENAI_API_KEY` when `OPENUI_MODEL` or `OPENAI_MODEL` names none. */
 export const OPENAI_DEFAULT_MODEL = 'gpt-5-mini';
 
@@ -65,8 +65,7 @@ export function liveConfig(env: Record<string, string | undefined> = process.env
 }
 
 /** `GET /live`: whether live mode works, and its model. */
-export const LiveInfo = z.strictObject({ available: z.boolean(), model: z.string() });
-export type LiveInfo = z.infer<typeof LiveInfo>;
+export type LiveInfo = { available: boolean; model: string };
 
 const MAX_MESSAGES = 40;
 const MAX_MESSAGE_CHARS = 64_000;
@@ -87,7 +86,6 @@ export const LiveRequest = z.strictObject({
     .refine((m) => m.at(-1)?.role === 'user', 'the last message is the user turn'),
   edit: z.boolean(),
 });
-export type LiveRequest = z.infer<typeof LiveRequest>;
 
 const encoder = new TextEncoder();
 const event = (e: SseEvent) => encoder.encode(sseText(e));
@@ -123,7 +121,11 @@ function consumeUpstreamLine(line: string, gateway: boolean, send: (bytes: Uint8
  * when `signal` aborts (the client left), the reader cancels the body, or the
  * upstream timeout fires.
  */
-export async function liveReply(config: LiveConfig, request: LiveRequest, signal?: AbortSignal): Promise<Response> {
+export async function liveReply(
+  config: LiveConfig,
+  request: z.infer<typeof LiveRequest>,
+  signal?: AbortSignal,
+): Promise<Response> {
   const system = generatePrompt(defaultLibrary, request.edit ? { editMode: true } : {});
   const gateway = config.gateway ?? true;
   const cancelled = new AbortController();
