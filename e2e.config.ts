@@ -2,11 +2,8 @@
 //
 //   bun run test:e2e
 //
-// e2e starts `bun run dev` on a free port and stops it when the run ends. The
-// tests use locators only (`screen` and `expect`), so they call no model and
-// need no key. Exact's own `bun run test` stays the deterministic per-host
-// suite. E2E_TELEMETRY_DISABLED, set by `test:e2e` and mise, keeps e2e's
-// telemetry off.
+// Each run serves a fresh web build and the recorded streams on loopback.
+// No live model or key is needed. The developer's dev loop can stay open.
 import { web } from '@e2e-dev/web';
 import type { E2EConfig } from 'e2e';
 
@@ -20,10 +17,10 @@ export default {
         url: 'http://127.0.0.1:0',
         command: {
           executable: 'bun',
-          args: ['tools/dev.ts'],
+          args: ['tools/e2e.ts'],
           env: { EXACT_PORT: '{port}', OPENUI_TELEMETRY_DISABLED: '1' },
           inheritEnv: ['PATH', 'HOME', 'EXACT', 'CHROME'],
-          // A cold checkout builds Exact's Rust tools first, and dev waits for the heavy lock.
+          // A cold checkout builds Exact's Rust tools under the heavy lock.
           startupTimeout: 900_000,
           log: '.e2e/logs/dev.log',
         },

@@ -4,6 +4,27 @@
 // can run on a device later.
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
+import { StreamList } from '../../../packages/openui-exact/src/wire/index.ts';
+
+test('every scenario offered by the demo has a recording on its replay server', async ({ app, screen, browser }) => {
+  const [request] = await Promise.all([browser.waitForRequest('**/live'), app.open('/')]);
+  const response = await fetch(new URL('/streams', request.url));
+  const recordings = StreamList.parse(await response.json());
+  const picker = screen.getByRole('radiogroup', 'Scenario');
+  await expect(picker).toBeVisible();
+  const choices = await picker.getByRole('radio').all();
+  expect(choices.length).toBeGreaterThan(0);
+  for (const choice of choices) {
+    const id = await choice.getAttribute('data-testid');
+    const name =
+      id === 'demo-library-fixtures'
+        ? 'order'
+        : id === 'demo-library-default'
+          ? 'gallery'
+          : id?.replace(/^demo-scenario-/, '');
+    expect(recordings).toContain(name);
+  }
+});
 
 test('a streamed reply renders as it arrives, then its buttons act', async ({ app, screen }) => {
   await app.open('/');

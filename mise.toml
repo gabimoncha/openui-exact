@@ -57,7 +57,7 @@ description = "Run fast unit and non-char-fuzz conformance tests"
 run = "bun tools/test.ts --fast"
 
 [tasks."test:e2e"]
-description = "Run the demo's user journeys in a browser with e2e, which starts `bun run dev` itself"
+description = "Test interactions and rendered pixels in a fresh browser build with recorded streams"
 run = "e2e run"
 
 [tasks."agent:smoke"]
@@ -93,7 +93,7 @@ description = "Print a library's system prompt (`mise run prompt -- fixtures --e
 run = "bun packages/openui-exact/src/cli/prompt.ts"
 
 [tasks."eval:prompt"]
-description = "Evaluate all generated system prompt variants offline against budgets and recordings"
+description = "Check prompts and recorded streams offline"
 run = "bun tools/eval-prompt.ts"
 
 [tasks.specs]

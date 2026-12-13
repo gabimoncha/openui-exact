@@ -18,5 +18,7 @@ test('a scenario streams, and its send to the assistant plays the follow-up edit
   await expect(screen.getByTestId('default-2:prompt')).toContainText('sales by weekday', { timeout: 5_000 });
   await expect(screen.getByTestId('default-1:status')).toContainText('edited below');
   await expect(screen.getByTestId('default-2:weekdaySales')).toBeVisible({ timeout: 15_000 });
+  // The added chart alone would also pass if the patch replaced the whole page.
+  await expect(screen.getByTestId('default-2:revenueKpi')).toBeVisible();
   await expect(screen.getByTestId('default-2:weekdayButton')).toHaveCount(0);
 });
