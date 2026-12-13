@@ -49,9 +49,12 @@ test('playground to a ticket and matching Watch preview in one tab', async ({ ap
   const published = 'https://gabimoncha.github.io/openui-exact/';
   await expect(id('playground')).toHaveAttribute('href', published);
   if ((await browser.url()).startsWith(published)) {
-    await id('playground').tap();
+    // Exact opens absolute links in a new tab, even on the same origin.
+    const playground = await browser.waitForPopup(() => id('playground').tap());
     await expect(browser).toHaveURL(home);
     await expect(link).toBeVisible();
+    await playground.close();
+    await expect(browser).toHaveURL(movie);
   }
 });
 
