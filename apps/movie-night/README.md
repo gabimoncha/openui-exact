@@ -38,7 +38,7 @@ bun run movie -- phone ios --watchos --no-install
 
 Only the native iPhone app syncs with Apple Watch.
 
-To try seat selection and a demo ticket entirely on an iPhone or Android phone, see the [Exact 3 and Ibex experiment](../../experiments/exact3-mobile/README.md). It works offline and needs no TV.
+To choose seats and confirm a demo ticket on one phone, try the [expo/exact and Ibex experiment](../../experiments/exact3-mobile/README.md). It reads current availability from the local box office and needs no TV.
 
 ## What runs where
 

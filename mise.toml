@@ -53,7 +53,7 @@ description = "Try Movie Night locally or build its TV and ticket apps"
 run = "bun tools/movie.ts"
 
 [tasks."movie:mobile"]
-description = "Test Movie Night in Ibex or build the experimental Exact 3 iOS simulator app or Android APK"
+description = "Test Movie Night in Ibex or build the experimental phone, web and desktop apps"
 run = "bun run movie:mobile"
 
 [tasks.test]
