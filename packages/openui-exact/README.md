@@ -22,4 +22,4 @@ The [repository](https://github.com/gabimoncha/openui-exact) includes the demo a
 
 ## License
 
-MIT
+[MITNC-1.0](LICENSE) applies to the renderer. The same file includes the original MIT notice for the bundled OpenUI code.
