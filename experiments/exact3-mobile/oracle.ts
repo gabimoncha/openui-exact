@@ -6,8 +6,15 @@ import { createOpenUIBridge, defaultLibrary } from '../../packages/openui-exact/
 // from every reachable state, including two seats in different rows.
 export async function cases() {
   const checks = [];
+  const shows = [];
   for (const mood of Object.keys(films) as (keyof typeof films)[]) {
-    const source = program(mood, 'Tomorrow', []).join('\n');
+    const lines = program(mood, 'Tomorrow', []);
+    const source = lines.join('\n');
+    shows.push({
+      mood,
+      title: films[mood].title,
+      frames: [2, 4, lines.length].map((n) => lines.slice(0, n).join('\n') + '\n'),
+    });
     const bridge = createOpenUIBridge({ library: defaultLibrary, verify: true });
     const read = () => bridge.view('show', source, true);
     const parts = read().svg[0]!.parts.filter(Boolean);
@@ -32,5 +39,11 @@ export async function cases() {
       }
     }
   }
-  return checks;
+  return {
+    checks,
+    shows,
+    held: program('space', 'Friday', ['B4 B5']).join('\n'),
+    sold: program('space', 'Friday', [...pairs]).join('\n'),
+    extra: [...program('space', 'Friday', []), '$captions = true'].join('\n'),
+  };
 }

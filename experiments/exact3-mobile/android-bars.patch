@@ -1,0 +1,13 @@
+--- a/android/hybrid/app/src/main/java/exact/android/ExactActivity.kt
++++ b/android/hybrid/app/src/main/java/exact/android/ExactActivity.kt
+@@ -469,3 +469,4 @@
+         windowInsets.attach(rootLayout)
+-        window.applySystemBarAppearance(darkMode)
++        // Movie Night paints a fixed dark background under the system bars.
++        window.applySystemBarAppearance(true)
+     }
+@@ -837,3 +838,3 @@
+         }
+-        if (darkChanged) window.applySystemBarAppearance(nextDark)
++        if (darkChanged) window.applySystemBarAppearance(true)
+         windowInsets.padded?.let(::padSafeArea)

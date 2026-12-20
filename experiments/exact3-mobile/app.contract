@@ -19,23 +19,35 @@ fn prompt(mood: string) -> string:
 
 type Chair = { name: string, available: bool }
 type Row = { letter: string, seats: Chair[8] }
-type MovieFrame = { title: string, pitch: string, showing: string, ticket: string, rows: Row[4] }
+type MovieFrame = { title: string, pitch: string, showing: string, ticket: string, rows: Row[4], notice: string }
 type SeatChange = { bindings: string[6], active: string[2], pair: string, total: string }
+
+type Packet = { text: string, done: bool }
+
+source reply(mood: string, run: number, part: number) -> Packet:
+  url "http://127.0.0.1:4360/recommend?mood={mood}&run={run}&part={part}"
 
 component MovieNight:
   state mood = ""
-  state frame = 0
+  state run = 0
+  state part = 0
+  state raw = ""
+  state done = false
   state bindings: string[6] = []
   state active: string[2] = []
   state pair = ""
   state total = ""
   state review = false
   state booked = false
-  resource show = movie(mood, frame) when mood != "" as shape MovieFrame else empty()
+  resource packet = reply(mood, run, part) when mood != "" && !done as shape Packet else empty()
+  resource show = movie(raw, done) when raw != "" as shape MovieFrame else empty()
   mutation picked as shape SeatChange then apply
   action recommend(choice: string):
     mood = choice
-    frame = 0
+    run = run + 1
+    part = 0
+    raw = ""
+    done = false
     bindings = []
     active = []
     pair = ""
@@ -43,13 +55,15 @@ component MovieNight:
     review = false
     booked = false
   action advance:
-    if frame < 2:
-      frame = frame + 1
-  task replay when mood != "" && frame < 2:
-    every(320, advance)
+    if !pending(packet) && packet.text != "":
+      raw = packet.text
+      done = packet.done
+      part = part + 1
+  task receive when mood != "" && !done && !failed(packet) && !failed(show):
+    every(240, advance)
   action choose(name: string):
-    if frame == 2 && !pending(show) && !pending(picked) && !review:
-      send picked = pick(mood, bindings, name)
+    if done && !pending(show) && !pending(picked) && !review:
+      send picked = pick(mood, raw, bindings, name)
   action apply:
     match picked:
       case some(value):
@@ -141,21 +155,25 @@ component MovieNight:
                       text-align="center"
                       width="100%"
             else:
-              // Reserve the auditorium's space so the title stays put during replay.
+              // Reserve the auditorium's space so the title stays put as the reply arrives.
               column gap=20 min-height="34.5rem":
                 row align-items="center" gap=12:
                   text prompt(mood) color="iris" font-size=17 font-weight=600 flex=1
                   button press=recommend("") disabled=pending(picked) class=Secondary min-height=44 padding="8px 14px" testId="change":
                     text "Change" color="paper" font-weight=600 font-size=16
-                if failed(show):
+                if failed(packet) || failed(show):
                   text "Couldn’t load the seats. Choose another film." color="paper" role="alert"
                 else:
+                  if raw == "":
+                    text "Finding a film…" color="marquee"
                   column gap=10:
                     text show.title font-size=36 font-weight=800 color="paper" testId="film"
-                    if show.pitch != "":
+                    if raw != "" && show.pitch != "":
                       text show.pitch color="paper" font-size=18
                       text show.showing color="iris" font-size=16
-                  if frame < 2 || pending(show) || show.rows.length == 0:
+                  if done && !pending(show) && show.notice != "":
+                    text show.notice color="marquee" role="status"
+                  elif !done || pending(show) || show.rows.length == 0:
                     text "Finding seats…" color="marquee" testId="streaming"
                   else:
                     column gap=12:

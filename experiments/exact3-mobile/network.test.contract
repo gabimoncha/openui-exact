@@ -1,0 +1,13 @@
+test "A failed first request stops polling and allows another attempt":
+  fail fetch "http://127.0.0.1:4360/recommend?mood=space&run=1&part=0" times 1
+  tap "ask-space"
+  clock data
+  clock +960
+  expect fetch "http://127.0.0.1:4360/recommend" times == 1
+  expect tree missing "seat-B4"
+  tap "change"
+  tap "ask-space"
+  clock data
+  clock +240
+  clock data
+  expect text "film" == "Echo Nine"

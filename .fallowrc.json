@@ -18,6 +18,7 @@
     "apps/movie-night/*/app.ts",
     "apps/movie-night/*.e2e.ts",
     "experiments/exact3-mobile/app.ts",
+    "experiments/exact3-mobile/conformance/app.ts",
     "movie.e2e.config.ts",
     "pages.e2e.config.ts",
     "apps/terminal/checks.ts",
