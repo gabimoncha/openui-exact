@@ -114,7 +114,7 @@ run = "bun tools/eval-prompt.ts"
 
 [tasks.specs]
 description = "Run Spock specification models in specs/"
-run = "spock test specs"
+run = "spock check specs --workers 2"
 
 [tasks.gen]
 description = "Regenerate every generated file: library enums, types, specs, prompts and docs, then src/schema.ts, then levels.contract"

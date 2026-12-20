@@ -107,7 +107,7 @@ impl State {
     }
 
     fn any_current_epoch_act_active(self) -> Bool {
-        any a: ActId { is_active_in_epoch(self.acts[a], self.epoch) }
+        exists a: ActId { is_active_in_epoch(self.acts[a], self.epoch) }
     }
 
     // bridge.ts:528 -- render() error draining rule:
@@ -417,7 +417,7 @@ impl State {
         match self.acting_epoch {
             None => !self.any_current_epoch_act_active(),
             Some(e) => (!self.any_current_epoch_act_active() || e == self.epoch)
-                && any a: ActId { is_active_in_epoch(self.acts[a], e) },
+                && exists a: ActId { is_active_in_epoch(self.acts[a], e) },
         }
     }
 

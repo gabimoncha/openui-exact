@@ -555,7 +555,7 @@ const stepMap = new Map<string, () => Result | Promise<Result>>([
   ['oui-lint', ouiLint],
   ['wire', wire],
   ['fallow', () => spawnAsync([bun, bin('fallow'), 'dead-code', '--no-cache', '--quiet', '--fail-on-issues'])],
-  ['spock', () => spawnAsync([...resolveSpock(), 'test', 'specs'])],
+  ['spock', () => spawnAsync([...resolveSpock(), 'check', 'specs', '--workers', '2'])],
   ['eval-prompt', () => spawnAsync([bun, 'tools/eval-prompt.ts', ...(want('oui-lint') ? ['--prompts-only'] : [])])],
   ['cycles', cyclesCheck],
   ['no-sleep', noSleepCheck],
