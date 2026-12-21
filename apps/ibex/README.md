@@ -6,7 +6,7 @@ The [released renderer](../../README.md) still uses Exact 2. This preview runs t
 
 ## Run locally
 
-[Watch the iPhone run at 2.5× speed](proof/airport.webp) · [See the native Mac chart](proof/charts.webp)
+[Watch the iPhone run at 2.5× speed](proof/airport.webp) · [See the Android map](proof/android-after.webp) · [See the native Mac chart](proof/charts.webp)
 
 Start with [repository setup](../../README.md#run-the-demo-locally). You need Git, pnpm 10.33.0 and Rust 1.100.1. The [SDK script](../../tools/ibex-sdk.ts) fetches pinned copies of [Exact](https://github.com/expo/exact/tree/5eeac16757638be21e521f48b2f6e58ae3e31743), [Ibex](https://github.com/expo/ibex/tree/2be5c37184e81e79591aa8ccfee84085c9f7bfe3) and [the OpenUI 1.3.1 fork](https://github.com/gabimoncha/openui/tree/d69d6e033cfd257fd3f96a605d61edb732737464/packages/lang-core/src/exact.ts) under `target/exact-current`. It uses esbuild 0.28.2 or installs it locally. Run one build at a time from the repository root.
 
@@ -43,6 +43,6 @@ Linux, Windows and the terminal embed the raw recordings for offline playback. T
 
 `bun run ibex test` packs the library, compiles an app against that archive, then supplies [programs and actions](../../tools/ibex-verify.ts) after compilation. The [Ibex driver](verify.rs) hands each fresh call only the previous checkpoint and the new input. The test compares every visible output field, error and newly delivered event with the existing bridge. Per-realm timings, revision counters and already delivered events are excluded.
 
-The [Contract tests](app.test.contract) also mount the results. They cover disabled controls during streaming, actions that change a field, selecting a route and stop, and emitting an assistant event once. These checks cannot verify on-screen layout, real touch handling or map tiles.
+The [Contract tests](app.test.contract) mount the results with both the iOS and Android views. They cover disabled controls during streaming, actions that change a field, selecting a route and stop, and emitting an assistant event once. The [Android regression test](android.test.contract) types a name, clears it and restores the default while the field keeps focus. These checks cannot verify on-screen layout, real touch handling or map tiles.
 
 After `bun run ibex web`, stop the local server and run `bun run test:ibex`. The [browser tests](renderer.e2e.ts) start their own server and check typing, a map marker and the chart readout. The [Linux test](linux.rs) edits a field and the [Windows test](windows.rs) clicks through an order. Both use the host's headless presenter, so they can run on a Mac without testing GTK or Win32.

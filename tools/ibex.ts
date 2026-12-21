@@ -18,18 +18,18 @@ const renderer = resolve(dir, 'node_modules/openui-exact-ibex');
 const entry = resolve(dir, 'app.contract');
 const offline = host === 'linux' || host === 'windows';
 
-async function stage(archive: string) {
+async function stage(archive: string, viewHost = host) {
   rmSync(renderer, { recursive: true, force: true });
   mkdirSync(renderer, { recursive: true });
   await $`tar -xf ${archive} -C ${renderer} --strip-components=1`;
   const manifest = await Bun.file(resolve(source, 'app.json')).json();
   if (offline) delete manifest.grants;
-  const native = ['ios', 'android', 'macos', 'web'].includes(host);
+  const native = ['ios', 'android', 'macos', 'web'].includes(viewHost);
   if (native) {
     manifest.packages = ['local/illustration'];
     cpSync(resolve(renderer, 'modules'), resolve(dir, 'modules'), { recursive: true });
   }
-  if (host === 'web') manifest.modules = ['app-sources'];
+  if (viewHost === 'web') manifest.modules = ['app-sources'];
   await Bun.write(resolve(dir, 'app.json'), JSON.stringify(manifest, null, 2));
   let script = (await Bun.file(resolve(source, 'app.ts')).text()).replace(
     '../../packages/openui-exact-ibex/runtime.ts',
@@ -56,11 +56,11 @@ export const program: TypeScriptSources['program'] = (name, _run, part) => {
   await Bun.write(resolve(dir, 'app.ts'), script);
   await Bun.write(
     entry,
-    contract + '\n' + (await Bun.file(resolve(renderer, host + (native ? '-native' : '') + '.contract')).text()),
+    contract + '\n' + (await Bun.file(resolve(renderer, viewHost + (native ? '-native' : '') + '.contract')).text()),
   );
 }
 
-async function test() {
+async function test(viewHost = host) {
   const answers: string[] = [];
   if (!offline)
     for (const show of recordings()) {
@@ -70,6 +70,7 @@ async function test() {
         );
     }
   let tests = await Bun.file(resolve(source, 'app.test.contract')).text();
+  if (viewHost === 'android') tests += '\n' + (await Bun.file(resolve(source, 'android.test.contract')).text());
   // A correct JS result can still fail when the presenter evaluates a
   // binding. Mount every other complete recording through the actual view.
   for (const show of recordings()) {
@@ -87,6 +88,7 @@ test "Mount ${show.name}":
 `;
   }
   await Bun.write(resolve(dir, 'app.test.contract'), answers.join('\n') + '\n\n' + tests);
+  console.log(`Testing ${viewHost} Contract views`);
   await $`${bin}/exact test`.cwd(dir);
 }
 
@@ -103,6 +105,8 @@ else if (target === 'terminal') {
   if (target === 'test') {
     await verify(archive);
     await test();
+    await stage(archive, 'android');
+    await test('android');
   } else if (host === 'web') {
     rmSync(resolve(root, 'web-site'), { recursive: true, force: true });
     await $`${bin}/exact --static-web build . --out ${root}/web-site`.cwd(dir);

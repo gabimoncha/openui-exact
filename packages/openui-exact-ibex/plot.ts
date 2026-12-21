@@ -54,6 +54,7 @@ export function plot(c: ChartProps): string {
     groups,
     shapes,
     parts,
+    pointLabels: c.points.map((point) => point.label),
     active: [],
     tracks: [],
     playing: false,

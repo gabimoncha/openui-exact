@@ -64,6 +64,7 @@ internal class Drawing(
     val box: RectF,
     val layers: List<Layer>,
     val parts: List<String>,
+    val pointLabels: List<String>,
     val active: Set<String>,
     val tracks: List<Track?>,
     val playing: Boolean,
@@ -173,6 +174,7 @@ internal class Drawing(
                 box = box,
                 layers = layers,
                 parts = strings(root.optJSONArray("parts"), layers.size),
+                pointLabels = strings(root.optJSONArray("pointLabels"), MAX_LAYERS),
                 active = strings(root.optJSONArray("active"), 256).filter { it.isNotEmpty() }.toSet(),
                 tracks = tracks,
                 playing = root.optBoolean("playing", false) && tracks.any { it != null },
@@ -213,6 +215,7 @@ internal class DrawingView(context: Context, private val picked: (String) -> Uni
         items = { layerTargets() },
         selected = { drawing?.active?.contains(it) == true },
         activate = { label -> picked(label) },
+        describe = { key -> key.toIntOrNull()?.let { drawing?.pointLabels?.getOrNull(it) } ?: key },
     )
 
     init {

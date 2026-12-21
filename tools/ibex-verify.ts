@@ -201,6 +201,10 @@ export async function check(request:string) {
             const scene = JSON.parse(payload!);
             assert.ok(scene.shapes.length > 0);
             assert.equal(scene.layers.length, scene.parts.length);
+            assert.deepEqual(
+              scene.pointLabels,
+              row.points.map((point) => point.label),
+            );
           }
         }
         assertValidView(actual);

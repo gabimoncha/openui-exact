@@ -1,6 +1,24 @@
-// The Windows preview admits only view, text, scroll and button nodes.
-// Preserve the nested layout and action IDs, and show read-only values
-// for inputs which require the host's permanent single-field editor.
+// Android ignores the iOS filled/bordered configurations. Keep the existing
+// button actions and draw the selected state with a contrasting surface.
+function androidViews(source: string) {
+  return source
+    .replaceAll('padding=l.padding', 'box-sizing="border-box" padding=l.padding')
+    .replaceAll(
+      'height=max(120, min(400, s.height))',
+      'height=(s.cssHeight == "" ? "auto" : s.cssHeight), aspect-ratio=(s.width / max(1, s.height))',
+    )
+    .replace(/^( +)buttonStyle=\((.+) \? "filled" : "bordered"\)$/gm, (_, indent: string, selected: string) =>
+      [
+        'appearance="none" box-sizing="border-box" border-radius=14 padding="10px 14px"',
+        'align-items="center" justify-content="center"',
+        `background-color=(${selected} ? "AccentColor" : "-exact-tertiary-fill")`,
+        `color=(${selected} ? "AccentColorText" : "-exact-label")`,
+      ]
+        .map((line) => indent + line)
+        .join('\n'),
+    );
+}
+
 export function portable(source: string, host: string) {
   // Exact rejects an entire transaction if even one body label has
   // aria-level=0. Only headings carry a level.
@@ -28,15 +46,21 @@ export function portable(source: string, host: string) {
   // Keep the displayed value in the input's own synchronous event turn.
   // Otherwise the old reply overwrites the new value and moves the caret
   // backwards while the next source call is in flight.
-  source = source.replace(
-    /component (?:DefaultInput|DefaultTextArea|FixturesInput)View[\s\S]*?(?=\n\/\/ components\/)/g,
-    (block) =>
-      block
-        .replace('  state touched = false', '  state touched = false\n  state typing = false\n  state localValue = ""')
-        .replace('    edit(id, value)', '    typing = true\n    localValue = value\n    edit(id, value)')
-        .replace('  action left\n', '  action left\n    typing = false\n')
-        .replace('value=f.value', 'value=(typing ? localValue : f.value)'),
-  );
+  // Android's EditText can stay focused after a button press, so it
+  // needs the reply's value on reset even before a blur event.
+  if (host !== 'android')
+    source = source.replace(
+      /component (?:DefaultInput|DefaultTextArea|FixturesInput)View[\s\S]*?(?=\n\/\/ components\/)/g,
+      (block) =>
+        block
+          .replace(
+            '  state touched = false',
+            '  state touched = false\n  state typing = false\n  state localValue = ""',
+          )
+          .replace('    edit(id, value)', '    typing = true\n    localValue = value\n    edit(id, value)')
+          .replace('  action left\n', '  action left\n    typing = false\n')
+          .replace('value=f.value', 'value=(typing ? localValue : f.value)'),
+    );
   if (host === 'ios' || host === 'android' || host === 'macos') {
     // Let adjacent stacks fill their own line at phone widths. Controls
     // within a stack can still sit beside one another.
@@ -61,6 +85,7 @@ export function portable(source: string, host: string) {
           .replace('flex=(f.block ? 1 : 0)', 'flex-grow=(f.block ? 1 : 0)'),
       );
   }
+  if (host === 'android') return androidViews(source);
   // Linux links copyText through a provider which excludes the JS worker.
   if (host !== 'windows' && host !== 'linux') return source;
   const lines = source.split('\n');

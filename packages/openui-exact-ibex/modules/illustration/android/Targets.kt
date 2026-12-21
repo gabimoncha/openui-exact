@@ -21,6 +21,7 @@ internal class VirtualTargets(
     private val items: () -> List<Pair<String, RectF>>,
     private val selected: (String) -> Boolean,
     private val activate: (String) -> Unit,
+    private val describe: (String) -> String = { it },
 ) {
     private var cached: List<Pair<String, RectF>>? = null
     private var focused = INVALID
@@ -45,7 +46,7 @@ internal class VirtualTargets(
         event.setSource(host, id)
         event.packageName = host.context.packageName
         event.className = Button::class.java.name
-        list().getOrNull(id)?.let { event.text.add(it.first) }
+        list().getOrNull(id)?.let { event.text.add(describe(it.first)) }
         host.parent?.requestSendAccessibilityEvent(host, event)
     }
 
@@ -79,7 +80,7 @@ internal class VirtualTargets(
             info.setParent(host)
             info.packageName = host.context.packageName
             info.className = Button::class.java.name
-            info.text = label
+            info.text = describe(label)
             info.isEnabled = true
             info.isClickable = true
             info.isFocusable = true
