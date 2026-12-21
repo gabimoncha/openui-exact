@@ -1,0 +1,42 @@
+fn title(name: string) -> string = match name {
+  case "airport" => "Route to JFK",
+  case "race" => "Pit stop strategy",
+  case "orbit" => "Spacecraft controls",
+  case "rename" => "Name a project",
+  case "order" => "Update an order",
+  case "form" => "Contact form",
+  case "festival" => "Festival lineup",
+  case "dashboard" => "Dashboard",
+  case "charts" => "Charts",
+  case "table" => "Data table",
+  case "gallery" => "Component gallery",
+  case "travel" => "Travel planner",
+  case "showcase" => "Renderer overview",
+  case "showcase-map" => "Route examples",
+  case "showcase-npm" => "Package details",
+  case "custom" => "Your OpenUI program",
+  case _ => name
+}
+
+component Demo:
+  state name = ""
+  state run = 0
+  action load(choice: string):
+    name = choice
+    run = run + 1
+  view:
+    main width="100%" height="100%" background-color="-exact-background" color="-exact-label":
+      scroll width="100%" height="100%":
+        column width="100%" max-width="52rem" align-self="center" padding=18 gap=16 box-sizing="border-box":
+          if name == "":
+            column gap=6:
+              text "OpenUI" font-size=32 font-weight=800
+              text "Choose a reply to stream and interact with." font-size=16 color="-exact-secondary-label"
+            for item in ["airport","race","orbit","rename","order","form","festival","charts","dashboard","table","gallery","travel","showcase","showcase-map","showcase-npm"] key=item:
+              button title(item) min-height=46 press=load(item) testId=`demo-${item}`
+          else:
+            row align-items="center" gap=12:
+              button "Back" press=load("") testId="back"
+              text title(name) flex=1 font-weight=700
+              button "Replay" press=load(name) testId="replay"
+          OpenUIStream(endpoint=(name == "" ? "" : `http://127.0.0.1:4362/reply/${name}?run=${run}`), message=name, library=(name == "order" ? "fixtures" : "default"))

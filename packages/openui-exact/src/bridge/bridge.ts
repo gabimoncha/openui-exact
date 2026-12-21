@@ -273,6 +273,11 @@ export function streamingSchema(library: OpenUILibrary): OpenUILibrary['spec']['
 }
 
 export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
+  return openSession(options).bridge;
+}
+
+/** Internal access for hosts which recreate the JS realm on every source call. */
+export function openSession(options: BridgeOptions) {
   const { library } = options;
   let lenient: OpenUILibrary['spec']['schema'] | undefined;
   let complete: ReturnType<typeof createParser> | undefined;
@@ -912,5 +917,5 @@ export function createOpenUIBridge(options: BridgeOptions): OpenUIBridge {
       openuiAct: ([message, node, kind, value]) => bridge.act(message, node, kind === 'edit' ? 'edit' : 'press', value),
     },
   };
-  return bridge;
+  return { bridge, session };
 }

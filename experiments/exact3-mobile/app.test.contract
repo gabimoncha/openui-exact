@@ -1,0 +1,40 @@
+test "The title arrives before the controls and a confirmed pair starts over cleanly":
+  tap "ask-space"
+  clock data
+  clock +240
+  clock data
+  expect text "film" == "Echo Nine"
+  expect tree has "streaming"
+  expect tree missing "seat-B4"
+  clock +240
+  clock data
+  expect tree missing "seat-B4"
+  clock +240
+  clock data
+  expect tree has "seat-B4"
+  tap "seat-B4"
+  clock data
+  tap "seat-B5"
+  clock data
+  tap "reserve"
+  expect text "price" == "$48"
+  tap "confirm"
+  expect text "stage" == "Your demo ticket"
+  tap "again"
+  expect tree has "ask-space"
+  expect state active == []
+
+test "Changing films drops an outstanding reply":
+  before data
+  tap "ask-space"
+  tap "change"
+  tap "ask-comedy"
+  clock data
+  clock +240
+  clock data
+  expect text "film" == "Plus Two"
+  expect tree missing "seat-B4"
+  tap "change"
+  clock +960
+  expect tree has "ask-space"
+  expect tree missing "film"

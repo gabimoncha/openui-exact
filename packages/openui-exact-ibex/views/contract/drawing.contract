@@ -1,0 +1,158 @@
+// Drawings, on every host: no Exact 3 host draws an SVG from data (the native
+// hosts take no viewBox, loop, transform or text from state, and the web binds
+// no program colour, opacity or transform), so a program's Svg, Motion,
+// InteractiveSvg and Map draw as the rows of box-drawing text the Svg adapter
+// rasterised (`SvgProps.ascii`), as in a terminal, with the label, part and
+// marker buttons of the Exact 2 views.
+
+component AsciiDrawing:
+  props:
+    n: UINode
+    rows: string[]
+    playing: bool
+  view:
+    column testId=n.testId
+      aria-label=(n.label == "" ? "Drawing" : n.label)
+      align-self="flex-start"
+      max-width="100%"
+      overflow-x="hidden"
+      padding=8
+      border-radius=8
+      background-color="-exact-secondary-background"
+      for line, i in rows key=i:
+        text line white-space="pre"
+          flex-shrink=0
+          font-family="monospace"
+          font="-exact-caption1"
+          line-height=1.1
+          aria-hidden=true
+      if n.label != "":
+        text n.label font="-exact-footnote" color="-exact-secondary-label"
+      if playing:
+        text "Animated on other devices" font="-exact-caption1" color="-exact-secondary-label"
+
+component DefaultSvgView:
+  props:
+    n: UINode
+    ui: OpenUIView
+  view:
+    match ui.svg.at(n.props):
+      case some(s):
+        AsciiDrawing(n=n, rows=s.ascii, playing=false)
+      case none:
+        text n.label testId=n.testId
+
+component DefaultMotionView:
+  props:
+    n: UINode
+    ui: OpenUIView
+  view:
+    match ui.svg.at(n.props):
+      case some(s):
+        AsciiDrawing(n=n, rows=s.ascii, playing=(s.tracks.length > 0))
+      case none:
+        text n.label testId=n.testId
+
+component DefaultInteractiveSvgView:
+  props:
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  action pick(label: string):
+    if !n.disabled && label != "":
+      edit(n.id, label)
+  view:
+    match ui.svg.at(n.props):
+      case some(s):
+        column gap=8:
+          AsciiDrawing(n=n, rows=s.ascii, playing=false)
+          row gap=8 flex-wrap="wrap" justify-content="center":
+            for layer, i in s.layers key=layer.id:
+              match s.parts.at(i):
+                case some(label):
+                  if label != "":
+                    button testId=`${n.testId}/part-${i}`
+                      disabled=n.disabled
+                      min-height=48
+                      buttonStyle=(s.active.includes(label) ? "filled" : "bordered")
+                      aria-pressed=s.active.includes(label)
+                      press=pick(label)
+                      text label
+                case none:
+                  view
+      case none:
+        text n.label testId=n.testId
+
+// The route at the drawing's size, or zoomed in, a quarter of its detailed
+// rows, which the arrows move over.
+component DefaultMapView:
+  props:
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  state detail = false
+  state x = 0
+  state y = 0
+  action select(label: string):
+    if !n.disabled && label != "":
+      edit(n.id, label)
+  action camera(op: string, s: SvgProps):
+    detail = op == "in"
+    let pins = s.targets.filter(m => m.label == s.selected)
+    x = max(0, min(72, round(sum(pins.map(m => m.u)) * 144) - 36))
+    y = max(0, min(s.detail.length / 2, round(sum(pins.map(m => m.v)) * s.detail.length - s.detail.length / 4)))
+  action move(dx: number, dy: number, rows: number):
+    x = max(0, min(72, x + dx))
+    y = max(0, min(rows / 2, y + dy))
+  view:
+    match ui.svg.at(n.props):
+      case some(s):
+        column testId=n.testId width="100%" gap=8:
+          if ui.streaming || s.geography == "":
+            text (ui.streaming ? "Loading route…" : "No valid map coordinates") padding=16
+          else:
+            column testId=`${n.testId}/viewport`
+              aria-label="Route diagram"
+              overflow-x="hidden"
+              padding=8
+              border-radius=16
+              background-color="-exact-secondary-background"
+              if detail:
+                for line, i in s.detail.slice(y, y + s.detail.length / 2) key=i:
+                  text line.slice(x, x + 72) white-space="pre" flex-shrink=0 font-family="monospace" font="-exact-caption1"
+              else:
+                for line, i in s.ascii key=i:
+                  text line white-space="pre" flex-shrink=0 font-family="monospace" font="-exact-caption1"
+          row gap=6 flex-wrap="wrap":
+            for op in ["out", "fit", "in"] key=op:
+              button testId=`${n.testId}/${op}`
+                aria-label=(op == "fit" ? "Fit route" : `Zoom ${op}`)
+                min-height=44
+                min-width=44
+                disabled=(ui.streaming || s.geography == "")
+                press=camera(op, s)
+                text (op == "fit" ? "Fit" : op == "out" ? "−" : "+")
+            if detail:
+              button testId=`${n.testId}/left` min-height=44 aria-label="Left" disabled=(x == 0) press=move(-18, 0, s.detail.length):
+                text "←"
+              button testId=`${n.testId}/right` min-height=44 aria-label="Right" disabled=(x == 72) press=move(18, 0, s.detail.length):
+                text "→"
+              button testId=`${n.testId}/up` min-height=44 aria-label="Up" disabled=(y == 0) press=move(0, -4, s.detail.length):
+                text "↑"
+              button testId=`${n.testId}/down`
+                min-height=44
+                aria-label="Down"
+                disabled=(y >= s.detail.length / 2)
+                press=move(0, 4, s.detail.length)
+                text "↓"
+          row gap=6 flex-wrap="wrap" max-width="100%":
+            for m, i in s.targets key=m.label:
+              button testId=`${n.testId}/marker-${i}`
+                min-height=44
+                disabled=n.disabled
+                aria-pressed=(m.label == s.selected)
+                buttonStyle=(m.label == s.selected ? "filled" : "bordered")
+                press=select(m.label)
+                text m.label
+      case none:
+        text n.label testId=n.testId

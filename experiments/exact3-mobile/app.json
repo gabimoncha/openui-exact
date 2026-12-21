@@ -1,0 +1,9 @@
+{
+  "name": "Movie Night",
+  "app": { "id": "dev.openui.exact3.movie", "name": "Movie Night" },
+  "host": {
+    "ios": { "minimumOS": "17.0", "deviceFamily": ["iphone", "ipad"] },
+    "android": {}
+  },
+  "deploy": { "store": { "ios": "0", "android": "0" } }
+}

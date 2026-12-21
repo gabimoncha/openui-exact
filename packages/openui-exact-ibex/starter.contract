@@ -1,0 +1,10 @@
+component App:
+  state run = 1
+  action replay:
+    run = run + 1
+  view:
+    main width="100%" height="100%":
+      scroll width="100%" height="100%":
+        column width="100%" max-width="42rem" align-self="center" padding=20 gap=12 box-sizing="border-box":
+          button "Replay" press=replay testId="replay"
+          OpenUIStream(endpoint=`http://127.0.0.1:4362/reply?run=${run}`, message="project")

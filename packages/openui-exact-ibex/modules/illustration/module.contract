@@ -1,0 +1,9 @@
+module:
+  view openui-drawing:
+    prop payload: string
+    event picked(value: string)
+  view openui-map:
+    prop geography: string
+    prop selected: string
+    prop command: string
+    event picked(value: string)

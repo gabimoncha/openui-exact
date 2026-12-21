@@ -24,6 +24,21 @@ function stream(lines: string[], signal: AbortSignal) {
   });
 }
 
+function recommendation(lines: string[], part: string | null, signal: AbortSignal) {
+  // Exact's native Ibex hosts can read JSON resources but cannot subscribe
+  // to SSE. Send growing prefixes of the same program, never parsed views.
+  if (part !== null) {
+    if (!/^[012]$/.test(part)) return Response.json('invalid', { status: 400 });
+    const done = part === '2';
+    const end = done ? lines.length : part === '0' ? 2 : 4;
+    const text = lines.slice(0, end).join('\n') + '\n';
+    return Response.json({ text, done }, { headers: { 'cache-control': 'no-store' } });
+  }
+  return new Response(stream(lines, signal), {
+    headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' },
+  });
+}
+
 /** One local screening per film, dated tomorrow when the demo starts. */
 export function boxOffice(now = Date.now) {
   const day = new Date(now());
@@ -100,9 +115,7 @@ export function boxOffice(now = Date.now) {
       const film = mood.safeParse(url.searchParams.get('mood'));
       if (!film.success) return Response.json('invalid', { status: 400 });
       const lines = program(film.data, date, busy(films[film.data].screen));
-      return new Response(stream(lines, request.signal), {
-        headers: { 'content-type': 'text/event-stream', 'cache-control': 'no-store' },
-      });
+      return recommendation(lines, url.searchParams.get('part'), request.signal);
     }
     return new Response(null, { status: 404 });
   };

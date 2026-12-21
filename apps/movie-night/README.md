@@ -38,6 +38,8 @@ bun run movie -- phone ios --watchos --no-install
 
 Only the native iPhone app syncs with Apple Watch.
 
+To choose seats and confirm a demo ticket on one phone, try the [expo/exact and Ibex experiment](../../experiments/exact3-mobile/README.md). It reads current availability from the local box office and needs no TV.
+
 ## What runs where
 
 The [local box office](../server/movie.ts) matches a preset request to a fictional film and [generates OpenUI Lang](../server/movie-program.ts) using current seat availability. There is no model request or payment. The [screen](screen/app.contract) uses the normal renderer and its `InteractiveSvg` bindings. The server verifies each pair and owns the price.

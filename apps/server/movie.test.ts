@@ -19,7 +19,9 @@ function cinema() {
     );
   const hold = (seats: string, film = 'space') => post({ action: 'hold', mood: film, seats });
   const show = () => request(new Request(origin + '/recommend?mood=space'));
+  const part = (index: number) => request(new Request(origin + '/recommend?mood=space&part=' + index));
   return {
+    part,
     post,
     hold,
     show,
@@ -29,8 +31,20 @@ function cinema() {
   };
 }
 
+test('native pulls follow current inventory, including held seats and sold-out shows', async () => {
+  const { part, hold } = cinema();
+  expect((await part(3)).status).toBe(400);
+  const read = async () => (await (await part(2)).json()) as { text: string };
+  expect((await read()).text).toContain('seatB4 =');
+  await hold('B4 B5');
+  expect((await read()).text).not.toContain('seatB4 =');
+  await hold('A2 A3');
+  await hold('D6 D7');
+  expect((await read()).text).toContain('No pairs left');
+});
+
 test('the actual SSE recommendation draws incrementally and a remote selection survives the handoff', async () => {
-  const { post, show, hold, advance } = cinema();
+  const { post, show, hold, advance, part } = cinema();
   const response = await show();
   expect(response.headers.get('content-type')).toBe('text/event-stream');
   const bridge = createOpenUIBridge({ library: defaultLibrary, verify: true });
@@ -51,6 +65,16 @@ test('the actual SSE recommendation draws incrementally and a remote selection s
     }
   }
   expect(disabled && done).toBe(true);
+  for (const index of [0, 1, 2]) {
+    const text =
+      index === 2
+        ? source
+        : source
+            .split('\n')
+            .slice(0, index === 0 ? 2 : 4)
+            .join('\n') + '\n';
+    expect(await (await part(index)).json()).toEqual({ text, done: index === 2 });
+  }
   expect(view().nodes[1]?.label).toBe('Echo Nine');
   for (const seat of ['B4', 'B5', 'A2']) expect((await bridge.act('show', 'root/plan', 'edit', seat)).ok).toBe(true);
   expect(view().svg[0]?.active).toEqual(['B4', 'B5']);

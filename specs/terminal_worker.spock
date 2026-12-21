@@ -444,12 +444,15 @@ model worker_safe {
     deadlock = false;
 }
 
+// The first four counterexamples stop exploration before the progress check
+// can run. Check progress on worker_safe and the dedicated stall model.
 // Negative test 1: falling through on cache == None while answered < sent caches a stale view.
 model bug_empty_cache_decodes_stale {
     ..worker_safe;
     const MAX_ACTIONS = 2;
     const MAX_SEEN = 4;
     const BUG_EMPTY_CACHE_FALLS_THROUGH = true;
+    properties = [];
     expect = invariant(State::no_stale_view_in_flight);
 }
 
@@ -459,6 +462,7 @@ model bug_populated_cache_overwrites_stale {
     const MAX_ACTIONS = 2;
     const MAX_SEEN = 4;
     const BUG_POPULATED_CACHE_ADVANCES = true;
+    properties = [];
     expect = invariant(State::no_stale_view_in_flight);
 }
 
@@ -468,6 +472,7 @@ model bug_fail_overwrites_reason {
     const MAX_ACTIONS = 2;
     const MAX_SEEN = 4;
     const BUG_FAIL_OVERWRITES = true;
+    properties = [];
     expect = step_property(State::failed_is_sticky);
 }
 
@@ -477,6 +482,7 @@ model bug_closing_becomes_failed {
     const MAX_ACTIONS = 2;
     const MAX_SEEN = 4;
     const BUG_CLOSING_ALLOWS_FAIL = true;
+    properties = [];
     expect = step_property(State::closing_is_sticky);
 }
 

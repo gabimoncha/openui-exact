@@ -1,0 +1,15 @@
+// An Android button can update the binding without blurring EditText.
+test "A focused project field follows Clear and Use the default":
+  tap "demo-rename"
+  clock data
+  clock +1200
+  clock data
+  type "rename:nameField" "Motion"
+  clock data
+  expect text "rename:nameField" == "Motion"
+  tap "rename:clear"
+  clock data
+  expect text "rename:nameField" == ""
+  tap "rename:useDefault"
+  clock data
+  expect text "rename:nameField" == "Atlas"

@@ -1,0 +1,6 @@
+module:
+  view openui-feed:
+    prop endpoint: string
+    event partial(value: string)
+    event complete(value: string)
+    event problem()

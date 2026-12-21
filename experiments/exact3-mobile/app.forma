@@ -1,0 +1,16 @@
+forma moonlight
+
+theme
+  night = #151226  scheme=fixed
+  paper = #fff1d6  scheme=fixed
+  ink = #211a37  scheme=fixed
+  lounge = #30294b  scheme=fixed
+  iris = #d4c7ff  scheme=fixed
+  marquee = #ffce6b  scheme=fixed
+  ticketInk = #604871  scheme=fixed
+  faint = #bfb9d8  scheme=fixed
+  free = #ece6ff  scheme=fixed
+  freeEdge = #9890c1  scheme=fixed
+  pickedEdge = #c6772f  scheme=fixed
+  sold = #46405f  scheme=fixed
+  soldEdge = #302b47  scheme=fixed

@@ -1,0 +1,7 @@
+component Conformance:
+  state schema = ""
+  state root = ""
+  state steps = ""
+  resource report = conform(schema, root, steps) when steps != "" as shape string else empty()
+  view:
+    text report testId="report"

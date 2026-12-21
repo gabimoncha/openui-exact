@@ -1,0 +1,44 @@
+test "The rendered action updates the field and the clear action resets it":
+  tap "demo-rename"
+  clock data
+  clock +1200
+  clock data
+  expect tree has "rename:nameField"
+  tap "rename:useDefault"
+  clock data
+  expect text "rename:nameField" == "Atlas"
+  tap "rename:clear"
+  clock data
+  expect text "rename:nameField" == ""
+
+test "Partial replies stay disabled and a host event is sent once":
+  tap "demo-order"
+  clock data
+  clock +940
+  clock data
+  expect tree has "streaming"
+  expect disabled "order:pick"
+  clock +300
+  clock data
+  expect enabled "order:pick"
+  tap "order:pick"
+  clock data
+  expect text "order:order.0" == "b"
+  tap "order:save"
+  clock data
+  expect text "event-1" == "Save order"
+  tap "order:pick"
+  clock data
+  expect tree missing "event-1"
+
+test "A map marker updates the selected stop":
+  tap "demo-airport"
+  clock data
+  clock +1200
+  clock data
+  tap "airport:route/Train"
+  clock data
+  expect text "airport:arrival.1" == "5:50 pm"
+  tap "airport:trip/marker-1"
+  clock data
+  expect text "airport:note" == "Jamaica · Change for the AirTrain"

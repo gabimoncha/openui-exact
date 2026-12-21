@@ -1,0 +1,9 @@
+  // A deterministic replacement for the network reader on offline hosts.
+  state part = 0
+  resource packet = program(message, endpoint, (owner == endpoint ? part : 0)) when endpoint != "" && (owner != endpoint || !done) as shape Packet else empty()
+  action advance:
+    if !pending(packet) && !pending(answer) && packet.text != "":
+      part = owner == endpoint ? part + 1 : 1
+      updateReply(packet.text, packet.done)
+  task receiveOffline when endpoint != "" && (owner != endpoint || !done) && !failed(packet):
+    every(180, advance)

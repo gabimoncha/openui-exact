@@ -1,0 +1,10 @@
+{
+  "name": "OpenUI",
+  "grants": ["clipboard.write"],
+  "app": { "id": "dev.openui.exact3.renderer", "name": "OpenUI" },
+  "host": {
+    "ios": { "minimumOS": "17.0", "deviceFamily": ["iphone", "ipad"] },
+    "android": {},
+    "macos": { "window": { "width": 860, "height": 800 } }
+  }
+}

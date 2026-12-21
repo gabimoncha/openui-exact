@@ -1,0 +1,112 @@
+component NativePlot:
+  props:
+    n: UINode
+    c: ChartProps
+    active: number
+    pick: action
+  action point(value: string):
+    match parseNumber(value):
+      case some(index):
+        if index >= 0 && index < c.points.length:
+          pick(index)
+      case none:
+        pick(active)
+  view:
+    if c.plot == "":
+      PortablePlot(n=n, c=c, active=active, pick=pick)
+    else:
+      column gap=8 width="100%":
+        openui-drawing(payload=c.plot, picked=point, testId=`${n.testId}/plot`, aria-label=c.summary, width="100%", height=(c.kind == "pie" || c.kind == "donut" ? 208 : c.height))
+        ChartLegend(c=c)
+
+component DefaultSvgView:
+  props:
+    n: UINode
+    ui: OpenUIView
+  view:
+    match ui.svg.at(n.props):
+      case some(s):
+        openui-drawing(payload=s.payload, testId=n.testId, aria-label=n.label, width="100%", height=max(120, min(400, s.height)))
+      case none:
+        text n.label testId=n.testId
+
+component DefaultMotionView:
+  props:
+    n: UINode
+    ui: OpenUIView
+  view:
+    DefaultSvgView(n=n, ui=ui)
+
+component DefaultInteractiveSvgView:
+  props:
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  action pick(label: string):
+    if !n.disabled && label != "":
+      edit(n.id, label)
+  view:
+    match ui.svg.at(n.props):
+      case some(s):
+        column gap=8:
+          openui-drawing(payload=s.payload, picked=pick, testId=n.testId, aria-label=n.label, width="100%", height=max(120, min(400, s.height)))
+          row gap=8 flex-wrap="wrap" justify-content="center":
+            for label, i in s.parts key=i:
+              if label != "":
+                button testId=`${n.testId}/part-${i}`
+                  disabled=n.disabled
+                  min-height=48
+                  buttonStyle=(s.active.includes(label) ? "filled" : "bordered")
+                  aria-pressed=s.active.includes(label)
+                  press=pick(label)
+                  text label
+      case none:
+        text n.label testId=n.testId
+
+component DefaultMapView:
+  props:
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  state move = 0
+  state camera = ""
+  action pick(label: string):
+    if !n.disabled && label != "":
+      edit(n.id, label)
+  action zoom(op: string):
+    let next = move + 1
+    move = next
+    camera = `${op}:${next}`
+  view:
+    match ui.svg.at(n.props):
+      case some(s):
+        column testId=n.testId gap=8 width="100%":
+          if s.geography == "" || ui.streaming:
+            text "Loading route…" height=300
+          else:
+            openui-map(
+              testId=`${n.testId}/viewport`, width="100%", height=300,
+              geography=s.geography, selected=s.selected, command=camera,
+              aria-label="Interactive route map", picked=pick
+            )
+          row gap=8 flex-wrap="wrap" justify-content="space-between":
+            row gap=6:
+              for op in ["out", "fit", "in"] key=op:
+                button testId=`${n.testId}/${op}`
+                  min-height=44
+                  min-width=44
+                  aria-label=(op == "fit" ? "Fit route" : `Zoom ${op}`)
+                  press=zoom(op)
+                  disabled=ui.streaming
+                  text (op == "fit" ? "Fit" : op == "in" ? "+" : "−")
+            row gap=6 flex-wrap="wrap":
+              for m, i in s.targets key=m.label:
+                button testId=`${n.testId}/marker-${i}`
+                  disabled=n.disabled
+                  min-height=44
+                  aria-pressed=(m.label == s.selected)
+                  buttonStyle=(m.label == s.selected ? "filled" : "bordered")
+                  press=pick(m.label)
+                  text m.label
+      case none:
+        text n.label testId=n.testId
