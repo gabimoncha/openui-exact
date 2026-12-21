@@ -23,6 +23,8 @@
     "ibex.e2e.config.ts",
     "apps/ibex/terminal/app.ts",
     "packages/openui-exact-ibex/modules/illustration/web/index.mjs",
+    "packages/openui-exact-ibex/modules/feed/web/index.mjs",
+    "packages/openui-exact-ibex/prepare.mjs",
     "apps/ibex/server.ts",
     "tools/ibex.ts",
     "packages/openui-exact-ibex/runtime.ts",

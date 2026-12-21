@@ -6,15 +6,15 @@ test "The rendered action updates the field and the clear action resets it":
   expect tree has "rename:nameField"
   tap "rename:useDefault"
   clock data
-  expect state page.ui.form.0.value == "Atlas"
+  expect text "rename:nameField" == "Atlas"
   tap "rename:clear"
   clock data
-  expect state page.ui.form.0.value == ""
+  expect text "rename:nameField" == ""
 
 test "Partial replies stay disabled and a host event is sent once":
   tap "demo-order"
   clock data
-  clock +900
+  clock +940
   clock data
   expect tree has "streaming"
   expect disabled "order:pick"
@@ -38,7 +38,7 @@ test "A map marker updates the selected stop":
   clock data
   tap "airport:route/Train"
   clock data
-  expect state page.ui.form.0.value == "Train"
+  expect text "airport:arrival.1" == "5:50 pm"
   tap "airport:trip/marker-1"
   clock data
-  expect state page.ui.svg.0.selected == "Jamaica"
+  expect text "airport:note" == "Jamaica · Change for the AirTrain"

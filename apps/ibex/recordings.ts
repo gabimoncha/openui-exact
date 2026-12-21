@@ -19,8 +19,7 @@ export function recordings() {
     });
 }
 
-// Preserve original token boundaries while coalescing for hosts that pull
-// successive text prefixes over HTTP. The last part is always complete.
+// Deterministic prefixes for the offline equivalence checks.
 export function packet(show: ReturnType<typeof recordings>[number], part: number) {
   const count = show.chunks.length;
   const end = Math.min(count, Math.ceil((count * (part + 1)) / 6));

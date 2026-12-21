@@ -51,17 +51,21 @@ fn journey(plan: Plan, app: Renderer) -> Result<(), String> {
         let (x, y) = (rect.x + 9, rect.y + 9);
         display.dispatch(Down(x, y), |f, _| Ok(f))?;
         display.dispatch(Up(x, y), |f, _| Ok(f))?;
-        for phase in 0..7 {
+        // Drive the recording and the renderer's independent frame timer.
+        for phase in 0..=120 {
             while display.host.unanswered() != 0 {
                 events
                     .recv_timeout(Duration::from_secs(8))
                     .map_err(|e| e.to_string())?;
                 display.dispatch(Tick, |f, _| Ok(f))?;
             }
-            if id != "demo-order" || phase == 6 {
+            if display.host.find("streaming").is_none() {
                 break;
             }
-            clock.set(clock.get() + 180.0);
+            if phase == 120 {
+                return Err("reply did not finish in 2 seconds".into());
+            }
+            clock.set(clock.get() + 17.0);
             display.host.wake(clock.get())?;
             display.dispatch(Tick, |f, _| Ok(f))?;
         }

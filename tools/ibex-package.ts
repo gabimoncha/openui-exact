@@ -20,12 +20,25 @@ export async function makePackage() {
       {
         name,
         version: '0.1.0-preview.1',
+        bin: { 'openui-exact-ibex': './prepare.mjs' },
         type: 'module',
         license: 'SEE LICENSE IN LICENSE',
         main: './index.mjs',
         types: './index.d.ts',
         exports: { '.': { types: './index.d.ts', import: './index.mjs' } },
-        files: ['modules', 'openui-assets', 'index.mjs', 'index.d.ts', 'schema.d.ts', '*.contract', 'OPENUI-LICENSE'],
+        files: [
+          'modules',
+          'openui-assets',
+          'index.mjs',
+          'index.d.ts',
+          'schema.d.ts',
+          '*.contract',
+          'OPENUI-LICENSE',
+          'prepare.mjs',
+          'serve.mjs',
+          'starter.json',
+          'starter.ts',
+        ],
       },
       null,
       2,
@@ -44,6 +57,19 @@ export async function makePackage() {
     root,
   );
   await Bun.write(resolve(pkg, 'terminal.contract'), terminalViews());
+  for (const file of ['stream.contract', 'starter.contract', 'prepare.mjs', 'serve.mjs'])
+    copyFileSync(resolve(PACKAGE, '../openui-exact-ibex', file), resolve(pkg, file));
+  const demo = resolve(PACKAGE, '../../apps/ibex');
+  const manifest = await Bun.file(resolve(demo, 'app.json')).json();
+  manifest.app.id = 'dev.openui.exact3.starter';
+  await Bun.write(resolve(pkg, 'starter.json'), JSON.stringify(manifest, null, 2));
+  const source = await Bun.file(resolve(demo, 'app.ts')).text();
+  await Bun.write(
+    resolve(pkg, 'starter.ts'),
+    source
+      .replace('../../packages/openui-exact-ibex/runtime.ts', 'openui-exact-ibex')
+      .replaceAll('renderOpenUI', 'renderNativeOpenUI'),
+  );
   cpSync(resolve(PACKAGE, '../openui-exact-ibex/modules'), resolve(pkg, 'modules'), { recursive: true });
   const web = 'modules/illustration/web/index.mjs';
   // The static web publisher requires the complete JS graph. Keep the

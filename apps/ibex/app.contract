@@ -1,9 +1,3 @@
-type Packet = { library: string, text: string, done: bool }
-type Reply = { ui: OpenUIView, checkpoint: string, ack: OpenUIAck }
-
-source program(name: string, run: number, part: number) -> Packet:
-  url "http://127.0.0.1:4362/reply/{name}/{run}/{part}"
-
 fn title(name: string) -> string = match name {
   case "airport" => "Route to JFK",
   case "race" => "Pit stop strategy",
@@ -27,72 +21,9 @@ fn title(name: string) -> string = match name {
 component Demo:
   state name = ""
   state run = 0
-  state part = 0
-  state raw = ""
-  state library = ""
-  state done = false
-  state queued = ""
-  state draft = ""
-  state page: Reply? = none
-  resource packet = program(name, run, part) when name != "" && !done as shape Packet else empty()
-  mutation answer as shape Reply then accept
   action load(choice: string):
-    if !pending(answer):
-      name = choice
-      run = run + 1
-      part = 0
-      page = none
-      done = false
-      raw = ""
-      queued = ""
-      draft = ""
-  action advance:
-    if !pending(packet) && !pending(answer) && packet.text != "":
-      library = packet.library
-      raw = packet.text
-      done = packet.done
-      send answer = openui(packet.library, name, packet.text, packet.done, "", "", "", "", "")
-      part = part + 1
-  task receive when name != "" && !done && !failed(packet) && !failed(answer):
-    every(180, advance)
-  derive ticking = match page { case some(value) => value.ui.ticking, case none => false }
-  task timer when ticking:
-    every(1000, tick)
-  action tick:
-    edit("", "tick")
-  task drafts when done && queued != "" && !pending(answer):
-    every(24, flush)
-  action flush:
-    match page:
-      case some(value):
-        send answer = openui(library, name, raw, true, "", value.checkpoint, queued, "edit", draft)
-        queued = ""
-        draft = ""
-      case none:
-        queued = ""
-  action accept:
-    match answer:
-      case some(value):
-        page = some(value)
-      case none:
-        page = none
-  action press(id: string):
-    match page:
-      case some(result):
-        if done && !pending(answer) && queued == "":
-          send answer = openui(library, name, raw, true, "", result.checkpoint, id, "press", "")
-      case none:
-        page = none
-  action edit(id: string, value: string):
-    match page:
-      case some(result):
-        if done && !pending(answer) && queued == "":
-          send answer = openui(library, name, raw, true, "", result.checkpoint, id, "edit", value)
-        elif done && id != "":
-          queued = id
-          draft = value
-      case none:
-        page = none
+    name = choice
+    run = run + 1
   view:
     main width="100%" height="100%" background-color="-exact-background" color="-exact-label":
       scroll width="100%" height="100%":
@@ -102,24 +33,10 @@ component Demo:
               text "OpenUI" font-size=32 font-weight=800
               text "Choose a reply to stream and interact with." font-size=16 color="-exact-secondary-label"
             for item in ["airport","race","orbit","rename","order","form","festival","charts","dashboard","table","gallery","travel","showcase","showcase-map","showcase-npm"] key=item:
-              button title(item) min-height=46 press=load(item) disabled=pending(answer) testId=`demo-${item}`
+              button title(item) min-height=46 press=load(item) testId=`demo-${item}`
           else:
             row align-items="center" gap=12:
-              button "Back" press=load("") testId="back" disabled=pending(answer)
+              button "Back" press=load("") testId="back"
               text title(name) flex=1 font-weight=700
-              button "Replay" press=load(name) testId="replay" disabled=pending(answer)
-            if failed(packet) || failed(answer):
-              text "Could not read the reply. Try Replay." testId="failure" role="alert"
-            elif !done:
-              text "Streaming…" testId="streaming" color="-exact-secondary-label"
-            match page:
-              case some(result):
-                OpenUIReply(ui=result.ui, press=press, edit=edit)
-                if result.ack.error != "":
-                  text result.ack.error role="alert" testId="action-error"
-                for event in result.ui.events key=event.seq:
-                  text event.message testId=`event-${event.seq}`
-                for error, i in result.ui.errors key=i:
-                  text error.message color="-exact-secondary-label"
-              case none:
-                text ""
+              button "Replay" press=load(name) testId="replay"
+          OpenUIStream(endpoint=(name == "" ? "" : `http://127.0.0.1:4362/reply/${name}?run=${run}`), message=name, library=(name == "order" ? "fixtures" : "default"))

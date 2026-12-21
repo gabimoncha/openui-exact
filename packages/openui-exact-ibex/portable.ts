@@ -48,7 +48,7 @@ export function portable(source: string, host: string) {
   // backwards while the next source call is in flight.
   // Android's EditText can stay focused after a button press, so it
   // needs the reply's value on reset even before a blur event.
-  if (host !== 'android')
+  if (host !== 'android' && host !== 'windows')
     source = source.replace(
       /component (?:DefaultInput|DefaultTextArea|FixturesInput)View[\s\S]*?(?=\n\/\/ components\/)/g,
       (block) =>
@@ -111,6 +111,9 @@ export function portable(source: string, host: string) {
     } else if (content.startsWith('link href='))
       block(content.startsWith('link href=r.') ? 'text r.text' : 'text n.label testId=n.testId');
     else if (host === 'linux') result.push(line);
+    // The Windows text, date and select fallbacks have no input to supply an
+    // event type. Remove their unused handlers along with the controls.
+    else if (/^action (?:typed\(|picked\(|left$)/.test(content)) block();
     else if (content.startsWith('select '))
       block(
         'row gap=6 flex-wrap="wrap" testId=n.testId:',

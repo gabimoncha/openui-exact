@@ -19,7 +19,8 @@ fn main() -> Result<(), String> {
     host.frame()?;
     for id in ["demo-rename", "rename:useDefault", "rename:clear"] {
         host.press(host.find(id).ok_or_else(|| format!("missing {id}"))?)?;
-        for phase in 0..=6 {
+        // Drive the recording and the renderer's independent frame timer.
+        for phase in 0..=120 {
             while host.unanswered() != 0 {
                 ready
                     .recv_timeout(Duration::from_secs(8))
@@ -27,10 +28,13 @@ fn main() -> Result<(), String> {
                 host.settle()?;
             }
             host.frame()?;
-            if id != "demo-rename" || phase == 6 {
+            if host.find("streaming").is_none() {
                 break;
             }
-            clock.set(clock.get() + 180.0);
+            if phase == 120 {
+                return Err("reply did not finish in 2 seconds".into());
+            }
+            clock.set(clock.get() + 17.0);
             host.wake(clock.get())?;
         }
         let field = host

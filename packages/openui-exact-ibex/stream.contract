@@ -1,0 +1,102 @@
+type OpenUIResult = { ui: OpenUIView, checkpoint: string, ack: OpenUIAck }
+
+// Mount once outside conditionals. An empty endpoint disconnects the reader.
+component OpenUIStream(endpoint: string, message: string, library: string = "default"):
+  state owner = ""
+  state sent = ""
+  state raw = ""
+  state done = false
+  state dirty = false
+  state broken = false
+  state queued = ""
+  state draft = ""
+  state page: OpenUIResult? = none
+  mutation answer as shape OpenUIResult then accept
+  action receive(value: string):
+    updateReply(value, false)
+  action finish(value: string):
+    updateReply(value, true)
+  action problem:
+    if owner != endpoint:
+      page = none
+    owner = endpoint
+    broken = true
+    done = false
+    dirty = false
+    queued = ""
+  action updateReply(value: string, final: bool):
+    if owner != endpoint:
+      page = none
+      queued = ""
+      draft = ""
+    owner = endpoint
+    raw = value
+    done = final
+    broken = false
+    dirty = true
+  // The host supplies cumulative text. While Ibex is busy, retain only
+  // the newest update, including an end received during a partial render.
+  task drain when dirty && owner == endpoint && !pending(answer):
+    every(16, submit)
+  action submit:
+    dirty = false
+    sent = endpoint
+    send answer = openui(library, message, raw, done, "", "", "", "", "")
+  action accept:
+    if sent == endpoint && !broken:
+      page = answer
+  derive ready = owner == endpoint && done && !dirty && !broken
+  task timer when owner == endpoint && done && (match page { case some(value) => value.ui.ticking, case none => false }):
+    every(1000, tick)
+  action tick:
+    edit("", "tick")
+  task drafts when owner == endpoint && done && queued != "" && !pending(answer):
+    every(24, flush)
+  action flush:
+    match page:
+      case some(value):
+        send answer = openui(library, message, raw, true, "", value.checkpoint, queued, "edit", draft)
+        queued = ""
+        draft = ""
+      case none:
+        queued = ""
+  action press(id: string):
+    match page:
+      case some(result):
+        if ready && !pending(answer) && queued == "":
+          send answer = openui(library, message, raw, true, "", result.checkpoint, id, "press", "")
+      case none:
+        page = none
+  action edit(id: string, value: string):
+    match page:
+      case some(result):
+        if ready && !pending(answer) && queued == "":
+          send answer = openui(library, message, raw, true, "", result.checkpoint, id, "edit", value)
+        elif ready && id != "":
+          queued = id
+          draft = value
+      case none:
+        page = none
+  view:
+    column width="100%" gap=8:
+      if endpoint != "":
+        if owner != endpoint || (!done && !broken):
+          openui-feed(endpoint=endpoint, partial=receive, complete=finish, problem=problem, width=1, height=1)
+        if owner == endpoint && (broken || (failed(answer) && sent == endpoint)):
+          text "Could not read the reply. Try Replay." testId="failure" role="alert"
+        elif !ready || (pending(answer) && (match page { case some(value) => value.ui.streaming, case none => true })):
+          text "Streaming…" testId="streaming" color="-exact-secondary-label"
+        if owner == endpoint:
+          match page:
+            case some(result):
+              OpenUIReply(ui=result.ui, press=press, edit=edit)
+              if result.ack.error != "":
+                text result.ack.error role="alert" testId="action-error"
+              for event in result.ui.events key=event.seq:
+                text event.message testId=`event-${event.seq}`
+              if result.ui.errors.length > 0:
+                column testId="reply-error":
+                  for error, i in result.ui.errors key=i:
+                    text error.message color="-exact-secondary-label"
+            case none:
+              text ""

@@ -2,13 +2,14 @@ import { terminal } from '../apps/ibex/terminal/index.ts';
 // Run via bun run ibex under the heavy lock. Everything specific to Exact 3
 // lives outside vendor/exact and the published Exact 2 package.
 import { $ } from 'bun';
-import { copyFileSync, mkdirSync, rmSync, cpSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, cpSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { resolve } from 'node:path';
 import { verify } from './ibex-verify.ts';
 import { ROOT } from './exact.ts';
 import { bin, sdk, prepare } from './ibex-sdk.ts';
 import { makePackage, root, pkg } from './ibex-package.ts';
-import { recordings, packet } from '../apps/ibex/recordings.ts';
+import { recordings } from '../apps/ibex/recordings.ts';
 
 const target = process.argv[2] ?? 'test';
 const host = target === 'test' ? 'ios' : target;
@@ -18,6 +19,20 @@ const renderer = resolve(dir, 'node_modules/openui-exact-ibex');
 const entry = resolve(dir, 'app.contract');
 const offline = host === 'linux' || host === 'windows';
 
+// Exercise the installed executable outside the workspace. A local tar
+// extraction would hide missing files and package-manager symlink issues.
+async function consumer(archive: string) {
+  const app = mkdtempSync(resolve(tmpdir(), 'openui-ibex-'));
+  try {
+    await Bun.write(resolve(app, 'package.json'), '{"private":true}\n');
+    await $`${process.execPath} add --ignore-scripts --linker hoisted ${archive}`.cwd(app);
+    await $`${process.execPath} run openui-exact-ibex ios`.cwd(app);
+    await $`${bin}/contract build app.contract --target ios -o app.plan --errors-only`.cwd(app);
+  } finally {
+    rmSync(app, { recursive: true, force: true });
+  }
+}
+
 async function stage(archive: string, viewHost = host) {
   rmSync(renderer, { recursive: true, force: true });
   mkdirSync(renderer, { recursive: true });
@@ -26,7 +41,7 @@ async function stage(archive: string, viewHost = host) {
   if (offline) delete manifest.grants;
   const native = ['ios', 'android', 'macos', 'web'].includes(viewHost);
   if (native) {
-    manifest.packages = ['local/illustration'];
+    manifest.packages = ['local/illustration', 'local/feed'];
     cpSync(resolve(renderer, 'modules'), resolve(dir, 'modules'), { recursive: true });
   }
   if (viewHost === 'web') manifest.modules = ['app-sources'];
@@ -39,8 +54,15 @@ async function stage(archive: string, viewHost = host) {
   if (!offline && process.argv.includes('--custom'))
     contract = contract.replace('["airport","race"', '["custom","airport","race"');
   if (native) script = script.replaceAll('renderOpenUI', 'renderNativeOpenUI');
-  if (offline) {
-    contract = contract.replace(/^source program\(.*\n  url .*\n\n/m, '');
+  let stream = await Bun.file(resolve(renderer, 'stream.contract')).text();
+  if (offline || target === 'test') {
+    const replay = await Bun.file(resolve(source, 'offline.contract')).text();
+    stream =
+      'type Packet = { library: string, text: string, done: bool }\n' +
+      stream
+        .replace('  action receive(value: string):', replay + '\n  action receive(value: string):')
+        .replace(/        if owner != endpoint \|\| .*\n          openui-feed.*\n/, '');
+
     const data = recordings()
       .filter((show) => !show.base)
       .map(({ name, library, chunks }) => ({ name, library, chunks }));
@@ -52,7 +74,8 @@ export const program: TypeScriptSources['program'] = (name, _run, part) => {
   return {library,text:chunks.slice(0,end).join(''),done:end===chunks.length};
 };
 `;
-  }
+  } else contract += '\nuse openui-feed from "local/feed"\n';
+  contract += '\n' + stream;
   await Bun.write(resolve(dir, 'app.ts'), script);
   await Bun.write(
     entry,
@@ -61,14 +84,6 @@ export const program: TypeScriptSources['program'] = (name, _run, part) => {
 }
 
 async function test(viewHost = host) {
-  const answers: string[] = [];
-  if (!offline)
-    for (const show of recordings()) {
-      for (let i = 0; i < 6; i++)
-        answers.push(
-          `answer fetch "http://127.0.0.1:4362/reply/${show.name}/1/${i}" with 200 ${JSON.stringify(packet(show, i))}`,
-        );
-    }
   let tests = await Bun.file(resolve(source, 'app.test.contract')).text();
   if (viewHost === 'android') tests += '\n' + (await Bun.file(resolve(source, 'android.test.contract')).text());
   // A correct JS result can still fail when the presenter evaluates a
@@ -81,13 +96,13 @@ test "Mount ${show.name}":
   clock data
   clock +1200
   clock data
-  expect state page.ui.streaming == false
-  expect state page.ui.errors == []
+  expect tree missing "streaming"
+  expect tree missing "reply-error"
   expect tree has "${show.name}:root"
   expect tree missing "failure"
 `;
   }
-  await Bun.write(resolve(dir, 'app.test.contract'), answers.join('\n') + '\n\n' + tests);
+  await Bun.write(resolve(dir, 'app.test.contract'), tests);
   console.log(`Testing ${viewHost} Contract views`);
   await $`${bin}/exact test`.cwd(dir);
 }
@@ -103,6 +118,7 @@ else if (target === 'terminal') {
 } else {
   await stage(archive);
   if (target === 'test') {
+    await consumer(archive);
     await verify(archive);
     await test();
     await stage(archive, 'android');
