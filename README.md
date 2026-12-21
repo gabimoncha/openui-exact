@@ -296,3 +296,7 @@ For quick feedback while editing, run `bun run check:fast` and `bun run test:fas
 After `bun run setup:web`, run `bun run pages:build`. Serve `dist` with a static file server and open `/openui-exact/`. GitHub Pages serves `dist/openui-exact` at that path. Both the [playground](docs/playground) and [Movie Night](apps/movie-night/preview) use the package visitors download. Run `bun run test:pages` to test the built site in a browser.
 
 The [Fumadocs reader](docs/reader) builds static HTML and a local search index from the Markdown guides. Its dependencies install separately. For a docs-only update, pass a directory of released archives to `bun run pages:build <directory>` to keep those downloads and build the playground against the current release.
+
+## License
+
+[MITNC-1.0](LICENSE) is a source-available license. It grants MIT-style permissions, including commercial use, except to Anthropic and the other parties defined in Section 2. Third-party code retains its original licenses. See the [package notices](packages/openui-exact/LICENSE).

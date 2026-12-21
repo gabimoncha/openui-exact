@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Upstream OpenUI tests run through openui-exact's bridge, with a ratchet of known failures",
-  "license": "MIT",
+  "license": "SEE LICENSE IN ../../LICENSE",
   "type": "module",
   "dependencies": {
     "@openuidev/lang-core": "latest",
