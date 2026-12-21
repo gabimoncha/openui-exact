@@ -1,0 +1,112 @@
+// A chart's plot, on every host: no Exact 3 host draws an SVG from data (the
+// native hosts draw fixed geometry only, and the web binds no program
+// colour), so the marks the Chart adapter placed in percent of the plot draw
+// as boxes. Bars are boxes; a line, an area or a scatter draws its points as
+// dots, without the line between them. A category column is a button that
+// picks its point, as a press on the SVG plot does, and a pie or a donut is
+// one bar split by share. The readout, the Previous and Next buttons, the
+// legend and the data table around it are the Chart view's own.
+
+component NativePlot:
+  props:
+    n: UINode
+    c: ChartProps
+    active: number
+    pick: action
+  view:
+    if c.kind == "pie" || c.kind == "donut":
+      column gap=8:
+        row testId=`${n.testId}/plot` height=28 border-radius=14 overflow="hidden" gap=2 aria-label=c.summary:
+          for s in c.series key=s.key:
+            button testId=`${n.testId}/${s.key}`
+              press=pick(s.point)
+              aria-label=`${s.name} ${s.share}`
+              aria-pressed=(active == s.point)
+              flex-grow=max(0, s.values.at(0) ?? 0)
+              flex-basis=0
+              min-width=4
+              appearance="none"
+              background-color=s.color
+              opacity=(active < 0 || active == s.point ? 1 : 0.5)
+        ChartLegend(c=c)
+    else:
+      column gap=4:
+        row height=c.height gap=6:
+          column width=40 flex-shrink=0 position="relative" aria-hidden=true:
+            for t in c.yTicks key=t.key:
+              text t.label position="absolute"
+                right=0
+                top=pct(t.at)
+                margin-top=-8
+                font="-exact-caption2"
+                color="-exact-secondary-label"
+          column testId=`${n.testId}/plot` flex=1 min-width=0 position="relative" aria-label=c.summary:
+            for t in c.yTicks key=t.key:
+              view position="absolute" left=0 right=0 top=pct(t.at) height=1 background-color="-exact-separator"
+            view position="absolute" left=0 right=0 top=pct(c.baseline) height=1 background-color="-exact-tertiary-label"
+            for p, i in c.points key=p.key:
+              if p.width > 0:
+                button testId=`${n.testId}/${p.key}`
+                  press=pick(i)
+                  aria-label=p.label
+                  aria-pressed=(active == i)
+                  position="absolute"
+                  top=0
+                  bottom=0
+                  left=pct(p.x)
+                  width=pct(p.width)
+                  appearance="none"
+                  background-color=(active == i ? "-exact-quaternary-fill" : "transparent")
+            for s in c.series key=s.key:
+              for b in s.bars key=b.key:
+                view testId=`${n.testId}/${s.key}/${b.key}`
+                  position="absolute"
+                  left=pct(b.x)
+                  top=pct(b.y)
+                  width=pct(b.width)
+                  height=pct(b.height)
+                  border-radius=2
+                  pointer-events="none"
+                  background-color=s.color
+                  opacity=(active < 0 || b.key == `${active}` ? 1 : 0.5)
+              for d in s.dots key=d.key:
+                if c.kind == "scatter":
+                  button testId=`${n.testId}/${s.key}/${d.key}`
+                    press=pick(d.point)
+                    aria-label=d.label
+                    aria-pressed=(active == d.point)
+                    position="absolute"
+                    left=pct(d.x)
+                    top=pct(d.y)
+                    width=(active == d.point ? 14 : 10)
+                    height=(active == d.point ? 14 : 10)
+                    margin-left=(active == d.point ? -7 : -5)
+                    margin-top=(active == d.point ? -7 : -5)
+                    border-radius=7
+                    appearance="none"
+                    background-color=s.color
+                else:
+                  view testId=`${n.testId}/${s.key}/${d.key}`
+                    position="absolute"
+                    left=pct(d.x)
+                    top=pct(d.y)
+                    width=8
+                    height=8
+                    margin-left=-4
+                    margin-top=-4
+                    border-radius=4
+                    pointer-events="none"
+                    background-color=s.color
+        row height=18 margin-left=46 position="relative" aria-hidden=true:
+          for t in c.xTicks key=t.key:
+            text t.label position="absolute"
+              left=pct(t.at)
+              width=64
+              margin-left=-32
+              text-align="center"
+              white-space="nowrap"
+              overflow="hidden"
+              font="-exact-caption2"
+              color="-exact-secondary-label"
+        if c.series.length > 1:
+          ChartLegend(c=c)

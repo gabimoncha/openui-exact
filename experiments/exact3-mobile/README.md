@@ -1,8 +1,10 @@
 # Movie Night on expo/exact and Ibex
 
+For arbitrary replies and components, use the [general Ibex renderer](../../apps/ibex/README.md).
+
 Pick **Take me to space**, tap **B4** and **B5**, then review the $48 total. **Change seats** keeps the pair. Pick two different rows to see why those seats can’t be booked together. **Confirm demo booking** shows a ticket. Nothing is charged or saved.
 
-This experiment runs [OpenUI’s parser and evaluator](https://github.com/gabimoncha/openui/tree/7c167671599ed8846d0dd667c22e74a1abd9829b/packages/lang-core/src/exact.ts) on the phone. The [published playground](https://gabimoncha.github.io/openui-exact/movie-night/) and the [TV and phone handoff](../../apps/movie-night/README.md) still use the released renderer.
+This experiment runs [OpenUI’s parser and evaluator](https://github.com/gabimoncha/openui/tree/d69d6e033cfd257fd3f96a605d61edb732737464/packages/lang-core/src/exact.ts) on the phone. The [published playground](https://gabimoncha.github.io/openui-exact/movie-night/) and the [TV and phone handoff](../../apps/movie-night/README.md) still use the released renderer.
 
 The same running iPhone app before and after the server holds D6 and D7. [Watch the booking](proof/live.webp).
 
@@ -10,12 +12,12 @@ The same running iPhone app before and after the server holds D6 and D7. [Watch 
 
 ## Run it
 
-Start with the [repository setup](../../README.md#run-the-demo-locally). You need Git, pnpm 10.33.0 and Rust 1.100.1. The [build script](../../tools/movie-mobile.ts) stages [expo/exact](https://github.com/expo/exact/tree/a2f38dc35173c0de8f4d33451ae017f2c9bffb4c), [Ibex](https://github.com/expo/ibex/tree/f634cf44ab06c09d49f0ddd05dd2d65f23ee4b47) and the [lang-core 1.3.1 fork](https://github.com/gabimoncha/openui/tree/7c167671599ed8846d0dd667c22e74a1abd9829b) under `target/exact-current`. It uses esbuild 0.28.2 from your path or installs a local copy. The first builds take several minutes.
+Start with the [repository setup](../../README.md#run-the-demo-locally). You need Git, pnpm 10.33.0 and Rust 1.100.1. The [build script](../../tools/movie-mobile.ts) stages [expo/exact](https://github.com/expo/exact/tree/5eeac16757638be21e521f48b2f6e58ae3e31743), [Ibex](https://github.com/expo/ibex/tree/2be5c37184e81e79591aa8ccfee84085c9f7bfe3) and the [lang-core 1.3.1 fork](https://github.com/gabimoncha/openui/tree/d69d6e033cfd257fd3f96a605d61edb732737464) under `target/exact-current`. It uses esbuild 0.28.2 from your path or installs a local copy. The first builds take several minutes.
 
 Run `bun run movie:mobile test` from the repository root. Then build the host you want, one at a time.
 
 - **iOS** — `bun run movie:mobile ios` builds `target/exact-current/Movie Night.app`. Install it on an Apple Silicon iPhone simulator. Requires Xcode, the iOS simulator runtime and Rust’s `aarch64-apple-ios-sim` target.
-- **Android** — `bun run movie:mobile android` builds `target/exact-current/movie-night.apk`. Install it on an ARM64 Android device. See [Exact’s Android prerequisites](https://github.com/expo/exact/blob/a2f38dc35173c0de8f4d33451ae017f2c9bffb4c/docs/site/pages/platforms/android.md). Connect the test phone over USB and run `adb reverse tcp:4360 tcp:4360`. Remove the forwarding with `adb reverse --remove tcp:4360` when done.
+- **Android** — `bun run movie:mobile android` builds `target/exact-current/movie-night.apk`. Install it on an ARM64 Android device. See [Exact’s Android prerequisites](https://github.com/expo/exact/blob/5eeac16757638be21e521f48b2f6e58ae3e31743/docs/site/pages/platforms/android.md). Connect the test phone over USB and run `adb reverse tcp:4360 tcp:4360`. Remove the forwarding with `adb reverse --remove tcp:4360` when done.
 - **macOS** — `bun run movie:mobile macos` builds `target/exact-current/app/.exact/build/macos/MovieNight.app` on an Apple Silicon Mac with Xcode.
 - **Web** — `bun run movie:mobile web` builds the same views for the browser. The browser runs the package as JavaScript.
 
@@ -25,12 +27,12 @@ Start the box office with `bun run movie ibex`. Leave it running while you open 
 
 ## Offline desktop checks
 
-- **Linux** — `bun run movie:mobile linux` checks the Linux target and runs two hostless journeys. To open a window on [Linux x86-64 with GTK](https://github.com/expo/exact/blob/a2f38dc35173c0de8f4d33451ae017f2c9bffb4c/docs/site/pages/platforms/linux.md), run `exact dev linux` in `target/exact-current/linux` with the matching Exact tools.
+- **Linux** — `bun run movie:mobile linux` checks the Linux target and runs two hostless journeys. To open a window on [Linux x86-64 with GTK](https://github.com/expo/exact/blob/5eeac16757638be21e521f48b2f6e58ae3e31743/docs/site/pages/platforms/linux.md), run `exact dev linux` in `target/exact-current/linux` with the matching Exact tools.
 - **Windows** — `bun run movie:mobile windows` compiles the plan and runs [the Windows presenter](windows.rs) headlessly. It presses the painted controls and verifies the final ticket. The generic Windows plan viewer has no script provider. The staged Cargo example provides one. With the staged SDK on Windows x64, MSVC and clang-cl, run `cargo run --locked --profile host-dev -p exact-windows --features script --example movie_windows` in `target/exact-current/sdk` to try the Win32 window.
 
 Linux rejects HTTP alongside TypeScript. Windows restricts automatic HTTP reads. Both builds bundle the three raw programs and parse them in Ibex at runtime. Windows also omits the decorative images. Headless checks on a Mac do not exercise GTK or Win32.
 
-[Exact’s current beta](https://github.com/expo/exact/blob/a2f38dc35173c0de8f4d33451ae017f2c9bffb4c/docs/site/pages/platforms/index.md#not-in-the-beta) has no general tvOS or watchOS build command. The experiment has no TV remote or terminal layout.
+[Exact’s current beta](https://github.com/expo/exact/blob/5eeac16757638be21e521f48b2f6e58ae3e31743/docs/site/pages/platforms/index.md#not-in-the-beta) has no general tvOS or watchOS build command. The experiment has no TV remote or terminal layout.
 
 ## What runs on the phone
 

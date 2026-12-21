@@ -1,0 +1,45 @@
+// A Popover on iOS, where UIKit presents a popover only from a literal target
+// and a node's target is its id: the trigger opens and closes the panel
+// under it, in place, with the same runs as the popover on other hosts.
+
+component DefaultPopoverView:
+  props:
+    n: UINode
+    ui: OpenUIView
+  state open = false
+  action flip:
+    open = !open
+  view:
+    column testId=n.testId align-items="flex-start" gap=4:
+      button testId=`${n.testId}/trigger`
+        press=flip
+        aria-expanded=open
+        min-width=44
+        min-height=44
+        aria-label=(n.label != "" ? n.label : "More")
+        if n.icon != "":
+          image n.icon alt=""
+        if n.label != "":
+          text n.label
+      if open:
+        column testId=`${n.testId}/panel`
+          padding=12
+          gap=4
+          max-width="20rem"
+          border-radius=12
+          background-color="-exact-secondary-background"
+          match (n.family == "text" ? ui.text.at(n.props) : none):
+            case some(t):
+              if t.runs.length > 0:
+                for r, i in t.runs key=i:
+                  if r.kind == "heading":
+                    text r.text role="heading" aria-level=4 font="-exact-headline"
+                  elif r.kind == "link":
+                    link href=r.url testId=`${n.testId}/link-${i}` -exact-hit-slop="11px":
+                      text r.text
+                  else:
+                    text r.text font=(r.kind == "caption" ? "-exact-footnote" : "-exact-body") // no-tells: both arms use semantic text styles
+              else:
+                text t.text
+            case none:
+              text n.label

@@ -96,6 +96,10 @@ Without a warm `~/.cargo`, `setup:web` also installs Exact's pinned Rust toolcha
 
 </details>
 
+### Exact 3 and Ibex preview
+
+[Run the experimental renderer](apps/ibex/README.md) to stream a reply into a native app, try a new OpenUI Lang program without rebuilding, or produce a local integration package. The published package and playground still use Exact 2.
+
 ### Movie Night on TV, phone and Watch
 
 The [browser preview](https://gabimoncha.github.io/openui-exact/movie-night/) runs in one tab. To try the handoff between devices, run `bun run movie` after setup and open [Movie Night](http://127.0.0.1:4360/). Choose a film, select two seats together and hold the pair. Open **Moon Ticket** in a second tab, enter the four digits and confirm. The first tab updates when the booking goes through.

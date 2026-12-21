@@ -1,0 +1,133 @@
+// Form controls on Android, which draws no `select`, date input or range
+// input yet (they take no space and no touch): a Select is its options as
+// buttons, a DatePicker a text field for the date as YYYY-MM-DD, and a Slider
+// a stepper. Each sends the edit the control it stands for sends.
+
+component OptionButtons:
+  props:
+    n: UINode
+    f: FormProps
+    pick: action
+  view:
+    row role="radiogroup"
+      aria-label=(f.label != "" ? f.label : f.name)
+      flex-wrap="wrap"
+      gap=6
+      max-width="100%"
+      testId=n.testId
+      for o, i in f.options key=i:
+        button role="radio"
+          aria-checked=(f.value == o.value)
+          buttonStyle=(f.value == o.value ? "filled" : "bordered")
+          disabled=n.disabled
+          min-height=48
+          press=pick(o.value)
+          testId=`${n.testId}/option-${i}`
+          text o.label
+
+component DefaultSelectView:
+  props:
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  state touched = false
+  action picked(value: string):
+    touched = true
+    edit(n.id, value)
+  view:
+    match ui.form.at(n.props):
+      case some(f):
+        column gap=4 align-items="flex-start":
+          FieldLabel(n=n, f=f)
+          OptionButtons(n=n, f=f, pick=picked)
+          FieldError(n=n, f=f, shown=showsError(f, touched))
+      case none:
+        text n.label testId=n.testId
+
+component FixturesSelectView:
+  props:
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  action picked(value: string):
+    edit(n.id, value)
+  view:
+    match ui.form.at(n.props):
+      case some(f):
+        OptionButtons(n=n, f=f, pick=picked)
+      case none:
+        text n.label testId=n.testId
+
+component DefaultDatePickerView:
+  props:
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  state touched = false
+  action picked(value: string):
+    touched = true
+    edit(n.id, value)
+  view:
+    match ui.form.at(n.props):
+      case some(f):
+        column gap=4 align-items="flex-start":
+          FieldLabel(n=n, f=f)
+          input value=f.value
+            inputmode="numeric"
+            placeholder=(f.placeholder != "" ? f.placeholder : "YYYY-MM-DD")
+            maxlength=10
+            change=picked
+            aria-label=(f.label != "" ? f.label : f.name)
+            aria-required=f.required
+            aria-invalid=showsError(f, touched)
+            aria-describedby=(showsError(f, touched) ? `${n.testId}/error` : "")
+            disabled=n.disabled
+            testId=n.testId
+          if f.minDate != "" || f.maxDate != "":
+            text `${f.minDate} – ${f.maxDate}` font="-exact-footnote" color="-exact-secondary-label"
+          FieldError(n=n, f=f, shown=showsError(f, touched))
+      case none:
+        text n.label testId=n.testId
+
+component DefaultSliderView:
+  props:
+    n: UINode
+    ui: OpenUIView
+    edit: action
+  action nudge(f: FormProps, by: number):
+    let next = max(f.min, min(f.max, f.number + by * (f.step > 0 ? f.step : 1)))
+    edit(n.id, `${next}`)
+  view:
+    match ui.form.at(n.props):
+      case some(f):
+        column gap=4:
+          row justify-content="space-between" align-items="baseline" gap=8:
+            text f.label font="-exact-subheadline" aria-hidden=true
+            text f.display font-variant-numeric="tabular-nums"
+              color="-exact-secondary-label"
+              testId=`${n.testId}/value`
+          row gap=8 align-items="center" testId=n.testId:
+            button testId=`${n.testId}/down`
+              aria-label=`Decrease ${f.label != "" ? f.label : f.name}`
+              min-width=48
+              min-height=48
+              disabled=(n.disabled || f.number <= f.min)
+              press=nudge(f, -1)
+              text "−"
+            column flex=1 height=6 border-radius=3 background-color="-exact-secondary-fill" overflow="hidden":
+              view height=6
+                width=`${f.max > f.min ? (f.number - f.min) / (f.max - f.min) * 100 : 0}%`
+                background-color="AccentColor"
+            button testId=`${n.testId}/up`
+              aria-label=`Increase ${f.label != "" ? f.label : f.name}`
+              min-width=48
+              min-height=48
+              disabled=(n.disabled || f.number >= f.max)
+              press=nudge(f, 1)
+              text "+"
+          if f.marks.length > 0:
+            row justify-content="space-between" aria-hidden=true:
+              for m in f.marks key=m.value:
+                text m.label font="-exact-caption1" color="-exact-secondary-label"
+      case none:
+        text n.label testId=n.testId

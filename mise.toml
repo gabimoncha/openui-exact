@@ -56,6 +56,14 @@ run = "bun tools/movie.ts"
 description = "Test Movie Night in Ibex or build the experimental phone, web and desktop apps"
 run = "bun run movie:mobile"
 
+[tasks.ibex]
+description = "Build and test the OpenUI renderer on Exact 3"
+run = "bun run ibex"
+
+[tasks."ibex:serve"]
+description = "Serve OpenUI replies and the Exact 3 web app on loopback"
+run = "bun run ibex:serve"
+
 [tasks.test]
 description = "Run bun test, then the demo's Exact tests on the web (`mise run test -- macos` for macOS)"
 run = "bun tools/test.ts"
@@ -75,6 +83,10 @@ run = "e2e run --config movie.e2e.config.ts"
 [tasks."test:pages"]
 description = "Drive the built GitHub Pages site and the Movie Night preview"
 run = "e2e run --config pages.e2e.config.ts"
+
+[tasks."test:ibex"]
+description = "Drive the built Exact 3 renderer in Chrome"
+run = "e2e run --config ibex.e2e.config.ts"
 
 [tasks."agent:smoke"]
 description = "Follow docs/agents/ on the web host: start dev, drive a stream with Exact's agent, read tree, perf and state"

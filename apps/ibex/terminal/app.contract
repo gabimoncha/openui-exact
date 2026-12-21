@@ -1,0 +1,105 @@
+// The Ibex terminal app: plays fixtures/streams through the portable renderer
+// bundle and draws each reply with the package's terminal views, which
+// terminal() appends below. `program` and `openui` are exports of app.ts.
+type Packet = { library: string, text: string, done: bool }
+type Show = { name: string, library: string }
+type Reply = { ui: OpenUIView, checkpoint: string, ack: OpenUIAck }
+
+component App:
+  resource shows = catalog() as shape Show[64]
+  state name = ""
+  state library = ""
+  state run = 0
+  state part = 0
+  state raw = ""
+  state done = false
+  state page: Reply? = none
+  mutation packet as shape Packet then advance
+  mutation answer as shape Reply then accept
+  action load(choice: string):
+    if !pending(answer) && !pending(packet):
+      let next = run + 1
+      name = choice
+      run = next
+      part = 0
+      page = none
+      done = false
+      raw = ""
+      ticking = false
+      playing = false
+      if choice != "":
+        send packet = program(choice, next, 0)
+  action advance:
+    match packet:
+      case some(p):
+        library = p.library
+        raw = p.text
+        done = p.done
+        send answer = openui(p.library, name, p.text, p.done, "", "", "", "", "")
+        part = part + 1
+      case none:
+        page = none
+  // The fullscreen stub has no idle Contract clock. Let the reader step
+  // the clock without tying reply delivery to a keyboard event.
+  state ticking = false
+  state playing = false
+  action accept:
+    match answer:
+      case some(value):
+        page = some(value)
+        if !done && part < 6:
+          send packet = program(name, run, part)
+        ticking = value.ui.ticking
+        playing = !value.ui.streaming && value.ui.svg.filter(s => s.playing).length > 0
+      case none:
+        page = none
+  action tick:
+    edit("", "tick")
+  action frame:
+    edit("", "frame")
+  action press(id: string):
+    match page:
+      case some(result):
+        if done && !pending(answer):
+          send answer = openui(library, name, raw, true, "", result.checkpoint, id, "press", "")
+      case none:
+        page = none
+  action edit(id: string, value: string):
+    match page:
+      case some(result):
+        if done && !pending(answer):
+          send answer = openui(library, name, raw, true, "", result.checkpoint, id, "edit", value)
+      case none:
+        page = none
+  view:
+    column width="100%" padding="0 1ch" gap="1lh":
+      if name == "":
+        column:
+          text "OpenUI" font-weight=700
+          text "Choose a reply" color="-exact-secondary-label"
+        column role="list" aria-label="Replies":
+          for show in shows key=show.name:
+            button show.name press=load(show.name) disabled=(pending(answer) || pending(packet)) testId=`demo-${show.name}`
+      else:
+        row gap="2ch":
+          button "Back" press=load("") testId="back" disabled=(pending(answer) || pending(packet))
+          text name flex=1 font-weight=700
+          button "Replay" press=load(name) testId="replay" disabled=(pending(answer) || pending(packet))
+        if done && ticking:
+          button "Advance one second" press=tick disabled=pending(answer)
+        if done && playing:
+          button "Next frame" press=frame disabled=pending(answer)
+        if failed(packet) || failed(answer):
+          text "Could not read the reply. Try Replay." testId="failure" role="alert"
+        elif !done:
+          text "Streaming…" testId="streaming" role="status" color="-exact-secondary-label"
+        match page:
+          case some(result):
+            OpenUITerminalRenderer(ui=result.ui, press=press, edit=edit)
+            if result.ack.error != "":
+              text result.ack.error role="alert" testId="action-error"
+            column role="log" aria-label="Events":
+              for event in result.ui.events key=event.seq:
+                text event.message testId=`event-${event.seq}`
+          case none:
+            text ""

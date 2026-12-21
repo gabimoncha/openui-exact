@@ -1,6 +1,6 @@
 // `bun run movie:mobile` holds the project's heavy lock for the whole build.
 import { $ } from 'bun';
-import { copyFileSync, cpSync, existsSync, mkdirSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { cases } from '../experiments/exact3-mobile/oracle.ts';
 import * as reference from '@openuidev/lang-core';
@@ -9,98 +9,17 @@ import { films, program } from '../apps/server/movie-program.ts';
 import { boxOffice } from '../apps/server/movie.ts';
 import { generate } from '../experiments/exact3-mobile/conformance/cases.ts';
 import { defaultLibrary } from '../packages/openui-exact/src/index.ts';
+import { bin, output, sdk, prepare, stage } from './ibex-sdk.ts';
 import { ROOT } from './exact.ts';
 
 const target = process.argv[2] ?? 'test';
 if (!['ios', 'android', 'web', 'macos', 'linux', 'windows', 'test'].includes(target))
   throw new Error('Usage: bun run movie:mobile [test|ios|android|web|macos|linux|windows]');
-const revision = 'a2f38dc35173c0de8f4d33451ae017f2c9bffb4c';
-const ibex = 'f634cf44ab06c09d49f0ddd05dd2d65f23ee4b47';
-const parser = '7c167671599ed8846d0dd667c22e74a1abd9829b';
 const src = resolve(ROOT, 'experiments/exact3-mobile');
-const output = resolve(ROOT, 'target/exact-current');
-const sdk = resolve(output, 'sdk');
 const offline = target === 'linux' || target === 'windows';
 const app = resolve(output, offline ? target : 'app');
-const tools = resolve(output, 'ts-tools');
-const bin = resolve(sdk, 'target/host-dev');
-const core = resolve(output, 'openui/packages/lang-core');
-
-// Fetch only the requested commit. The released renderer keeps its own SDK and parser.
-async function exportTree(repo: string, commit: string, dir: string, cache: string) {
-  if (!existsSync(cache)) await $`git init --quiet --bare ${cache}`;
-  if ((await $`git -C ${cache} cat-file -e ${commit}`.quiet().nothrow()).exitCode) {
-    await $`git -C ${cache} fetch --depth 1 --no-tags https://github.com/${repo}.git ${commit}`;
-  }
-  mkdirSync(dir, { recursive: true });
-  await $`git -C ${cache} archive ${commit} | tar -xf - -C ${dir}`;
-}
-
-async function dependencies() {
-  const marker = Bun.file(resolve(output, 'revision'));
-  if (
-    !(await marker.exists()) ||
-    (await marker.text()) !== revision + ibex ||
-    !existsSync(resolve(sdk, 'Cargo.toml'))
-  ) {
-    await exportTree('expo/exact', revision, sdk, resolve(output, 'cache'));
-    await $`cargo update -p ibex-bc --precise ${ibex}`.cwd(sdk);
-    await Bun.write(marker, revision + ibex);
-  }
-  const lang = Bun.file(resolve(output, 'parser-revision'));
-  if (!(await lang.exists()) || (await lang.text()) !== parser || !existsSync(resolve(core, 'dist/exact.mjs'))) {
-    const dir = resolve(output, 'openui');
-    await exportTree('gabimoncha/openui', parser, dir, resolve(output, 'parser-cache'));
-    await $`pnpm --filter @openuidev/lang-core --filter OpenUI install --frozen-lockfile --ignore-scripts --prefer-offline`.cwd(
-      dir,
-    );
-    await $`pnpm run build`.cwd(core);
-    await Bun.write(lang, parser);
-  }
-}
-
-function stage(folder: string, dest: string, files: string[]) {
-  const pkg = resolve(dest, 'node_modules/@openuidev/lang-core');
-  mkdirSync(pkg, { recursive: true });
-  cpSync(resolve(core, 'dist'), resolve(pkg, 'dist'), { recursive: true });
-  copyFileSync(resolve(core, 'package.json'), resolve(pkg, 'package.json'));
-  for (const file of ['app.contract', 'app.json', 'app.ts', ...files]) {
-    cpSync(resolve(folder, file), resolve(dest, file), { recursive: true });
-  }
-}
-
-function link(name: string, binary: string) {
-  const path = resolve(tools, name);
-  rmSync(path, { force: true });
-  symlinkSync(realpathSync(binary), path);
-}
-
-async function prepare() {
-  mkdirSync(app, { recursive: true });
-  await dependencies();
-  const platform = process.platform + '-' + process.arch;
-  let esbuild = Bun.which('esbuild');
-  if (!esbuild || (await $`${esbuild} --version`.text()).trim() !== '0.28.2') {
-    const pkg = '@esbuild/' + platform;
-    esbuild = resolve(tools, 'node_modules', pkg, 'bin/esbuild');
-    if (!existsSync(esbuild)) {
-      await Bun.write(
-        resolve(tools, 'package.json'),
-        JSON.stringify({ private: true, dependencies: { [pkg]: '0.28.2' } }),
-      );
-      await $`${process.execPath} install --ignore-scripts`.cwd(tools);
-    }
-  }
-  mkdirSync(resolve(tools, 'bin'), { recursive: true });
-  mkdirSync(resolve(tools, 'lib'), { recursive: true });
-  link('bin/esbuild', esbuild);
-  link('lib/tsc', resolve(ROOT, 'node_modules/@typescript', 'typescript-' + platform, 'lib/tsc'));
-  const host = [
-    '-p',
-    target === 'ios' ? 'exact-apple-tool' : target === 'android' ? 'exact-android-tool' : 'exact-cli',
-  ];
-  await $`cargo build --locked --profile host-dev -p contract -p exact-js-ts-build ${host} --bins`.cwd(sdk);
-  link('bin/exact-ts-build', resolve(bin, 'exact-ts-build'));
+async function prepareMovie() {
+  await prepare(target);
   stage(src, app, ['app.forma', 'assets']);
   const prices = Object.entries(films).map(([mood, { price }]) => ({ mood, price }));
   const schema = JSON.stringify(defaultLibrary.spec.schema);
@@ -170,13 +89,7 @@ async function journeys() {
   await $`${bin}/exact test`.cwd(app);
 }
 
-process.env.EXACT_TS_TOOLS_DIR = tools;
-process.env.CARGO_BUILD_JOBS ??= '2';
-process.env.CARGO_PROFILE_HOST_DEV_DEBUG = '0';
-process.env.CARGO_INCREMENTAL = '0';
-process.env.CARGO_NET_GIT_FETCH_WITH_CLI = 'true';
-process.env.RAYON_NUM_THREADS ??= '2';
-await prepare();
+await prepareMovie();
 const contract = resolve(bin, 'contract');
 const entry = resolve(app, 'app.contract');
 await $`${contract} fmt --check ${entry}`;

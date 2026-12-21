@@ -12,6 +12,7 @@
         "e2e": "0.26.1",
         "fallow": "latest",
         "openui-exact": "workspace:*",
+        "oxc-parser": "0.161.0",
         "typescript": "7.0.2",
         "typescript-beta": "npm:typescript@beta",
       },
